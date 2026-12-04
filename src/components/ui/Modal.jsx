@@ -1,0 +1,122 @@
+import { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+import { Button } from './Primitives.jsx';
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  subtitle = '',
+  variant = 'center', // 'center' | 'drawer'
+  maxWidth = 'max-w-lg',
+  children,
+}) {
+    const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const prevFocus = document.activeElement;
+    panelRef.current?.focus();
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current?.();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+      if (prevFocus && typeof prevFocus.focus === 'function') {
+        prevFocus.focus();
+      }
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  const isDrawer = variant === 'drawer';
+
+  return (
+    <div
+      className={`fixed inset-0 z-50 flex bg-slate-950/55 backdrop-blur-[2px] print:hidden ${
+        isDrawer ? 'items-end justify-end sm:items-stretch' : 'items-end justify-center sm:items-center sm:p-4'
+      }`}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className={`flex w-full flex-col bg-white text-slate-900 shadow-2xl outline-none dark:bg-slate-800 dark:text-slate-100 ${
+          isDrawer
+            ? 'max-h-[92vh] rounded-t-2xl sm:h-full sm:max-h-full sm:max-w-xl sm:rounded-none sm:rounded-l-2xl'
+            : `max-h-[90vh] rounded-t-2xl sm:rounded-2xl ${maxWidth}`
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold leading-snug text-slate-900 dark:text-slate-100">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100 cursor-pointer"
+            aria-label="Tutup panel"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export function ConfirmDialog({
+  open,
+  onClose,
+  onConfirm,
+  title,
+  message,
+  confirmLabel = 'Ya, Lanjutkan',
+  confirmVariant = 'primary',
+}) {
+  return (
+    <Modal open={open} onClose={onClose} title={title} maxWidth="max-w-md">
+      <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{message}</p>
+      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button variant="secondary" onClick={onClose}>
+          Batal
+        </Button>
+        <Button
+          variant={confirmVariant}
+          onClick={() => {
+            onConfirm();
+            onClose();
+          }}
+        >
+          {confirmLabel}
+        </Button>
+      </div>
+    </Modal>
+  );
+}
