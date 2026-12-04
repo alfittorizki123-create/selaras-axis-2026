@@ -1,0 +1,13 @@
+# Dependensi & hasil build
+node_modules/
+dist/
+*.local
+.DS_Store
+
+# Catatan & dokumen kerja internal (jangan ikut ke repo publik juri)
+docs/agent.md
+docs/lomba.md
+docs/progres.md
+docs/rencana-selaras.md
+docs/roadmap-juara.md
+docs/flowchart-selaras.drawio
