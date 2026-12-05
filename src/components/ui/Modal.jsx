@@ -60,25 +60,25 @@ export function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`flex w-full flex-col bg-white text-slate-900 shadow-2xl outline-none dark:bg-slate-800 dark:text-slate-100 ${
+        className={`flex w-full flex-col bg-white text-[#1F1F1F] shadow-2xl outline-none dark:bg-[#191918] dark:text-[#F4F4F0] ${
           isDrawer
             ? 'max-h-[92vh] rounded-t-2xl sm:h-full sm:max-h-full sm:max-w-xl sm:rounded-none sm:rounded-l-2xl'
             : `max-h-[90vh] rounded-t-2xl sm:rounded-2xl ${maxWidth}`
         }`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700">
+        <div className="flex items-start justify-between gap-3 border-b border-neutral-200/80 px-5 py-4 dark:border-neutral-800">
           <div className="min-w-0">
-            <h2 className="text-base font-bold leading-snug text-slate-900 dark:text-slate-100">
+            <h2 className="text-base font-bold leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
               {title}
             </h2>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{subtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100 cursor-pointer"
+            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
             aria-label="Tutup panel"
           >
             <X className="h-5 w-5" />

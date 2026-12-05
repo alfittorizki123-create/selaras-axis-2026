@@ -15,7 +15,6 @@ import {
   Printer,
   RotateCcw,
   Search,
-  Sparkles,
   Upload,
   UserCheck,
   UserPlus,
@@ -28,47 +27,47 @@ import { Avatar, Button, Card, EmptyState, ProgressBar } from '../components/ui/
 const ACTIVITY_TYPE_META = {
   assign: {
     label: 'Penugasan',
-    cls: 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
+    cls: 'border border-neutral-200/90 bg-[#F4F4F4] text-neutral-700 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-200',
     Icon: UserCheck,
   },
   rebalance: {
     label: 'Smart Rebalance',
-    cls: 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300',
+    cls: 'border border-neutral-200/90 bg-[#F4F4F4] text-neutral-700 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-200',
     Icon: ArrowRightLeft,
   },
   review_submit: {
     label: 'Ajukan Review',
-    cls: 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
+    cls: 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300',
     Icon: Eye,
   },
   approve: {
     label: 'Disetujui',
-    cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
+    cls: 'bg-[#F0FDF4] text-[#15803D] dark:bg-emerald-950/60 dark:text-emerald-300',
     Icon: CheckCircle2,
   },
   revision: {
     label: 'Revisi',
-    cls: 'bg-orange-50 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300',
+    cls: 'bg-[#FFFBEB] text-[#B45309] dark:bg-amber-950/60 dark:text-amber-300',
     Icon: RotateCcw,
   },
   blocker: {
     label: 'Blocker',
-    cls: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+    cls: 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300',
     Icon: AlertTriangle,
   },
   status: {
     label: 'Progres & Komentar',
-    cls: 'bg-slate-100 text-slate-700 dark:bg-slate-700/70 dark:text-slate-200',
+    cls: 'border border-neutral-200/90 bg-[#F4F4F4] text-neutral-700 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-200',
     Icon: MessageSquare,
   },
   project: {
     label: 'Proyek',
-    cls: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
+    cls: 'border border-neutral-200/90 bg-[#F4F4F4] text-neutral-700 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-200',
     Icon: FolderKanban,
   },
   member: {
     label: 'Anggota',
-    cls: 'bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300',
+    cls: 'border border-neutral-200/90 bg-[#F4F4F4] text-neutral-700 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-200',
     Icon: UserPlus,
   },
 };
@@ -221,36 +220,31 @@ export function ActivityPage() {
   return (
     <div className="space-y-6">
       {/* Header khusus tampilan cetak / PDF */}
-      <div className="hidden border-b border-slate-300 pb-4 print:block">
-        <p className="text-xs font-bold uppercase tracking-wider text-teal-800">
+      <div className="hidden border-b border-neutral-300 pb-4 print:block">
+        <p className="text-xs font-bold uppercase tracking-wider text-[#1F1F1F]">
           SELARAS — Kerja Tim Satu Ritme
         </p>
-        <h2 className="mt-1 text-xl font-bold text-slate-900">
+        <h2 className="mt-1 text-xl font-bold text-[#1F1F1F]">
           Laporan Eksekutif & Jejak Aktivitas Tim
         </h2>
-        <p className="mt-0.5 text-xs text-slate-600">
-          Dicetak langsung dari aplikasi SELARAS • Cakupan: {summary.scopeLabel}
+        <p className="mt-0.5 text-xs text-neutral-600">
+          Dicetak langsung dari aplikasi SELARAS · Cakupan: {summary.scopeLabel}
         </p>
       </div>
 
-      {/* Bagian 1: Ringkasan Eksekutif Naratif Otomatis */}
-      <Card className="p-5 sm:p-6 print:border-slate-300 print:shadow-none">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800 dark:bg-teal-950/70 dark:text-teal-300 print:hidden">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              Ringkasan Eksekutif Otomatis
-            </span>
-            <h2 className="mt-2 text-lg font-bold text-slate-900 dark:text-slate-100">
-              Rekap Progres & Kesehatan Tim
+      {/* Bagian 1: Ringkasan Progres Tim */}
+      <Card className="p-5 sm:p-6 print:border-neutral-300 print:shadow-none">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+              Ringkasan Progres Tim
             </h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              Narasi rekap disusun otomatis dari data proyek, kendala, dan beban kerja terbaru — siap
-              disalin ke chat rapat atau dicetak ke PDF.
+            <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+              Rekap otomatis dari data proyek, kendala, dan beban kerja — siap disalin atau dicetak PDF.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap xl:shrink-0 print:hidden">
             <label htmlFor="report-scope" className="sr-only">
               Pilih cakupan proyek laporan
             </label>
@@ -258,7 +252,7 @@ export function ActivityPage() {
               id="report-scope"
               value={validReportScope}
               onChange={(e) => setReportScope(e.target.value)}
-              className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-11 w-full truncate rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-[#1F1F1F] sm:w-[195px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Proyek ({projects.length})</option>
               {projects.map((p) => (
@@ -268,7 +262,11 @@ export function ActivityPage() {
               ))}
             </select>
 
-            <Button variant="secondary" onClick={handleCopySummary}>
+            <Button
+              variant="secondary"
+              onClick={handleCopySummary}
+              className="flex-1 whitespace-nowrap sm:flex-none"
+            >
               {copied ? (
                 <>
                   <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -282,78 +280,81 @@ export function ActivityPage() {
               )}
             </Button>
 
-            <Button onClick={handlePrintReport}>
+            <Button
+              onClick={handlePrintReport}
+              className="flex-1 whitespace-nowrap sm:flex-none"
+            >
               <Printer className="h-4 w-4" aria-hidden="true" />
               <span>Cetak / Simpan PDF</span>
             </Button>
           </div>
         </div>
 
-        {/* 4 Mini Statistik Ringkasan */}
-        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 dark:border-slate-700/80 dark:bg-slate-900/60">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Tugas Selesai</p>
+        {/* 4 Mini Statistik Ringkasan (Grid Datar Berpemisah Garis Tipis) */}
+        <div className="mt-5 grid grid-cols-2 border-y border-neutral-200/90 dark:border-neutral-800 lg:grid-cols-4 lg:divide-x lg:divide-neutral-200/90 dark:lg:divide-neutral-800">
+          <div className="border-r border-b border-neutral-200/90 py-3.5 pr-3 dark:border-neutral-800 lg:border-r-0 lg:border-b-0 lg:pr-4">
+            <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Tugas Selesai</p>
             <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              <span className="text-xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
                 {summary.stats.percent}%
               </span>
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-semibold tabular-nums text-neutral-500 dark:text-neutral-400">
                 ({summary.stats.done}/{summary.stats.total})
               </span>
             </div>
             <div className="mt-2">
-              <ProgressBar percent={summary.stats.percent} tone="teal" label="Persentase selesai" />
+              <ProgressBar percent={summary.stats.percent} tone="neutral" label="Persentase selesai" />
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 dark:border-slate-700/80 dark:bg-slate-900/60">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Menunggu Review</p>
-            <p className="mt-1 text-xl font-bold text-amber-700 dark:text-amber-300">
+          <div className="border-b border-neutral-200/90 py-3.5 pl-3 dark:border-neutral-800 lg:border-b-0 lg:px-4">
+            <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Menunggu Review</p>
+            <p className="mt-1 text-xl font-bold tabular-nums text-[#B45309] dark:text-amber-300">
               {summary.stats.inReview}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
               Perlu keputusan Team Lead
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 dark:border-slate-700/80 dark:bg-slate-900/60">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          <div className="border-r border-neutral-200/90 py-3.5 pr-3 dark:border-neutral-800 lg:border-r-0 lg:px-4">
+            <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
               Blocker & Terlambat
             </p>
             <p
-              className={`mt-1 text-xl font-bold ${
+              className={`mt-1 text-xl font-bold tabular-nums ${
                 summary.stats.blockedCount + summary.stats.overdueCount > 0
-                  ? 'text-rose-600 dark:text-rose-400'
-                  : 'text-emerald-700 dark:text-emerald-400'
+                  ? 'text-[#BE123C] dark:text-rose-400'
+                  : 'text-[#15803D] dark:text-emerald-400'
               }`}
             >
               {summary.stats.blockedCount} / {summary.stats.overdueCount}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
               Blocker / lewat tenggat
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 dark:border-slate-700/80 dark:bg-slate-900/60">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Anggota Overload</p>
+          <div className="py-3.5 pl-3 lg:pl-4">
+            <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Anggota Overload</p>
             <p
-              className={`mt-1 text-xl font-bold ${
+              className={`mt-1 text-xl font-bold tabular-nums ${
                 summary.stats.overloadedCount > 0
-                  ? 'text-rose-600 dark:text-rose-400'
-                  : 'text-emerald-700 dark:text-emerald-400'
+                  ? 'text-[#BE123C] dark:text-rose-400'
+                  : 'text-[#15803D] dark:text-emerald-400'
               }`}
             >
               {summary.stats.overloadedCount}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
               {summary.stats.overloadedCount > 0 ? 'Disarankan Smart Rebalance' : 'Seluruh tim seimbang'}
             </p>
           </div>
         </div>
 
         {/* Pratinjau Narasi Siap Salin / Cetak */}
-        <div className="mt-4 rounded-xl border border-teal-200/80 bg-teal-50/40 p-4 dark:border-teal-900/70 dark:bg-slate-900/80 print:border-slate-300 print:bg-white">
-          <div className="whitespace-pre-line text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+        <div className="mt-4 rounded-xl border border-neutral-200/90 bg-[#F6F7ED] p-4 dark:border-neutral-800 dark:bg-[#22221E] print:border-neutral-300 print:bg-white">
+          <div className="whitespace-pre-line text-sm leading-relaxed text-[#1F1F1F] dark:text-[#F4F4F0]">
             {summary.plainText}
           </div>
         </div>
@@ -363,12 +364,11 @@ export function ActivityPage() {
       <Card className="p-5 print:hidden">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Backup & Pulihkan Data Workspace (JSON)
+            <h2 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+              Cadangkan &amp; Pulihkan Data (JSON)
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-              Simpan cadangan seluruh proyek, anggota, tugas, dan jejak aktivitas ke perangkat Anda
-              atau pulihkan file cadangan SELARAS sebelumnya.
+            <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+              Ekspor seluruh data workspace ke file JSON atau pulihkan kembali kapan saja.
             </p>
           </div>
 
@@ -414,14 +414,14 @@ export function ActivityPage() {
       </Card>
 
       {/* Bagian 3: Linimasa Aktivitas Kronologis Terfilter */}
-      <Card className="p-5 sm:p-6 print:border-slate-300 print:shadow-none">
+      <Card className="p-5 sm:p-6 print:border-neutral-300 print:shadow-none">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <Activity className="h-5 w-5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <Activity className="h-5 w-5 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
+            <h2 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
               Linimasa Aktivitas Tim
             </h2>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+            <span className="rounded-full bg-[#F4F4F4] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
               {filteredActivities.length}
             </span>
           </div>
@@ -441,7 +441,7 @@ export function ActivityPage() {
               Cari aktivitas
             </label>
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
               aria-hidden="true"
             />
             <input
@@ -450,7 +450,7 @@ export function ActivityPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari aktivitas atau nama tugas..."
-              className="min-h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 pr-3 pl-9 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
@@ -462,7 +462,7 @@ export function ActivityPage() {
               id="activity-project-filter"
               value={projectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Proyek</option>
               {projects.map((p) => (
@@ -481,7 +481,7 @@ export function ActivityPage() {
               id="activity-actor-filter"
               value={actorFilter}
               onChange={(e) => setActorFilter(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Anggota</option>
               {members.map((m) => (
@@ -498,14 +498,14 @@ export function ActivityPage() {
             </label>
             <div className="relative">
               <Filter
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
                 aria-hidden="true"
               />
               <select
                 id="activity-type-filter"
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="min-h-10 w-full rounded-xl border border-slate-200 bg-white pr-3 pl-9 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 pr-3 pl-9 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               >
                 <option value="all">Semua Jenis Kejadian</option>
                 {Object.entries(ACTIVITY_TYPE_META).map(([key, meta]) => (
@@ -534,7 +534,7 @@ export function ActivityPage() {
               }
             />
           ) : (
-            <ol className="divide-y divide-slate-200/80 dark:divide-slate-700/70">
+            <ol className="divide-y divide-neutral-200/80 dark:divide-neutral-800">
               {filteredActivities.map((act) => {
                 const actor = memberMap.get(act.actorId);
                 const project = act.projectId ? projectMap.get(act.projectId) : null;
@@ -552,26 +552,26 @@ export function ActivityPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${meta.cls}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${meta.cls}`}
                         >
                           <TypeIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>{meta.label}</span>
                         </span>
 
                         {project && (
-                          <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
+                          <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-[#F4F4F4] px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 dark:bg-[#242422] dark:text-neutral-300">
                             <FolderKanban className="h-3 w-3 shrink-0" aria-hidden="true" />
                             <span className="truncate">{project.name}</span>
                           </span>
                         )}
 
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
                           <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                           <span>{formatDateTimeID(act.timestamp)}</span>
                         </span>
                       </div>
 
-                      <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                      <p className="mt-1.5 text-sm leading-relaxed text-neutral-800 dark:text-neutral-200">
                         {act.message}
                       </p>
 
@@ -579,7 +579,7 @@ export function ActivityPage() {
                         <button
                           type="button"
                           onClick={() => openTaskDetail(act.taskId)}
-                          className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-800 hover:underline dark:text-teal-400 dark:hover:text-teal-300 cursor-pointer print:hidden"
+                          className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer print:hidden"
                         >
                           <span>Buka detail tugas →</span>
                         </button>

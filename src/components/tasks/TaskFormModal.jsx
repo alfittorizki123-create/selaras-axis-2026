@@ -98,7 +98,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
       open={open}
       onClose={onClose}
       title="Buat Tugas Baru"
-      subtitle="Sistem otomatis memantau proyeksi beban kerja penerima tugas (Soft Guard)."
+      subtitle="Isi detail tugas dan pilih penanggung jawab."
       maxWidth="max-w-lg"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -196,8 +196,8 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
                   aria-pressed={active}
                   className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                     active
-                      ? 'border-teal-600 bg-teal-50 text-teal-800 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                      ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                      : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
                   }`}
                 >
                   {meta.label} ({meta.points}p)
@@ -239,12 +239,12 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
                 <p className="leading-relaxed">
-                  <strong>Peringatan Soft Guard:</strong> Menambahkan tugas ini membuat beban{' '}
-                  <strong>{selectedMember.name}</strong> naik menjadi{' '}
+                  <strong>Beban penerima akan melewati kapasitas:</strong>{' '}
+                  <strong>{selectedMember.name}</strong> akan menjadi{' '}
                   <strong>
                     {projectedLoad.points}/{projectedLoad.capacity} poin ({projectedLoad.percent}% — Overload)
                   </strong>
-                  . Anda dapat memilih anggota paling longgar di bawah, atau tetap simpan jika mendesak.
+                  . Pilih anggota yang lebih longgar di bawah atau tetap simpan jika mendesak.
                 </p>
               </div>
               {recommended && (
@@ -253,7 +253,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
                   variant="secondary"
                   onClick={() => setAssigneeId(recommended.member.id)}
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-[#1F1F1F] dark:text-[#F6F7ED]" />
                   <span>
                     Pilih anggota paling longgar: {recommended.member.name} (
                     {recommended.projected.percent}% • {recommended.projected.label})

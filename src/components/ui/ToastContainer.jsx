@@ -16,7 +16,7 @@ export function ToastContainer() {
       Icon: AlertTriangle,
     },
     info: {
-      cls: 'border-teal-200 bg-white text-slate-900 dark:border-teal-800 dark:bg-slate-800 dark:text-slate-100',
+      cls: 'border-neutral-200 bg-white text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]',
       Icon: Info,
     },
   };

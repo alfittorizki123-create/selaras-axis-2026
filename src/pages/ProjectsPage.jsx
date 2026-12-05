@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Calendar,
-  CheckSquare,
   FolderKanban,
-  GripVertical,
   LayoutGrid,
   List,
   Lock,
@@ -11,6 +8,7 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
@@ -27,6 +25,13 @@ import {
 } from '../components/ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../components/ui/Modal.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
+
+const COLUMN_DOT_CLASS = {
+  todo: 'bg-neutral-400 dark:bg-neutral-500',
+  in_progress: 'bg-sky-500 dark:bg-sky-400',
+  in_review: 'bg-amber-500 dark:bg-amber-400',
+  done: 'bg-emerald-500 dark:bg-emerald-400',
+};
 
 export function ProjectsPage() {
   const {
@@ -50,6 +55,7 @@ export function ProjectsPage() {
   const [filterWeight, setFilterWeight] = useState('all');
   const [onlyBlocked, setOnlyBlocked] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [draggedTaskId, setDraggedTaskId] = useState(null);
   const [dragOverCol, setDragOverCol] = useState(null);
@@ -125,11 +131,14 @@ export function ProjectsPage() {
     activeUser,
   ]);
 
+  const advancedFilterCount =
+    (filterAssignee !== 'all' ? 1 : 0) +
+    (filterWeight !== 'all' ? 1 : 0) +
+    (onlyBlocked ? 1 : 0);
+
   const hasActiveFilters =
     Boolean(search.trim()) ||
-    filterAssignee !== 'all' ||
-    filterWeight !== 'all' ||
-    onlyBlocked ||
+    advancedFilterCount > 0 ||
     onlyMine;
 
   const resetFilters = () => {
@@ -184,6 +193,14 @@ export function ProjectsPage() {
     const overdue = isOverdue(task.dueDate, task.status);
     const doneSub = task.subtasks.filter((s) => s.done).length;
     const isMine = task.assigneeId === activeUser?.id;
+    const isActiveBlocked = task.isBlocked && task.status !== 'done';
+    const isDone = task.status === 'done';
+
+    const cardSurfaceClass = isActiveBlocked
+      ? 'border-[#1F1F1F] bg-[#1F1F1F] text-white hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#282825] dark:hover:border-neutral-400'
+      : isDone
+        ? 'border-neutral-200/90 bg-white/60 hover:bg-white/90 hover:border-neutral-400 dark:border-neutral-800 dark:bg-[#191918]/55 dark:hover:bg-[#191918]/85 dark:hover:border-neutral-600'
+        : 'border-neutral-200/80 bg-white hover:border-neutral-400 dark:border-neutral-800 dark:bg-[#191918] dark:hover:border-neutral-600';
 
     return (
       <article
@@ -198,32 +215,32 @@ export function ProjectsPage() {
           setDraggedTaskId(null);
           setDragOverCol(null);
         }}
-        className={`group rounded-2xl border bg-white p-3.5 shadow-xs transition dark:bg-slate-800 ${
-          task.isBlocked && task.status !== 'done'
-            ? 'border-rose-300 dark:border-rose-800'
-            : 'border-slate-200/90 hover:border-teal-300 dark:border-slate-700/80 dark:hover:border-teal-700'
-        } ${draggedTaskId === task.id ? 'opacity-50' : ''}`}
+        className={`group rounded-2xl border p-3.5 transition-all duration-150 hover:-translate-y-0.5 ${cardSurfaceClass} ${
+          draggedTaskId === task.id ? 'opacity-50' : ''
+        }`}
       >
-        {/* Baris atas: badge penting + pegangan drag */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <WeightBadge weight={task.weight} />
-            {isMine && !isLead && (
-              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800 dark:bg-teal-950/70 dark:text-teal-300">
-                Tugas Anda
-              </span>
-            )}
-            {task.isBlocked && task.status !== 'done' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                <ShieldAlert className="h-3 w-3" /> Blocker
-              </span>
-            )}
-          </div>
-          {editable && (
-            <GripVertical
-              className="hidden h-4 w-4 shrink-0 text-slate-300 group-hover:text-slate-500 xl:block dark:text-slate-600"
-              aria-hidden="true"
-            />
+        {/* Baris atas: badge penting */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <WeightBadge weight={task.weight} inverted={isActiveBlocked} />
+          {isMine && !isLead && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                isActiveBlocked
+                  ? 'bg-white/15 text-white'
+                  : 'bg-[#F6F7ED] text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]'
+              }`}
+            >
+              Tugas Anda
+            </span>
+          )}
+          {isActiveBlocked && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-medium text-rose-200">
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse-dot"
+                aria-hidden="true"
+              />
+              <span>Blocker</span>
+            </span>
           )}
         </div>
 
@@ -231,40 +248,66 @@ export function ProjectsPage() {
         <button
           type="button"
           onClick={() => openTaskDetail(task.id)}
-          className="mt-2 block w-full text-left text-sm font-bold leading-snug text-slate-900 hover:text-teal-700 dark:text-slate-100 dark:hover:text-teal-400 cursor-pointer"
+          className={`mt-2 block w-full text-left text-sm font-semibold leading-snug hover:underline cursor-pointer ${
+            isActiveBlocked ? 'text-white' : 'text-[#1F1F1F] dark:text-[#F6F7ED]'
+          }`}
         >
           {task.title}
         </button>
 
         {selectedProjectId === 'all' && (
-          <p className="mt-1 truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <p
+            className={`mt-1 truncate text-[11px] font-medium ${
+              isActiveBlocked
+                ? 'text-neutral-300'
+                : 'text-neutral-500 dark:text-neutral-400'
+            }`}
+          >
             {getProjectName(task.projectId)}
           </p>
         )}
 
-        {/* Info ringkas: subtask + tenggat */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1">
-            <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>
-              {doneSub}/{task.subtasks.length}
-            </span>
+        {/* Metadata ringkas: subtask · tenggat */}
+        <div
+          className={`mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums ${
+            isActiveBlocked
+              ? 'text-neutral-300'
+              : 'text-neutral-500 dark:text-neutral-400'
+          }`}
+        >
+          <span>
+            Subtask {doneSub}/{task.subtasks.length}
           </span>
           <span
-            className={`inline-flex items-center gap-1 font-medium ${
-              overdue ? 'font-bold text-rose-600 dark:text-rose-400' : ''
-            }`}
+            className={
+              overdue
+                ? isActiveBlocked
+                  ? 'font-semibold text-rose-300'
+                  : 'font-semibold text-rose-600 dark:text-rose-400'
+                : 'font-medium'
+            }
           >
-            <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{formatDateID(task.dueDate)}</span>
+            {formatDateID(task.dueDate)}
           </span>
         </div>
 
         {/* Baris bawah: Assignee + Pindah Status ramah Keyboard & HP */}
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-700/70">
+        <div
+          className={`mt-3 flex items-center justify-between gap-2 border-t pt-2.5 ${
+            isActiveBlocked
+              ? 'border-neutral-700'
+              : 'border-neutral-200/70 dark:border-neutral-800'
+          }`}
+        >
           <div className="flex min-w-0 items-center gap-1.5">
             <Avatar name={owner?.name} role={owner?.role} size="sm" />
-            <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
+            <span
+              className={`truncate text-xs font-medium ${
+                isActiveBlocked
+                  ? 'text-neutral-200'
+                  : 'text-neutral-700 dark:text-neutral-300'
+              }`}
+            >
               {owner?.name?.split(' ')[0] || '-'}
             </span>
           </div>
@@ -278,7 +321,11 @@ export function ProjectsPage() {
                 id={`move-${task.id}`}
                 value={task.status}
                 onChange={(e) => moveTaskStatus(task.id, e.target.value)}
-                className="min-h-8 rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className={`min-h-8 rounded-lg border px-2 text-[11px] font-medium ${
+                  isActiveBlocked
+                    ? 'border-neutral-600 bg-[#2C2C2A] text-white'
+                    : 'border-neutral-200 bg-neutral-50 text-neutral-700 dark:border-neutral-700 dark:bg-[#141413] dark:text-neutral-200'
+                }`}
               >
                 <option value="todo">Todo</option>
                 <option value="in_progress">Dikerjakan</option>
@@ -287,7 +334,13 @@ export function ProjectsPage() {
               </select>
             </div>
           ) : (
-            <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+            <span
+              className={`text-[11px] font-medium ${
+                isActiveBlocked
+                  ? 'text-neutral-300'
+                  : 'text-neutral-400 dark:text-neutral-500'
+              }`}
+            >
               Lihat detail →
             </span>
           )}
@@ -298,18 +351,22 @@ export function ProjectsPage() {
 
   return (
     <div className="space-y-5">
-      {/* Baris 1: Pemilih Proyek + Tombol Aksi Utama (1 Primary CTA Teal) */}
+      {/* Baris 1: Pemilih Proyek (1 baris horizontal rapi) + Tombol Aksi Utama */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Pilih proyek">
+        <div
+          className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1"
+          role="tablist"
+          aria-label="Pilih proyek"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={selectedProjectId === 'all'}
             onClick={() => setSelectedProjectId('all')}
-            className={`min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`min-h-10 shrink-0 whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs transition cursor-pointer ${
               selectedProjectId === 'all'
-                ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
-                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                ? 'border-[#1F1F1F] bg-white font-semibold text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                : 'border-neutral-200/90 bg-white/70 font-medium text-neutral-600 hover:bg-white dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300'
             }`}
           >
             Semua Proyek ({tasks.length})
@@ -325,18 +382,18 @@ export function ProjectsPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSelectedProjectId(proj.id)}
-                className={`min-h-10 rounded-xl px-3.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                className={`min-h-10 shrink-0 whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs transition cursor-pointer ${
                   active
-                    ? 'bg-teal-700 text-white shadow-xs dark:bg-teal-600'
-                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    ? 'border-[#1F1F1F] bg-white font-semibold text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                    : 'border-neutral-200/90 bg-white/70 font-medium text-neutral-600 hover:bg-white dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300'
                 }`}
               >
                 <span>{proj.name}</span>
                 <span
-                  className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[10px] ${
+                  className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
                     active
-                      ? 'bg-teal-800/70 text-teal-50'
-                      : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                      ? 'bg-[#1F1F1F]/10 text-[#1F1F1F] dark:bg-[#F6F7ED]/15 dark:text-[#F6F7ED]'
+                      : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300'
                   }`}
                 >
                   {prog.percent}%
@@ -359,7 +416,7 @@ export function ProjectsPage() {
               </Button>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs font-medium text-neutral-600 dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300">
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Tambah proyek/tugas khusus Team Lead</span>
             </span>
@@ -376,23 +433,23 @@ export function ProjectsPage() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800 dark:bg-teal-950/70 dark:text-teal-300">
+                    <span className="rounded-full bg-[#F6F7ED] px-2.5 py-0.5 text-[11px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
                       {activeProject.categoryTag}
                     </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                    <span className="text-xs text-neutral-500 dark:text-neutral-400">
                       Tenggat proyek: {formatDateID(activeProject.deadline)}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+                  <p className="mt-1.5 text-sm text-neutral-600 dark:text-neutral-300">
                     {activeProject.description || 'Belum ada deskripsi proyek.'}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-4 sm:min-w-[230px]">
                   <div className="flex-1">
-                    <div className="flex justify-between text-xs font-bold">
-                      <span className="text-slate-700 dark:text-slate-200">Progres Proyek</span>
-                      <span className="text-teal-700 dark:text-teal-400">
+                    <div className="flex justify-between text-xs font-semibold">
+                      <span className="text-neutral-700 dark:text-neutral-200">Progres Proyek</span>
+                      <span className="text-[#1F1F1F] tabular-nums dark:text-[#F6F7ED]">
                         {prog.done}/{prog.total} ({prog.percent}%)
                       </span>
                     </div>
@@ -404,7 +461,7 @@ export function ProjectsPage() {
                     <button
                       type="button"
                       onClick={() => setDeleteProjOpen(true)}
-                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-neutral-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
                       aria-label={`Hapus proyek ${activeProject.name}`}
                       title="Hapus Proyek"
                     >
@@ -418,13 +475,13 @@ export function ProjectsPage() {
         </Card>
       )}
 
-      {/* Baris 2: Toolbar Pencarian (/), Filter & Toggle Board ↔ List */}
+      {/* Baris 2: Toolbar Pencarian (/), Filter Lipat & Toggle Board ↔ List */}
       <Card className="p-3.5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-1 flex-wrap items-center gap-2">
             <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
                 aria-hidden="true"
               />
               <label htmlFor="task-search" className="sr-only">
@@ -437,10 +494,78 @@ export function ProjectsPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari tugas... (tekan /)"
-                className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pr-3 pl-9 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               />
             </div>
 
+            {!isLead && (
+              <button
+                type="button"
+                aria-pressed={onlyMine}
+                onClick={() => setOnlyMine((prev) => !prev)}
+                className={`min-h-10 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${
+                  onlyMine
+                    ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                    : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
+                }`}
+              >
+                Tugas Saya
+              </button>
+            )}
+
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((prev) => !prev)}
+              className={`min-h-10 inline-flex items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${
+                filtersOpen || advancedFilterCount > 0
+                  ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                  : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Filter{advancedFilterCount > 0 ? ` (${advancedFilterCount})` : ''}</span>
+            </button>
+          </div>
+
+          {/* Toggle Board ↔ List */}
+          <div
+            className="inline-flex self-start rounded-xl border border-neutral-200 bg-[#F4F4F4] p-1 sm:self-auto dark:border-neutral-800 dark:bg-[#141413]"
+            role="group"
+            aria-label="Pilih mode tampilan"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode('board')}
+              aria-pressed={viewMode === 'board'}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs transition cursor-pointer ${
+                viewMode === 'board'
+                  ? 'bg-white font-semibold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                  : 'font-medium text-neutral-500 hover:text-[#1F1F1F] dark:text-neutral-400'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Board</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs transition cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-white font-semibold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                  : 'font-medium text-neutral-500 hover:text-[#1F1F1F] dark:text-neutral-400'
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>List</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Panel Filter Lanjutan (Collapsible) */}
+        {filtersOpen && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-200/80 pt-3 dark:border-neutral-800">
             <label htmlFor="filter-assignee" className="sr-only">
               Filter anggota
             </label>
@@ -448,7 +573,7 @@ export function ProjectsPage() {
               id="filter-assignee"
               value={filterAssignee}
               onChange={(e) => setFilterAssignee(e.target.value)}
-              className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Anggota</option>
               {members.map((m) => (
@@ -465,7 +590,7 @@ export function ProjectsPage() {
               id="filter-weight"
               value={filterWeight}
               onChange={(e) => setFilterWeight(e.target.value)}
-              className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Bobot</option>
               <option value="1">Ringan (1p)</option>
@@ -477,30 +602,15 @@ export function ProjectsPage() {
               type="button"
               aria-pressed={onlyBlocked}
               onClick={() => setOnlyBlocked((prev) => !prev)}
-              className={`min-h-10 inline-flex items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${
+              className={`min-h-10 inline-flex items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
                 onlyBlocked
-                  ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  ? 'border-rose-300 bg-[#FFF1F2] text-[#BE123C] dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                  : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#141413] dark:text-neutral-300'
               }`}
             >
               <ShieldAlert className="h-3.5 w-3.5" />
               <span>Blocker</span>
             </button>
-
-            {!isLead && (
-              <button
-                type="button"
-                aria-pressed={onlyMine}
-                onClick={() => setOnlyMine((prev) => !prev)}
-                className={`min-h-10 rounded-xl border px-3 text-xs font-semibold transition cursor-pointer ${
-                  onlyMine
-                    ? 'border-teal-500 bg-teal-50 text-teal-800 dark:border-teal-500 dark:bg-teal-950/70 dark:text-teal-200'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                }`}
-              >
-                Tugas Saya
-              </button>
-            )}
 
             {hasActiveFilters && (
               <Button size="sm" variant="ghost" onClick={resetFilters}>
@@ -509,41 +619,7 @@ export function ProjectsPage() {
               </Button>
             )}
           </div>
-
-          {/* Toggle Board ↔ List */}
-          <div
-            className="inline-flex self-start rounded-xl border border-slate-200 bg-slate-100 p-1 lg:self-auto dark:border-slate-700 dark:bg-slate-900"
-            role="group"
-            aria-label="Pilih mode tampilan"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('board')}
-              aria-pressed={viewMode === 'board'}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${
-                viewMode === 'board'
-                  ? 'bg-white text-teal-800 shadow-xs dark:bg-slate-800 dark:text-teal-300'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              <span>Board</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              aria-pressed={viewMode === 'list'}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-white text-teal-800 shadow-xs dark:bg-slate-800 dark:text-teal-300'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              <span>List</span>
-            </button>
-          </div>
-        </div>
+        )}
       </Card>
 
       {/* Konten Utama: Empty State / Board Kanban / List */}
@@ -563,7 +639,7 @@ export function ProjectsPage() {
         <div className="space-y-4">
           {/* Tab Status Khusus HP (< md) agar 0% horizontal scroll bocor! */}
           <div
-            className="grid grid-cols-4 gap-1.5 rounded-xl border border-slate-200 bg-white p-1 md:hidden dark:border-slate-700 dark:bg-slate-800"
+            className="grid grid-cols-4 gap-1.5 rounded-xl border border-neutral-200 bg-white p-1 md:hidden dark:border-neutral-800 dark:bg-[#191918]"
             role="tablist"
             aria-label="Pilih kolom status di seluler"
           >
@@ -577,10 +653,10 @@ export function ProjectsPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setMobileColumn(statusId)}
-                  className={`min-h-10 rounded-lg px-1.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                  className={`min-h-10 rounded-lg px-1.5 py-1.5 text-[11px] transition cursor-pointer ${
                     active
-                      ? 'bg-teal-700 text-white dark:bg-teal-600'
-                      : 'text-slate-600 dark:text-slate-300'
+                      ? 'bg-[#1F1F1F] font-semibold text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
+                      : 'font-medium text-neutral-600 dark:text-neutral-300'
                   }`}
                 >
                   {STATUS_META[statusId].shortLabel} ({count})
@@ -608,20 +684,28 @@ export function ProjectsPage() {
                     mobileColumn !== statusId ? 'hidden md:flex' : 'flex'
                   } ${
                     isDropTarget
-                      ? 'border-teal-500 bg-teal-50/60 dark:border-teal-400 dark:bg-teal-950/35'
-                      : 'border-slate-200/80 bg-slate-100/70 dark:border-slate-800 dark:bg-slate-900/50'
+                      ? 'border-[#1F1F1F] bg-[#F6F7ED] dark:border-[#F6F7ED] dark:bg-[#22221E]'
+                      : 'border-neutral-200/90 bg-[#EBEBEA]/65 dark:border-neutral-800 dark:bg-[#151514]'
                   }`}
                 >
                   <div className="mb-3 flex items-center justify-between px-1">
-                    <StatusBadge status={statusId} />
-                    <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-slate-600 shadow-2xs dark:bg-slate-800 dark:text-slate-300">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${COLUMN_DOT_CLASS[statusId] || COLUMN_DOT_CLASS.todo}`}
+                        aria-hidden="true"
+                      />
+                      <h3 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F4F4F0]">
+                        {STATUS_META[statusId].label}
+                      </h3>
+                    </div>
+                    <span className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-700 dark:border-neutral-700 dark:bg-[#1A1A19] dark:text-neutral-200">
                       {colTasks.length}
                     </span>
                   </div>
 
                   <div className="flex-1 space-y-2.5">
                     {colTasks.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-slate-300/80 px-3 py-8 text-center text-xs text-slate-400 dark:border-slate-700 dark:text-slate-500">
+                      <div className="rounded-xl border border-dashed border-neutral-300/80 px-3 py-8 text-center text-xs text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">
                         Kosong — seret kartu ke sini atau ubah status dari kartu lain.
                       </div>
                     ) : (
@@ -638,16 +722,16 @@ export function ProjectsPage() {
         <Card className="overflow-hidden">
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">
+              <thead className="border-b border-neutral-200 bg-[#F4F4F4] text-xs uppercase text-neutral-500 dark:border-neutral-800 dark:bg-[#141413] dark:text-neutral-400">
                 <tr>
-                  <th className="px-4 py-3 font-bold">Tugas</th>
-                  <th className="px-4 py-3 font-bold">Bobot</th>
-                  <th className="px-4 py-3 font-bold">Penanggung Jawab</th>
-                  <th className="px-4 py-3 font-bold">Tenggat</th>
-                  <th className="px-4 py-3 font-bold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Tugas</th>
+                  <th className="px-4 py-3 font-semibold">Bobot</th>
+                  <th className="px-4 py-3 font-semibold">Penanggung Jawab</th>
+                  <th className="px-4 py-3 font-semibold">Tenggat</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700/70">
+              <tbody className="divide-y divide-neutral-200/70 dark:divide-neutral-800">
                 {filteredTasks.map((task) => {
                   const owner = getMember(task.assigneeId);
                   const editable = canEditTask(task);
@@ -655,20 +739,20 @@ export function ProjectsPage() {
                   return (
                     <tr
                       key={task.id}
-                      className="transition hover:bg-slate-50/80 dark:hover:bg-slate-700/30"
+                      className="transition-colors hover:bg-[#F4F4F4]/70 dark:hover:bg-[#242422]"
                     >
                       <td className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() => openTaskDetail(task.id)}
-                          className="text-left font-bold text-slate-900 hover:text-teal-700 hover:underline dark:text-slate-100 dark:hover:text-teal-400 cursor-pointer"
+                          className="text-left font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                         >
                           {task.title}
                         </button>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                           <span>{getProjectName(task.projectId)}</span>
                           {task.isBlocked && task.status !== 'done' && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF1F2] px-2 py-0.5 text-[10px] font-medium text-[#BE123C] dark:bg-rose-950/70 dark:text-rose-300">
                               <ShieldAlert className="h-3 w-3" /> Blocker
                             </span>
                           )}
@@ -680,17 +764,17 @@ export function ProjectsPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <Avatar name={owner?.name} role={owner?.role} size="sm" />
-                          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          <span className="text-xs font-medium text-neutral-700 dark:text-neutral-200">
                             {owner?.name || '-'}
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-xs">
+                      <td className="px-4 py-3 text-xs tabular-nums">
                         <span
                           className={
                             overdue
-                              ? 'font-bold text-rose-600 dark:text-rose-400'
-                              : 'text-slate-600 dark:text-slate-300'
+                              ? 'font-semibold text-rose-600 dark:text-rose-400'
+                              : 'text-neutral-600 dark:text-neutral-300'
                           }
                         >
                           {formatDateID(task.dueDate)}
@@ -702,7 +786,7 @@ export function ProjectsPage() {
                             aria-label={`Status tugas ${task.title}`}
                             value={task.status}
                             onChange={(e) => moveTaskStatus(task.id, e.target.value)}
-                            className="min-h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                            className="min-h-9 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                           >
                             <option value="todo">Todo</option>
                             <option value="in_progress">Dikerjakan</option>
@@ -749,7 +833,7 @@ export function ProjectsPage() {
           <div>
             <label
               htmlFor="proj-name"
-              className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
             >
               Nama Proyek *
             </label>
@@ -762,7 +846,7 @@ export function ProjectsPage() {
                 if (projError) setProjError('');
               }}
               placeholder="Contoh: Kampanye Peluncuran Aplikasi Mobile"
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
@@ -770,7 +854,7 @@ export function ProjectsPage() {
             <div>
               <label
                 htmlFor="proj-tag"
-                className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
               >
                 Bidang / Label
               </label>
@@ -780,14 +864,14 @@ export function ProjectsPage() {
                 value={projTag}
                 onChange={(e) => setProjTag(e.target.value)}
                 placeholder="Misal: Operasional / Event"
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               />
             </div>
 
             <div>
               <label
                 htmlFor="proj-deadline"
-                className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+                className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
               >
                 Target Tenggat *
               </label>
@@ -796,7 +880,7 @@ export function ProjectsPage() {
                 type="date"
                 value={projDeadline}
                 onChange={(e) => setProjDeadline(e.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               />
             </div>
           </div>
@@ -804,7 +888,7 @@ export function ProjectsPage() {
           <div>
             <label
               htmlFor="proj-desc"
-              className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
             >
               Deskripsi Singkat
             </label>
@@ -814,7 +898,7 @@ export function ProjectsPage() {
               value={projDesc}
               onChange={(e) => setProjDesc(e.target.value)}
               placeholder="Tujuan utama dan ruang lingkup proyek..."
-              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
