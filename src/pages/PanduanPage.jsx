@@ -102,7 +102,7 @@ const DETAILED_GUIDES = [
       'Klik "Undang Anggota", lalu isi Nama Lengkap, Jabatan/Divisi, dan Email valid. Undangan baru akan masuk terlebih dahulu ke daftar "Menunggu Bergabung".',
       'Pada daftar "Menunggu Bergabung", klik "Salin Tautan" lalu buka tautan tersebut (?invite=...) di tab browser baru untuk mencoba dialog konfirmasi bergabung, atau klik "Terima Undangan" untuk langsung mengaktifkannya.',
       'Pada setiap kartu anggota aktif, klik ikon pensil untuk mengubah nama/jabatan/email, atau klik ikon tempat sampah untuk menghapus anggota (jika masih memegang tugas, pilih anggota pengganti agar tidak ada tugas terlantar).',
-      'Buka daftar tugas aktif pada kartu anggota, lalu klik tombol "Alihkan" jika perlu memindahkan beban tugas ke anggota lain.',
+      'Khusus peran Lead: buka daftar tugas aktif pada kartu anggota, lalu klik tombol "Alihkan" jika perlu memindahkan beban tugas ke anggota lain.',
       'Pada jendela "Alihkan Penanggung Jawab Tugas", pilih anggota penerima (daftar menampilkan jumlah tugas aktif masing-masing), pilih atau tulis alasan serah terima wajib, lalu klik "Konfirmasi Alihkan" agar alasan tercatat otomatis di komentar dan notifikasi penerima.',
     ],
   },
@@ -175,7 +175,7 @@ const FAQ_ITEMS = [
     id: 'faq-kolab',
     question: 'Bagaimana jika satu pekerjaan membutuhkan kolaborasi beberapa orang?',
     answer:
-      'Setiap tugas memiliki 1 penanggung jawab utama agar kepemilikan jelas dan tidak saling menunggu. Anggota lain tetap dapat ikut berdiskusi di kolom komentar, membantu memperbarui checklist sub-tugas, atau menerima serah terima lewat tombol Alihkan.',
+      'Setiap tugas memiliki 1 penanggung jawab utama agar kepemilikan jelas dan tidak saling menunggu. Anggota lain tetap dapat ikut berdiskusi di kolom komentar, sementara pengalihan penanggung jawab diatur oleh Lead lewat tombol Alihkan.',
   },
   {
     id: 'faq-invite',

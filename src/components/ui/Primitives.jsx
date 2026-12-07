@@ -1,4 +1,4 @@
-import { CalendarClock, CheckCircle2, Circle, Inbox } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Circle, Inbox, Info, ShieldCheck, User } from 'lucide-react';
 import { getInitials } from '../../utils/format.js';
 
 const BUTTON_VARIANTS = {
@@ -129,6 +129,37 @@ export function EmptyState({ title, description, action = null }) {
         </p>
       )}
       {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+export function RoleBadge({ role = 'member', compact = false }) {
+  const isLead = role === 'lead';
+  const Icon = isLead ? ShieldCheck : User;
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1 rounded-full font-semibold ${
+        compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]'
+      } ${
+        isLead
+          ? 'bg-[#1F1F1F] text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
+          : 'border border-neutral-200 bg-[#F4F4F4] text-neutral-700 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-200'
+      }`}
+    >
+      <Icon className={compact ? 'h-2.5 w-2.5 shrink-0' : 'h-3 w-3 shrink-0'} aria-hidden="true" />
+      <span>{isLead ? 'Lead' : 'Anggota'}</span>
+    </span>
+  );
+}
+
+export function RoleNoticeBanner({ children, className = '' }) {
+  return (
+    <div
+      role="note"
+      className={`flex items-start gap-2.5 rounded-xl border border-neutral-200/90 bg-[#F6F7ED] px-3.5 py-2.5 text-xs leading-relaxed text-neutral-700 dark:border-neutral-800 dark:bg-[#22221E] dark:text-neutral-200 ${className}`}
+    >
+      <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

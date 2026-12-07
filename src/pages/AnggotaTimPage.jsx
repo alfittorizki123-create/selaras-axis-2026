@@ -15,8 +15,8 @@ import {
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isOverdue } from '../utils/format.js';
 import { getMemberTaskStats } from '../utils/summary.js';
-import { Avatar, Button, Card, OverdueBadge } from '../components/ui/Primitives.jsx';
-import { Modal } from '../components/ui/Modal.jsx';
+import { Avatar, Button, Card, OverdueBadge, RoleBadge, RoleNoticeBanner } from '../components/ui/Primitives.jsx';
+import { ConfirmDialog, Modal } from '../components/ui/Modal.jsx';
 import { ActiveTaskBarChart } from '../components/ui/EditorialCharts.jsx';
 import { ReassignTaskModal } from '../components/tasks/ReassignTaskModal.jsx';
 
@@ -29,6 +29,7 @@ export function AnggotaTimPage() {
     projects,
     tasks,
     activeUser,
+    isLead,
     getMemberName,
     openTaskDetail,
     updateMember,
@@ -43,17 +44,20 @@ export function AnggotaTimPage() {
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [email, setEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState('member');
   const [formError, setFormError] = useState('');
 
   const [editingMember, setEditingMember] = useState(null);
   const [editName, setEditName] = useState('');
   const [editTitle, setEditTitle] = useState('');
   const [editEmail, setEditEmail] = useState('');
+  const [editRole, setEditRole] = useState('member');
   const [editError, setEditError] = useState('');
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [fallbackAssigneeId, setFallbackAssigneeId] = useState('');
   const [reassignTarget, setReassignTarget] = useState(null);
+  const [cancelInviteTarget, setCancelInviteTarget] = useState(null);
 
   const [copiedInviteId, setCopiedInviteId] = useState(null);
   const [toggledMembers, setToggledMembers] = useState({});
@@ -96,6 +100,7 @@ export function AnggotaTimPage() {
     setName('');
     setTitle('');
     setEmail('');
+    setInviteRole('member');
   };
 
   const handleInviteSubmit = (e) => {
@@ -113,7 +118,7 @@ export function AnggotaTimPage() {
       return;
     }
 
-    const res = inviteMember({ name, title, email });
+    const res = inviteMember({ name, title, email, role: inviteRole });
     if (!res.ok) {
       setFormError(res.error || 'Gagal membuat undangan.');
       return;
@@ -126,6 +131,7 @@ export function AnggotaTimPage() {
     setEditName(member.name);
     setEditTitle(member.title || '');
     setEditEmail(member.email || '');
+    setEditRole(member.role === 'lead' ? 'lead' : 'member');
     setEditError('');
   };
 
@@ -149,6 +155,7 @@ export function AnggotaTimPage() {
       name: editName,
       title: editTitle,
       email: editEmail,
+      role: editRole,
     });
     if (!res.ok) {
       setEditError(res.error || 'Gagal memperbarui anggota.');
@@ -222,11 +229,19 @@ export function AnggotaTimPage() {
           </p>
         </div>
 
-        <Button onClick={() => setInviteOpen(true)} className="shrink-0">
-          <UserPlus className="h-4 w-4" aria-hidden="true" />
-          <span>Undang Anggota</span>
-        </Button>
+        {isLead && (
+          <Button onClick={() => setInviteOpen(true)} className="shrink-0">
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            <span>Undang Anggota</span>
+          </Button>
+        )}
       </div>
+
+      {!isLead && (
+        <RoleNoticeBanner>
+          <strong>Mode Anggota:</strong> Anda dapat memantau beban kerja seluruh tim. Mengundang, mengubah peran, menghapus anggota, dan mengalihkan tugas antar anggota hanya dapat dilakukan oleh <strong>Lead</strong>.
+        </RoleNoticeBanner>
+      )}
 
       {/* Pita Analitik (#F6F7ED): 3 Angka + Grafik Jumlah Tugas Aktif */}
       <section
@@ -291,8 +306,8 @@ export function AnggotaTimPage() {
         </div>
       </section>
 
-      {/* Undangan Menunggu Bergabung */}
-      {invitations.length > 0 && (
+      {/* Undangan Menunggu Bergabung (Khusus Lead) */}
+      {isLead && invitations.length > 0 && (
         <Card className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -366,7 +381,7 @@ export function AnggotaTimPage() {
                       size="sm"
                       variant="ghost"
                       className="text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#9F1239] dark:text-rose-400 dark:hover:bg-rose-950/50"
-                      onClick={() => cancelInvitation(inv.id)}
+                      onClick={() => setCancelInviteTarget(inv)}
                       aria-label={`Batalkan undangan ${inv.name}`}
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -390,14 +405,17 @@ export function AnggotaTimPage() {
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar name={member.name} highlight={member.id === activeUser?.id} size="lg" />
                   <div className="min-w-0">
-                    <h3 className="truncate text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-                      {member.name}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="truncate text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                        {member.name}
+                      </h3>
+                      <RoleBadge role={member.role} compact />
                       {member.id === activeUser?.id && (
-                        <span className="ml-2 rounded-md bg-[#F6F7ED] px-1.5 py-0.5 text-[10px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
+                        <span className="rounded-md bg-[#F6F7ED] px-1.5 py-0.5 text-[10px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
                           Aktif
                         </span>
                       )}
-                    </h3>
+                    </div>
                     <p className="truncate text-xs text-neutral-600 dark:text-neutral-400">
                       {member.title}
                       {member.email ? ` · ${member.email}` : ''}
@@ -405,32 +423,39 @@ export function AnggotaTimPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => openEditMemberModal(member)}
-                    className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
-                    aria-label={`Edit anggota ${member.name}`}
-                    title="Edit Profil Anggota"
-                  >
-                    <Pencil className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                {isLead && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditMemberModal(member)}
+                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+                      aria-label={`Edit anggota ${member.name}`}
+                      title="Edit Profil & Peran Anggota"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() => openDeleteMemberModal(member)}
-                    disabled={members.length <= 1}
-                    className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] disabled:cursor-not-allowed disabled:opacity-35 dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
-                    aria-label={`Hapus anggota ${member.name}`}
-                    title={
-                      members.length <= 1
-                        ? 'Minimal harus ada 1 anggota aktif'
-                        : 'Hapus Anggota dari Tim'
-                    }
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => openDeleteMemberModal(member)}
+                      disabled={
+                        members.length <= 1 ||
+                        (member.role === 'lead' && members.filter((m) => m.role === 'lead').length <= 1)
+                      }
+                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] disabled:cursor-not-allowed disabled:opacity-35 dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                      aria-label={`Hapus anggota ${member.name}`}
+                      title={
+                        members.length <= 1
+                          ? 'Minimal harus ada 1 anggota aktif'
+                          : member.role === 'lead' && members.filter((m) => m.role === 'lead').length <= 1
+                            ? 'Minimal harus tersisa 1 Lead aktif'
+                            : 'Hapus Anggota dari Tim'
+                      }
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-neutral-600 dark:text-neutral-400">
@@ -498,16 +523,18 @@ export function AnggotaTimPage() {
                                     : ''}
                                 </span>
 
-                                <button
-                                  type="button"
-                                  onClick={() => setReassignTarget(task)}
-                                  disabled={members.length <= 1}
-                                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] disabled:cursor-not-allowed disabled:opacity-45 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0] dark:hover:bg-[#242422] cursor-pointer"
-                                  title="Alihkan tugas ke anggota lain disertai alasan serah terima"
-                                >
-                                  <ArrowRightLeft className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  <span>Alihkan</span>
-                                </button>
+                                {isLead && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setReassignTarget(task)}
+                                    disabled={members.length <= 1}
+                                    className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] disabled:cursor-not-allowed disabled:opacity-45 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0] dark:hover:bg-[#242422] cursor-pointer"
+                                    title="Alihkan tugas ke anggota lain disertai alasan serah terima"
+                                  >
+                                    <ArrowRightLeft className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span>Alihkan</span>
+                                  </button>
+                                )}
                               </div>
                             </div>
                           );
@@ -595,6 +622,24 @@ export function AnggotaTimPage() {
               placeholder="Contoh: fajar@timselaras.id"
               className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+          </div>
+
+          <div>
+            <label
+              htmlFor="v2-member-role"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+            >
+              Peran Akses
+            </label>
+            <select
+              id="v2-member-role"
+              value={inviteRole}
+              onChange={(e) => setInviteRole(e.target.value)}
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            >
+              <option value="member">Anggota — Kelola tugas pribadi, sub-tugas, lampiran &amp; komentar</option>
+              <option value="lead">Lead — Kelola proyek, anggota tim, &amp; seluruh tugas</option>
+            </select>
           </div>
 
           {formError && (
@@ -692,6 +737,30 @@ export function AnggotaTimPage() {
             />
           </div>
 
+          <div>
+            <label
+              htmlFor="v2-edit-member-role"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+            >
+              Peran Akses
+            </label>
+            <select
+              id="v2-edit-member-role"
+              value={editRole}
+              onChange={(e) => {
+                setEditRole(e.target.value);
+                if (editError) setEditError('');
+              }}
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            >
+              <option value="member">Anggota — Fokus pengerjaan tugas pribadi &amp; diskusi tim</option>
+              <option value="lead">Lead — Kelola proyek, anggota tim, &amp; seluruh tugas</option>
+            </select>
+            <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+              Minimal harus tersisa 1 Lead aktif di dalam tim.
+            </p>
+          </div>
+
           {editError && (
             <p
               id="v2-edit-member-error"
@@ -772,6 +841,24 @@ export function AnggotaTimPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(cancelInviteTarget)}
+        onClose={() => setCancelInviteTarget(null)}
+        onConfirm={() => {
+          if (cancelInviteTarget) {
+            cancelInvitation(cancelInviteTarget.id);
+          }
+        }}
+        title="Batalkan Undangan Ini?"
+        message={
+          cancelInviteTarget
+            ? `Undangan untuk ${cancelInviteTarget.name} (${cancelInviteTarget.email}) akan dibatalkan dan tautan bergabung tidak dapat digunakan lagi.`
+            : ''
+        }
+        confirmLabel="Ya, Batalkan Undangan"
+        confirmVariant="danger"
+      />
 
       <ReassignTaskModal
         task={reassignTarget}

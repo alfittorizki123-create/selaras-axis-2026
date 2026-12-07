@@ -32,7 +32,14 @@ import {
   isPdfAttachment,
 } from '../../utils/attachments.js';
 import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js';
-import { Avatar, Button, OverdueBadge, ProgressBar, StatusBadge } from '../ui/Primitives.jsx';
+import {
+  Avatar,
+  Button,
+  OverdueBadge,
+  ProgressBar,
+  RoleNoticeBanner,
+  StatusBadge,
+} from '../ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../ui/Modal.jsx';
 import { ReassignTaskModal } from './ReassignTaskModal.jsx';
 
@@ -42,6 +49,8 @@ export function TaskDetailDrawer() {
     projects,
     members,
     activeUser,
+    isLead,
+    canManageTask,
     selectedTaskId,
     closeTaskDetail,
     setTaskStatus,
@@ -84,6 +93,7 @@ export function TaskDetailDrawer() {
   const [linkLabel, setLinkLabel] = useState('');
   const [linkError, setLinkError] = useState('');
   const [previewImage, setPreviewImage] = useState(null);
+  const [deleteAttachmentTarget, setDeleteAttachmentTarget] = useState(null);
 
   useEffect(() => {
     setCommentText('');
@@ -92,6 +102,7 @@ export function TaskDetailDrawer() {
     setSubtaskError('');
     setDeleteConfirmOpen(false);
     setReassignModalOpen(false);
+    setDeleteAttachmentTarget(null);
     setIsEditing(false);
     setEditError('');
     setAttachmentError('');
@@ -126,6 +137,7 @@ export function TaskDetailDrawer() {
 
   const overdue = isOverdue(task.dueDate, task.status);
   const isDone = task.status === 'done';
+  const canWork = canManageTask(task);
   const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
   const subtasksDone = subtasks.filter((s) => s.done).length;
   const subtaskPercent =
@@ -305,6 +317,13 @@ export function TaskDetailDrawer() {
         variant="drawer"
       >
         <div className="space-y-5">
+          {/* Catatan peran saat Member membuka tugas rekan lain */}
+          {!canWork && (
+            <RoleNoticeBanner>
+              Tugas ini dipegang oleh <strong>{assignee?.name || 'rekan tim'}</strong>. Pada mode Anggota, Anda dapat memantau progres, mengunduh lampiran, dan berdiskusi di kolom komentar.
+            </RoleNoticeBanner>
+          )}
+
           {/* Status & Tenggat */}
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={task.status} />
@@ -319,7 +338,7 @@ export function TaskDetailDrawer() {
           </div>
 
           {/* Mode Edit atau Tampilan Deskripsi */}
-          {isEditing ? (
+          {isLead && isEditing ? (
             <form
               onSubmit={handleSaveEdit}
               noValidate
@@ -451,15 +470,23 @@ export function TaskDetailDrawer() {
                 </div>
               </div>
 
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => setReassignModalOpen(true)}
-                disabled={members.length <= 1}
-              >
-                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Alihkan Tugas</span>
-              </Button>
+              {isLead ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setReassignModalOpen(true)}
+                  disabled={members.length <= 1}
+                >
+                  <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Alihkan Tugas</span>
+                </Button>
+              ) : (
+                canWork && (
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    Perlu pengalihan tugas? Sampaikan di kolom komentar agar diatur oleh Lead.
+                  </p>
+                )
+              )}
             </div>
           </div>
 
@@ -496,12 +523,17 @@ export function TaskDetailDrawer() {
                     key={item.id}
                     className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/60 px-3 py-2 dark:border-neutral-800 dark:bg-[#141413]"
                   >
-                    <label className="flex min-w-0 flex-1 items-center gap-2.5 cursor-pointer">
+                    <label
+                      className={`flex min-w-0 flex-1 items-center gap-2.5 ${
+                        canWork ? 'cursor-pointer' : 'cursor-default'
+                      }`}
+                    >
                       <input
                         type="checkbox"
                         checked={item.done}
+                        disabled={!canWork}
                         onChange={() => toggleSubtask(task.id, item.id)}
-                        className="h-4 w-4 shrink-0 rounded accent-[#1F1F1F] dark:accent-[#F6F7ED] cursor-pointer"
+                        className="h-4 w-4 shrink-0 rounded accent-[#1F1F1F] disabled:cursor-default dark:accent-[#F6F7ED] cursor-pointer"
                       />
                       <span
                         className={`text-xs leading-snug ${
@@ -513,21 +545,23 @@ export function TaskDetailDrawer() {
                         {item.text}
                       </span>
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => deleteSubtask(task.id, item.id)}
-                      className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
-                      aria-label={`Hapus sub-tugas ${item.text}`}
-                      title="Hapus langkah"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
+                    {canWork && (
+                      <button
+                        type="button"
+                        onClick={() => deleteSubtask(task.id, item.id)}
+                        className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                        aria-label={`Hapus sub-tugas ${item.text}`}
+                        title="Hapus langkah"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                 ))
               )}
             </div>
 
-            {subtasks.length > 0 && subtasksDone === subtasks.length && !isDone && (
+            {canWork && subtasks.length > 0 && subtasksDone === subtasks.length && !isDone && (
               <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#F0FDF4] px-3 py-2 text-xs text-[#15803D] dark:bg-emerald-950/50 dark:text-emerald-300">
                 <span>Semua langkah selesai. Tandai tugas ini Selesai?</span>
                 <button
@@ -540,39 +574,41 @@ export function TaskDetailDrawer() {
               </div>
             )}
 
-            <form onSubmit={handleAddSubtask} noValidate className="mt-3 space-y-1.5">
-              <div className="flex gap-2">
-                <label htmlFor="v2-subtask-input" className="sr-only">
-                  Tambah langkah sub-tugas
-                </label>
-                <input
-                  id="v2-subtask-input"
-                  type="text"
-                  value={subtaskText}
-                  aria-invalid={Boolean(subtaskError)}
-                  aria-describedby={subtaskError ? 'v2-subtask-error' : undefined}
-                  onChange={(e) => {
-                    setSubtaskText(e.target.value);
-                    if (subtaskError) setSubtaskError('');
-                  }}
-                  placeholder="Tambah langkah kerja baru..."
-                  className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-600 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0] dark:placeholder:text-neutral-400"
-                />
-                <Button size="sm" variant="secondary" type="submit">
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Tambah</span>
-                </Button>
-              </div>
-              {subtaskError && (
-                <p
-                  id="v2-subtask-error"
-                  role="alert"
-                  className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
-                >
-                  {subtaskError}
-                </p>
-              )}
-            </form>
+            {canWork && (
+              <form onSubmit={handleAddSubtask} noValidate className="mt-3 space-y-1.5">
+                <div className="flex gap-2">
+                  <label htmlFor="v2-subtask-input" className="sr-only">
+                    Tambah langkah sub-tugas
+                  </label>
+                  <input
+                    id="v2-subtask-input"
+                    type="text"
+                    value={subtaskText}
+                    aria-invalid={Boolean(subtaskError)}
+                    aria-describedby={subtaskError ? 'v2-subtask-error' : undefined}
+                    onChange={(e) => {
+                      setSubtaskText(e.target.value);
+                      if (subtaskError) setSubtaskError('');
+                    }}
+                    placeholder="Tambah langkah kerja baru..."
+                    className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-600 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0] dark:placeholder:text-neutral-400"
+                  />
+                  <Button size="sm" variant="secondary" type="submit">
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Tambah</span>
+                  </Button>
+                </div>
+                {subtaskError && (
+                  <p
+                    id="v2-subtask-error"
+                    role="alert"
+                    className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+                  >
+                    {subtaskError}
+                  </p>
+                )}
+              </form>
+            )}
           </section>
 
           {/* Lampiran & Hasil Tugas */}
@@ -686,15 +722,17 @@ export function TaskDetailDrawer() {
                           </>
                         )}
 
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveAttachment(att.id)}
-                          aria-label={`Hapus lampiran ${att.name}`}
-                          title="Hapus lampiran"
-                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
-                        >
-                          <X className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
+                        {canWork && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteAttachmentTarget(att)}
+                            aria-label={`Hapus lampiran ${att.name}`}
+                            title="Hapus lampiran"
+                            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                          >
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
@@ -703,6 +741,7 @@ export function TaskDetailDrawer() {
             </div>
 
             {/* Area Unggah File & Tambah Tautan */}
+            {canWork && (
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -836,9 +875,11 @@ export function TaskDetailDrawer() {
                 </form>
               )}
             </div>
+            )}
           </section>
 
           {/* Aksi Status & Pengelolaan Tugas */}
+          {canWork && (
           <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               Status &amp; Pengelolaan
@@ -857,24 +898,27 @@ export function TaskDetailDrawer() {
                 </Button>
               )}
 
-              {!isEditing && (
+              {isLead && !isEditing && (
                 <Button size="sm" variant="secondary" onClick={openEditMode}>
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Edit Tugas</span>
                 </Button>
               )}
 
-              <Button
-                size="sm"
-                variant="ghost"
-                className="ml-auto text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#9F1239] dark:text-rose-400 dark:hover:bg-rose-950/50"
-                onClick={() => setDeleteConfirmOpen(true)}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                <span>Hapus</span>
-              </Button>
+              {isLead && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="ml-auto text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#9F1239] dark:text-rose-400 dark:hover:bg-rose-950/50"
+                  onClick={() => setDeleteConfirmOpen(true)}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Hapus</span>
+                </Button>
+              )}
             </div>
           </section>
+          )}
 
           {/* Komentar Tim */}
           <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
@@ -957,6 +1001,26 @@ export function TaskDetailDrawer() {
         title="Hapus Tugas Ini?"
         message={`Tugas "${task.title}" akan dihapus permanen dari proyek.`}
         confirmLabel="Ya, Hapus Tugas"
+        confirmVariant="danger"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteAttachmentTarget)}
+        onClose={() => setDeleteAttachmentTarget(null)}
+        onConfirm={() => {
+          if (deleteAttachmentTarget) {
+            handleRemoveAttachment(deleteAttachmentTarget.id);
+          }
+        }}
+        title="Hapus Lampiran Ini?"
+        message={
+          deleteAttachmentTarget
+            ? deleteAttachmentTarget.kind === 'link'
+              ? `Tautan "${deleteAttachmentTarget.name}" akan dihapus permanen dari tugas ini.`
+              : `File "${deleteAttachmentTarget.name}" akan dihapus permanen dari tugas ini dan penyimpanan browser.`
+            : ''
+        }
+        confirmLabel="Ya, Hapus Lampiran"
         confirmVariant="danger"
       />
 

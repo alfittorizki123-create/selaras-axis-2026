@@ -2,12 +2,13 @@ import { useMemo, useState } from 'react';
 import { Plus, RotateCcw } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
-import { Button, Card } from '../components/ui/Primitives.jsx';
+import { Button, Card, RoleNoticeBanner } from '../components/ui/Primitives.jsx';
 import { TaskCalendarView } from '../components/tasks/TaskCalendarView.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
 
 export function KalenderPage() {
-  const { projects, members, tasks, activeUser, openTaskDetail, setTaskStatus } = useWorkspace();
+  const { projects, members, tasks, activeUser, isLead, canManageTask, openTaskDetail, setTaskStatus } =
+    useWorkspace();
 
   const [filterProject, setFilterProject] = useState('all');
   const [filterAssignee, setFilterAssignee] = useState('all');
@@ -76,19 +77,29 @@ export function KalenderPage() {
             Kalender Tenggat
           </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
-            Pantau jadwal jatuh tempo tugas tim per tanggal dan jadwalkan tugas baru langsung di kalender.
+            {isLead
+              ? 'Pantau jadwal jatuh tempo tugas tim per tanggal dan jadwalkan tugas baru langsung di kalender.'
+              : 'Pantau jadwal jatuh tempo tugas tim per tanggal dan tandai selesai tugas milik Anda.'}
           </p>
         </div>
 
-        <Button
-          onClick={() => openNewTaskModal(selectedDate)}
-          disabled={projects.length === 0}
-          className="shrink-0"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Jadwalkan Tugas</span>
-        </Button>
+        {isLead && (
+          <Button
+            onClick={() => openNewTaskModal(selectedDate)}
+            disabled={projects.length === 0}
+            className="shrink-0"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Jadwalkan Tugas</span>
+          </Button>
+        )}
       </div>
+
+      {!isLead && (
+        <RoleNoticeBanner>
+          <strong>Mode Anggota:</strong> Anda dapat melihat jadwal tenggat seluruh tim serta mengubah status tugas milik Anda. Penjadwalan tugas baru dilakukan oleh <strong>Lead</strong>.
+        </RoleNoticeBanner>
+      )}
 
       {/* Filter Ringkas Kalender */}
       <Card className="p-3.5">
@@ -174,6 +185,8 @@ export function KalenderPage() {
         projects={projects}
         members={members}
         activeUser={activeUser}
+        isLead={isLead}
+        canManageTask={canManageTask}
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         onOpenTaskDetail={openTaskDetail}

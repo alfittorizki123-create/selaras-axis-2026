@@ -19,6 +19,7 @@ import {
   EmptyState,
   OverdueBadge,
   ProgressBar,
+  RoleNoticeBanner,
   StatusBadge,
 } from '../components/ui/Primitives.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
@@ -29,6 +30,8 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     members,
     tasks,
     activeUser,
+    isLead,
+    canManageTask,
     openTaskDetail,
     setTaskStatus,
   } = useWorkspace();
@@ -145,6 +148,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     const owner = getMember(task.assigneeId);
     const overdue = isOverdue(task.dueDate, task.status);
     const isMine = task.assigneeId === activeUser?.id;
+    const canManage = canManageTask(task);
     const isDone = task.status === 'done';
     const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
     const subtasksDone = subtasks.filter((s) => s.done).length;
@@ -159,8 +163,12 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     return (
       <article
         key={task.id}
-        draggable
+        draggable={canManage}
         onDragStart={(e) => {
+          if (!canManage) {
+            e.preventDefault();
+            return;
+          }
           setDraggedTaskId(task.id);
           e.dataTransfer.setData('text/plain', task.id);
           e.dataTransfer.effectAllowed = 'move';
@@ -268,29 +276,43 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setTaskStatus(task.id, isDone ? 'active' : 'done')}
-            className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
-              overdue
-                ? 'border-neutral-600 bg-[#2C2C2A] text-white hover:bg-[#383835]'
-                : isDone
-                  ? 'border-neutral-200 bg-white text-neutral-700 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200'
-                  : 'border-neutral-200 bg-[#F4F4F4] text-[#1F1F1F] hover:bg-neutral-200/80 dark:border-neutral-700 dark:bg-[#242422] dark:text-[#F6F7ED]'
-            }`}
-          >
-            {isDone ? (
-              <>
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                <span>Aktifkan</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                <span>Selesai</span>
-              </>
-            )}
-          </button>
+          {canManage ? (
+            <button
+              type="button"
+              onClick={() => setTaskStatus(task.id, isDone ? 'active' : 'done')}
+              className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                overdue
+                  ? 'border-neutral-600 bg-[#2C2C2A] text-white hover:bg-[#383835]'
+                  : isDone
+                    ? 'border-neutral-200 bg-white text-neutral-700 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200'
+                    : 'border-neutral-200 bg-[#F4F4F4] text-[#1F1F1F] hover:bg-neutral-200/80 dark:border-neutral-700 dark:bg-[#242422] dark:text-[#F6F7ED]'
+              }`}
+            >
+              {isDone ? (
+                <>
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>Aktifkan</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Selesai</span>
+                </>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openTaskDetail(task.id)}
+              className={`inline-flex min-h-8 shrink-0 items-center rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer ${
+                overdue
+                  ? 'border-neutral-600 bg-[#2C2C2A] text-neutral-200 hover:bg-[#383835]'
+                  : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-300'
+              }`}
+            >
+              Detail
+            </button>
+          )}
         </div>
       </article>
     );
@@ -305,15 +327,25 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             {activeProject ? activeProject.name : 'Semua Tugas'}
           </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
-            Seret kartu atau klik tombol untuk memindahkan tugas antara Aktif dan Selesai.
+            {isLead
+              ? 'Seret kartu atau klik tombol untuk memindahkan tugas antara Aktif dan Selesai.'
+              : 'Kelola tugas milik Anda atau buka tugas rekan lain untuk berdiskusi di komentar.'}
           </p>
         </div>
 
-        <Button onClick={() => setTaskModalOpen(true)} disabled={projects.length === 0} className="shrink-0">
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Tugas Baru</span>
-        </Button>
+        {isLead && (
+          <Button onClick={() => setTaskModalOpen(true)} disabled={projects.length === 0} className="shrink-0">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Tugas Baru</span>
+          </Button>
+        )}
       </div>
+
+      {!isLead && (
+        <RoleNoticeBanner>
+          <strong>Mode Anggota:</strong> Anda dapat mengubah status, mengisi sub-tugas, dan mengunggah lampiran pada tugas milik Anda sendiri. Pengalihan tugas diatur oleh <strong>Lead</strong> (bila berhalangan, tulis di komentar), dan tugas rekan lain tetap bisa dibaca serta dikomentari.
+        </RoleNoticeBanner>
+      )}
 
       {/* Info Ringkas Proyek Terpilih */}
       {activeProject && (
@@ -695,13 +727,23 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                         <StatusBadge status={task.status} />
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setTaskStatus(task.id, isDone ? 'active' : 'done')}
-                        >
-                          {isDone ? 'Aktifkan' : 'Tandai Selesai'}
-                        </Button>
+                        {canManageTask(task) ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setTaskStatus(task.id, isDone ? 'active' : 'done')}
+                          >
+                            {isDone ? 'Aktifkan' : 'Tandai Selesai'}
+                          </Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openTaskDetail(task.id)}
+                          >
+                            Detail
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   );

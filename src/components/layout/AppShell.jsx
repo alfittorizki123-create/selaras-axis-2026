@@ -19,7 +19,7 @@ import {
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { isOverdue } from '../../utils/format.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
-import { Avatar } from '../ui/Primitives.jsx';
+import { Avatar, RoleBadge } from '../ui/Primitives.jsx';
 import { ConfirmDialog } from '../ui/Modal.jsx';
 import { ToastContainer } from '../ui/ToastContainer.jsx';
 import { NotificationMenu } from './NotificationMenu.jsx';
@@ -347,6 +347,9 @@ export function AppShell({ currentPage, onNavigate, children }) {
                   <span className="hidden max-w-[140px] truncate sm:block">
                     {activeUser?.name}
                   </span>
+                  <span className="hidden md:inline-flex">
+                    <RoleBadge role={activeUser?.role} compact />
+                  </span>
                   <ChevronDown
                     className="h-4 w-4 text-neutral-600 dark:text-neutral-400"
                     aria-hidden="true"
@@ -388,9 +391,12 @@ export function AppShell({ currentPage, onNavigate, children }) {
                             <div className="flex min-w-0 items-center gap-2.5">
                               <Avatar name={member.name} highlight={selected} size="sm" />
                               <div className="min-w-0">
-                                <p className="truncate text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-                                  {member.name}
-                                </p>
+                                <div className="flex items-center gap-1.5">
+                                  <p className="truncate text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                                    {member.name}
+                                  </p>
+                                  <RoleBadge role={member.role} compact />
+                                </div>
                                 <p className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">
                                   {member.title}
                                 </p>

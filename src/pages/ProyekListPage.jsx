@@ -11,11 +11,11 @@ import {
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, isOverdue, offsetDate } from '../utils/format.js';
 import { getProjectProgress } from '../utils/summary.js';
-import { Button, Card, EmptyState, ProgressBar } from '../components/ui/Primitives.jsx';
+import { Button, Card, EmptyState, ProgressBar, RoleNoticeBanner } from '../components/ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../components/ui/Modal.jsx';
 
 export function ProyekListPage({ onOpenProjectTasks }) {
-  const { projects, tasks, createProject, updateProject, deleteProject } = useWorkspace();
+  const { projects, tasks, isLead, createProject, updateProject, deleteProject } = useWorkspace();
 
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
@@ -122,15 +122,25 @@ export function ProyekListPage({ onOpenProjectTasks }) {
             Daftar Proyek
           </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
-            Pilih proyek untuk mengelola tugasnya, atau ubah detail &amp; target tenggat proyek.
+            {isLead
+              ? 'Pilih proyek untuk mengelola tugasnya, atau ubah detail & target tenggat proyek.'
+              : 'Pilih proyek untuk melihat daftar tugas dan progres kolaborasi tim.'}
           </p>
         </div>
 
-        <Button onClick={openCreateModal} className="shrink-0">
-          <FolderPlus className="h-4 w-4" aria-hidden="true" />
-          <span>Proyek Baru</span>
-        </Button>
+        {isLead && (
+          <Button onClick={openCreateModal} className="shrink-0">
+            <FolderPlus className="h-4 w-4" aria-hidden="true" />
+            <span>Proyek Baru</span>
+          </Button>
+        )}
       </div>
+
+      {!isLead && (
+        <RoleNoticeBanner>
+          <strong>Mode Anggota:</strong> Anda dapat melihat semua proyek dan masuk ke papan tugasnya. Pembuatan, pengeditan, dan penghapusan proyek hanya dilakukan oleh <strong>Lead</strong>.
+        </RoleNoticeBanner>
+      )}
 
       {/* Toolbar Cari & Urutkan Proyek */}
       {projects.length > 0 && (
@@ -188,12 +198,18 @@ export function ProyekListPage({ onOpenProjectTasks }) {
       {projects.length === 0 ? (
         <EmptyState
           title="Belum ada proyek"
-          description="Buat proyek pertama Anda untuk mulai membagi tugas ke anggota tim."
+          description={
+            isLead
+              ? 'Buat proyek pertama Anda untuk mulai membagi tugas ke anggota tim.'
+              : 'Belum ada proyek yang dibuat oleh Lead ruang kerja.'
+          }
           action={
-            <Button onClick={openCreateModal}>
-              <FolderPlus className="h-4 w-4" aria-hidden="true" />
-              <span>Buat Proyek Baru</span>
-            </Button>
+            isLead ? (
+              <Button onClick={openCreateModal}>
+                <FolderPlus className="h-4 w-4" aria-hidden="true" />
+                <span>Buat Proyek Baru</span>
+              </Button>
+            ) : null
           }
         />
       ) : visibleProjects.length === 0 ? (
@@ -224,27 +240,29 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                       {proj.categoryTag}
                     </span>
 
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(proj)}
-                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
-                        aria-label={`Edit proyek ${proj.name}`}
-                        title="Edit Proyek"
-                      >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                    {isLead && (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(proj)}
+                          className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+                          aria-label={`Edit proyek ${proj.name}`}
+                          title="Edit Proyek"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(proj)}
-                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
-                        aria-label={`Hapus proyek ${proj.name}`}
-                        title="Hapus Proyek"
-                      >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(proj)}
+                          className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                          aria-label={`Hapus proyek ${proj.name}`}
+                          title="Hapus Proyek"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <button

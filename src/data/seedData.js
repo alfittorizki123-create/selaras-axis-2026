@@ -8,11 +8,12 @@ export function createSeedData() {
       name: 'Nadia Pratama',
       title: 'Koordinator Operasional',
       email: 'nadia@timselaras.id',
+      role: 'lead',
     },
-    { id: 'm-2', name: 'Raka Wijaya', title: 'Produk & Konten', email: 'raka@timselaras.id' },
-    { id: 'm-3', name: 'Siti Rahma', title: 'Desain & Komunikasi', email: 'siti@timselaras.id' },
-    { id: 'm-4', name: 'Budi Santoso', title: 'Teknis & Logistik', email: 'budi@timselaras.id' },
-    { id: 'm-5', name: 'Dina Lestari', title: 'Administrasi & Riset', email: 'dina@timselaras.id' },
+    { id: 'm-2', name: 'Raka Wijaya', title: 'Produk & Konten', email: 'raka@timselaras.id', role: 'member' },
+    { id: 'm-3', name: 'Siti Rahma', title: 'Desain & Komunikasi', email: 'siti@timselaras.id', role: 'member' },
+    { id: 'm-4', name: 'Budi Santoso', title: 'Teknis & Logistik', email: 'budi@timselaras.id', role: 'member' },
+    { id: 'm-5', name: 'Dina Lestari', title: 'Administrasi & Riset', email: 'dina@timselaras.id', role: 'member' },
   ];
 
   const invitations = [
@@ -22,6 +23,7 @@ export function createSeedData() {
       name: 'Arina Kusuma',
       title: 'Analis Operasional',
       email: 'arina.kusuma@timselaras.id',
+      role: 'member',
       invitedById: 'm-1',
       createdAt: offsetTimestamp(4),
     },

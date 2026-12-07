@@ -52,6 +52,8 @@ export function TaskCalendarView({
   projects,
   members,
   activeUser,
+  isLead = true,
+  canManageTask = () => true,
   onOpenTaskDetail,
   onToggleStatus,
   onCreateTaskForDate,
@@ -309,15 +311,17 @@ export function TaskCalendarView({
             </h3>
           </div>
 
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => onCreateTaskForDate(selectedDate)}
-            disabled={projects.length === 0}
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Tambah</span>
-          </Button>
+          {isLead && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => onCreateTaskForDate(selectedDate)}
+              disabled={projects.length === 0}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Tambah</span>
+            </Button>
+          )}
         </div>
 
         <div className="mt-4">
@@ -326,7 +330,7 @@ export function TaskCalendarView({
               title="Tidak ada tenggat"
               description={`Belum ada tugas yang jatuh tempo pada ${formatDateID(selectedDate)}.`}
               action={
-                projects.length > 0 ? (
+                isLead && projects.length > 0 ? (
                   <Button size="sm" onClick={() => onCreateTaskForDate(selectedDate)}>
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Jadwalkan Tugas</span>
@@ -387,23 +391,33 @@ export function TaskCalendarView({
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => onToggleStatus(task.id, isDone ? 'active' : 'done')}
-                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F6F7ED] cursor-pointer"
-                      >
-                        {isDone ? (
-                          <>
-                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                            <span>Aktifkan</span>
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                            <span>Selesai</span>
-                          </>
-                        )}
-                      </button>
+                      {canManageTask(task) ? (
+                        <button
+                          type="button"
+                          onClick={() => onToggleStatus(task.id, isDone ? 'active' : 'done')}
+                          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F6F7ED] cursor-pointer"
+                        >
+                          {isDone ? (
+                            <>
+                              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                              <span>Aktifkan</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              <span>Selesai</span>
+                            </>
+                          )}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onOpenTaskDetail(task.id)}
+                          className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-neutral-600 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-300 cursor-pointer"
+                        >
+                          Detail
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

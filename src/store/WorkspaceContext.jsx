@@ -59,9 +59,15 @@ function normalizeState(raw) {
       name: m.name,
       title: typeof m.title === 'string' ? m.title : '',
       email: typeof m.email === 'string' ? m.email : '',
+      role: m.role === 'lead' ? 'lead' : 'member',
     }));
 
   if (members.length === 0) return null;
+
+  // Pastikan selalu tersedia minimal 1 Lead (termasuk migrasi dari data lama sebelum fitur peran)
+  if (!members.some((m) => m.role === 'lead')) {
+    members[0] = { ...members[0], role: 'lead' };
+  }
 
   const projects = Array.isArray(raw.projects)
     ? raw.projects
@@ -140,6 +146,7 @@ function normalizeState(raw) {
           name: inv.name,
           title: typeof inv.title === 'string' ? inv.title : '',
           email: inv.email,
+          role: inv.role === 'lead' ? 'lead' : 'member',
           invitedById: typeof inv.invitedById === 'string' ? inv.invitedById : members[0].id,
           createdAt: typeof inv.createdAt === 'string' ? inv.createdAt : new Date().toISOString(),
         }))
@@ -446,6 +453,22 @@ export function WorkspaceProvider({ children }) {
     [state.members, state.activeUserId]
   );
 
+  const isLead = activeUser?.role === 'lead';
+
+  const canManageTask = useCallback(
+    (task) => Boolean(activeUser && task && (activeUser.role === 'lead' || task.assigneeId === activeUser.id)),
+    [activeUser]
+  );
+
+  const requireLead = useCallback(
+    (actionLabel) => {
+      const msg = `Akses dibatasi: hanya Lead yang dapat ${actionLabel}.`;
+      notify(msg, 'warning');
+      return { ok: false, error: msg };
+    },
+    [notify]
+  );
+
   const getMemberName = useCallback(
     (memberId) => state.members.find((m) => m.id === memberId)?.name || 'Anggota',
     [state.members]
@@ -459,7 +482,8 @@ export function WorkspaceProvider({ children }) {
       const target = state.members.find((m) => m.id === memberId);
       if (!target) return;
       dispatch({ type: 'SWITCH_USER', memberId });
-      notify(`Aktif sebagai ${target.name}`, 'info');
+      const roleLabel = target.role === 'lead' ? 'Lead' : 'Anggota';
+      notify(`Aktif sebagai ${target.name} (${roleLabel})`, 'info');
     },
     [state.members, notify]
   );
@@ -470,6 +494,7 @@ export function WorkspaceProvider({ children }) {
 
   const createProject = useCallback(
     ({ name, categoryTag, description, deadline }) => {
+      if (!isLead) return requireLead('membuat proyek baru');
       const project = {
         id: generateId('p'),
         name: name.trim(),
@@ -487,11 +512,12 @@ export function WorkspaceProvider({ children }) {
       notify(`Proyek "${project.name}" berhasil dibuat.`, 'success');
       return { ok: true, project };
     },
-    [activeUser, notify]
+    [isLead, requireLead, activeUser, notify]
   );
 
   const updateProject = useCallback(
     (projectId, { name, categoryTag, description, deadline }) => {
+      if (!isLead) return requireLead('mengubah proyek');
       const proj = state.projects.find((p) => p.id === projectId);
       if (!proj) return { ok: false };
       const updates = {
@@ -509,11 +535,12 @@ export function WorkspaceProvider({ children }) {
       notify(`Proyek "${updates.name}" berhasil diperbarui.`, 'success');
       return { ok: true };
     },
-    [state.projects, activeUser, notify]
+    [isLead, requireLead, state.projects, activeUser, notify]
   );
 
   const deleteProject = useCallback(
     (projectId) => {
+      if (!isLead) return requireLead('menghapus proyek');
       const proj = state.projects.find((p) => p.id === projectId);
       if (!proj) return;
       if (selectedTaskId) {
@@ -534,14 +561,21 @@ export function WorkspaceProvider({ children }) {
       });
       dispatch({ type: 'DELETE_PROJECT', payload: { projectId, activity } });
       notify(`Proyek "${proj.name}" dihapus.`, 'info');
+      return { ok: true };
     },
-    [state.projects, state.tasks, selectedTaskId, activeUser, notify]
+    [isLead, requireLead, state.projects, state.tasks, selectedTaskId, activeUser, notify]
   );
 
   const updateMember = useCallback(
-    (memberId, { name, title, email }) => {
+    (memberId, { name, title, email, role }) => {
+      if (!isLead) return requireLead('mengubah profil atau peran anggota');
       const target = state.members.find((m) => m.id === memberId);
       if (!target) return { ok: false, error: 'Anggota tidak ditemukan.' };
+      const nextRole = role === 'lead' || role === 'member' ? role : target.role;
+      const leadCount = state.members.filter((m) => m.role === 'lead').length;
+      if (target.role === 'lead' && nextRole !== 'lead' && leadCount <= 1) {
+        return { ok: false, error: 'Minimal harus ada 1 Lead aktif di dalam tim.' };
+      }
       const cleanEmail = (email || '').trim().toLowerCase();
       if (cleanEmail) {
         const dupMember = state.members.some(
@@ -562,27 +596,38 @@ export function WorkspaceProvider({ children }) {
         name: name.trim(),
         title: title.trim(),
         email: cleanEmail,
+        role: nextRole,
       };
+      const roleDesc =
+        nextRole !== target.role
+          ? ` — Peran: ${nextRole === 'lead' ? 'Lead' : 'Anggota'}`
+          : '';
       const activity = createActivity({
         actorId: activeUser.id,
         targetMemberId: memberId,
-        message: `${activeUser.name} memperbarui profil anggota ${updates.name} (${updates.title}).`,
+        message: `${activeUser.name} memperbarui profil anggota ${updates.name} (${updates.title}${roleDesc}).`,
       });
       dispatch({ type: 'UPDATE_MEMBER', payload: { memberId, updates, activity } });
       notify(`Profil ${updates.name} diperbarui.`, 'success');
       return { ok: true };
     },
-    [state.members, state.invitations, activeUser, notify]
+    [isLead, requireLead, state.members, state.invitations, activeUser, notify]
   );
 
   const deleteMember = useCallback(
     (memberId, fallbackAssigneeId) => {
+      if (!isLead) return requireLead('menghapus anggota tim');
       if (state.members.length <= 1) {
         notify('Minimal harus ada 1 anggota aktif di ruang kerja.', 'info');
         return { ok: false };
       }
       const target = state.members.find((m) => m.id === memberId);
       if (!target) return { ok: false };
+      if (target.role === 'lead' && state.members.filter((m) => m.role === 'lead').length <= 1) {
+        const msg = 'Minimal harus ada 1 Lead aktif di dalam tim.';
+        notify(msg, 'warning');
+        return { ok: false, error: msg };
+      }
       const fallback =
         state.members.find((m) => m.id === fallbackAssigneeId && m.id !== memberId) ||
         state.members.find((m) => m.id !== memberId);
@@ -615,11 +660,12 @@ export function WorkspaceProvider({ children }) {
       );
       return { ok: true };
     },
-    [state.members, state.tasks, activeUser, notify]
+    [isLead, requireLead, state.members, state.tasks, activeUser, notify]
   );
 
   const inviteMember = useCallback(
-    ({ name, title, email }) => {
+    ({ name, title, email, role = 'member' }) => {
+      if (!isLead) return requireLead('mengundang anggota baru');
       const cleanEmail = email.trim().toLowerCase();
       const emailTakenByMember = state.members.some(
         (m) => (m.email || '').trim().toLowerCase() === cleanEmail
@@ -640,22 +686,26 @@ export function WorkspaceProvider({ children }) {
         name: name.trim(),
         title: title.trim(),
         email: cleanEmail,
+        role: role === 'lead' ? 'lead' : 'member',
         invitedById: activeUser.id,
         createdAt: new Date().toISOString(),
       };
       const activity = createActivity({
         actorId: activeUser.id,
-        message: `${activeUser.name} mengundang ${invitation.name} (${invitation.email}) bergabung ke tim.`,
+        message: `${activeUser.name} mengundang ${invitation.name} (${invitation.email}) bergabung sebagai ${invitation.role === 'lead' ? 'Lead' : 'Anggota'}.`,
       });
       dispatch({ type: 'INVITE_MEMBER', payload: { invitation, activity } });
       notify(`Undangan bergabung dibuat untuk ${invitation.name}.`, 'success');
       return { ok: true, invitation };
     },
-    [state.members, state.invitations, activeUser, notify]
+    [isLead, requireLead, state.members, state.invitations, activeUser, notify]
   );
 
   const acceptInvitation = useCallback(
     (inviteIdOrToken, { switchToMember = false } = {}) => {
+      if (!switchToMember && !isLead) {
+        return requireLead('menyetujui undangan langsung dari daftar');
+      }
       const invitation = (state.invitations || []).find(
         (inv) => inv.id === inviteIdOrToken || inv.token === inviteIdOrToken
       );
@@ -676,6 +726,7 @@ export function WorkspaceProvider({ children }) {
         name: invitation.name,
         title: invitation.title,
         email: invitation.email,
+        role: invitation.role === 'lead' ? 'lead' : 'member',
       };
       const activity = createActivity({
         actorId: switchToMember ? member.id : activeUser.id,
@@ -699,11 +750,12 @@ export function WorkspaceProvider({ children }) {
       );
       return { ok: true, member };
     },
-    [state.invitations, state.members, activeUser, notify]
+    [isLead, requireLead, state.invitations, state.members, activeUser, notify]
   );
 
   const cancelInvitation = useCallback(
     (invitationId) => {
+      if (!isLead) return requireLead('membatalkan undangan');
       const invitation = (state.invitations || []).find((inv) => inv.id === invitationId);
       if (!invitation) return;
       const activity = createActivity({
@@ -715,12 +767,14 @@ export function WorkspaceProvider({ children }) {
         payload: { invitationId, activity },
       });
       notify(`Undangan untuk ${invitation.name} dibatalkan.`, 'info');
+      return { ok: true };
     },
-    [state.invitations, activeUser, notify]
+    [isLead, requireLead, state.invitations, activeUser, notify]
   );
 
   const createTask = useCallback(
     ({ projectId, title, description, assigneeId, dueDate }) => {
+      if (!isLead) return requireLead('membuat tugas baru');
       const cleanTitle = (title || '').trim();
       if (!cleanTitle) {
         return { ok: false, error: 'Judul tugas tidak boleh kosong.' };
@@ -757,11 +811,12 @@ export function WorkspaceProvider({ children }) {
       notify(`Tugas "${task.title}" ditugaskan ke ${assigneeName}.`, 'success');
       return { ok: true, task };
     },
-    [state.projects, state.members, activeUser, getMemberName, notify]
+    [isLead, requireLead, state.projects, state.members, activeUser, getMemberName, notify]
   );
 
   const updateTaskInfo = useCallback(
     (taskId, { projectId, title, description, assigneeId, dueDate }) => {
+      if (!isLead) return requireLead('mengubah rincian tugas');
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false };
       const cleanTitle = (title || '').trim();
@@ -799,11 +854,12 @@ export function WorkspaceProvider({ children }) {
       notify('Detail tugas diperbarui.', 'success');
       return { ok: true };
     },
-    [state.tasks, state.projects, state.members, activeUser, notify]
+    [isLead, requireLead, state.tasks, state.projects, state.members, activeUser, notify]
   );
 
   const deleteTask = useCallback(
     (taskId) => {
+      if (!isLead) return requireLead('menghapus tugas');
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return;
       if (selectedTaskId === taskId) setSelectedTaskId(null);
@@ -822,15 +878,21 @@ export function WorkspaceProvider({ children }) {
       });
       dispatch({ type: 'DELETE_TASK', payload: { taskId, activity } });
       notify(`Tugas "${task.title}" dihapus.`, 'info');
+      return { ok: true };
     },
-    [state.tasks, selectedTaskId, activeUser, notify]
+    [isLead, requireLead, state.tasks, selectedTaskId, activeUser, notify]
   );
 
   const setTaskStatus = useCallback(
     (taskId, nextStatus) => {
-      if (nextStatus !== 'active' && nextStatus !== 'done') return;
+      if (nextStatus !== 'active' && nextStatus !== 'done') return { ok: false };
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task || task.status === nextStatus) return;
+      if (!task || task.status === nextStatus) return { ok: false };
+      if (!canManageTask(task)) {
+        const msg = 'Hanya Lead atau penanggung jawab tugas ini yang dapat mengubah statusnya.';
+        notify(msg, 'warning');
+        return { ok: false, error: msg };
+      }
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: task.projectId,
@@ -854,12 +916,14 @@ export function WorkspaceProvider({ children }) {
           : `Tugas "${task.title}" kembali Aktif.`,
         nextStatus === 'done' ? 'success' : 'info'
       );
+      return { ok: true };
     },
-    [state.tasks, activeUser, notify]
+    [state.tasks, activeUser, canManageTask, notify]
   );
 
   const reassignTask = useCallback(
     (taskId, newAssigneeId, reason = '') => {
+      if (!isLead) return requireLead('mengalihkan tugas antar anggota');
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task || task.assigneeId === newAssigneeId) return { ok: false };
       if (!state.members.some((m) => m.id === newAssigneeId)) {
@@ -903,7 +967,7 @@ export function WorkspaceProvider({ children }) {
       notify(`Tugas dialihkan dari ${oldName} ke ${newName}.`, 'info');
       return { ok: true };
     },
-    [state.tasks, state.members, activeUser, getMemberName, notify]
+    [isLead, requireLead, state.tasks, state.members, activeUser, getMemberName, notify]
   );
 
   const addComment = useCallback(
@@ -952,6 +1016,12 @@ export function WorkspaceProvider({ children }) {
       }
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false };
+      if (!canManageTask(task)) {
+        return {
+          ok: false,
+          error: 'Hanya Lead atau penanggung jawab tugas ini yang dapat menambah sub-tugas.',
+        };
+      }
 
       const currentSubtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
       const nextSubtask = {
@@ -977,13 +1047,13 @@ export function WorkspaceProvider({ children }) {
       notify('Sub-tugas ditambahkan.', 'success');
       return { ok: true };
     },
-    [state.tasks, activeUser, notify]
+    [state.tasks, activeUser, canManageTask, notify]
   );
 
   const toggleSubtask = useCallback(
     (taskId, subtaskId) => {
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return;
+      if (!task || !canManageTask(task)) return;
       const currentSubtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
       const target = currentSubtasks.find((s) => s.id === subtaskId);
       if (!target) return;
@@ -1012,13 +1082,13 @@ export function WorkspaceProvider({ children }) {
         },
       });
     },
-    [state.tasks, activeUser]
+    [state.tasks, activeUser, canManageTask]
   );
 
   const deleteSubtask = useCallback(
     (taskId, subtaskId) => {
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return;
+      if (!task || !canManageTask(task)) return;
       const currentSubtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
       dispatch({
         type: 'UPDATE_TASK',
@@ -1029,7 +1099,7 @@ export function WorkspaceProvider({ children }) {
         },
       });
     },
-    [state.tasks]
+    [state.tasks, canManageTask]
   );
 
   const markNotificationRead = useCallback(
@@ -1052,6 +1122,12 @@ export function WorkspaceProvider({ children }) {
     async (taskId, file) => {
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
+      if (!canManageTask(task)) {
+        return {
+          ok: false,
+          error: 'Hanya Lead atau penanggung jawab tugas ini yang dapat mengunggah lampiran.',
+        };
+      }
       const currentAttachments = Array.isArray(task.attachments) ? task.attachments : [];
       if (currentAttachments.length >= MAX_ATTACHMENTS_PER_TASK) {
         return {
@@ -1099,13 +1175,19 @@ export function WorkspaceProvider({ children }) {
       notify(`Lampiran "${nextAttachment.name}" berhasil diunggah.`, 'success');
       return { ok: true, attachment: nextAttachment };
     },
-    [state.tasks, activeUser, notify]
+    [state.tasks, activeUser, canManageTask, notify]
   );
 
   const addTaskAttachmentLink = useCallback(
     (taskId, { label, url }) => {
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
+      if (!canManageTask(task)) {
+        return {
+          ok: false,
+          error: 'Hanya Lead atau penanggung jawab tugas ini yang dapat menautkan lampiran.',
+        };
+      }
       const currentAttachments = Array.isArray(task.attachments) ? task.attachments : [];
       if (currentAttachments.length >= MAX_ATTACHMENTS_PER_TASK) {
         return {
@@ -1153,13 +1235,13 @@ export function WorkspaceProvider({ children }) {
       notify('Tautan lampiran ditambahkan.', 'success');
       return { ok: true, attachment: nextAttachment };
     },
-    [state.tasks, activeUser, notify]
+    [state.tasks, activeUser, canManageTask, notify]
   );
 
   const removeTaskAttachment = useCallback(
     (taskId, attachmentId) => {
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return;
+      if (!task || !canManageTask(task)) return;
       const currentAttachments = Array.isArray(task.attachments) ? task.attachments : [];
       const target = currentAttachments.find((att) => att.id === attachmentId);
       if (!target) return;
@@ -1188,7 +1270,7 @@ export function WorkspaceProvider({ children }) {
       });
       notify(`Lampiran "${target.name}" dihapus.`, 'info');
     },
-    [state.tasks, activeUser, notify]
+    [state.tasks, activeUser, canManageTask, notify]
   );
 
   const resetDemoData = useCallback(() => {
@@ -1211,6 +1293,8 @@ export function WorkspaceProvider({ children }) {
     () => ({
       ...state,
       activeUser,
+      isLead,
+      canManageTask,
       getMemberName,
       notify,
       selectedTaskId,
@@ -1245,6 +1329,8 @@ export function WorkspaceProvider({ children }) {
     [
       state,
       activeUser,
+      isLead,
+      canManageTask,
       getMemberName,
       notify,
       selectedTaskId,
