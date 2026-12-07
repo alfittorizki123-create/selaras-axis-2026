@@ -1,4 +1,5 @@
 import { offsetDate, offsetTimestamp } from '../utils/format.js';
+import { getDemoSeedPdfSize } from '../utils/attachments.js';
 
 export function createSeedData() {
   const members = [
@@ -75,6 +76,16 @@ export function createSeedData() {
           createdAt: offsetTimestamp(18),
         },
       ],
+      attachments: [
+        {
+          id: 'att-demo-2',
+          kind: 'link',
+          name: 'Matriks Jadwal Publikasi (Spreadsheet)',
+          url: 'https://docs.google.com/spreadsheets/d/contoh-jadwal-selaras',
+          uploadedById: 'm-1',
+          uploadedAt: offsetTimestamp(12),
+        },
+      ],
       createdAt: offsetTimestamp(90),
       updatedAt: offsetTimestamp(18),
     },
@@ -128,6 +139,18 @@ export function createSeedData() {
       dueDate: offsetDate(-3),
       subtasks: [],
       comments: [],
+      attachments: [
+        {
+          id: 'att-demo-1',
+          kind: 'file',
+          name: 'Ringkasan-Riset-Audiens-SELARAS.pdf',
+          mimeType: 'application/pdf',
+          size: getDemoSeedPdfSize('riset-audiens-pdf'),
+          demoSeedKey: 'riset-audiens-pdf',
+          uploadedById: 'm-1',
+          uploadedAt: offsetTimestamp(40),
+        },
+      ],
       createdAt: offsetTimestamp(110),
       updatedAt: offsetTimestamp(48),
     },
@@ -199,6 +222,18 @@ export function createSeedData() {
         { id: 'sub-12', text: 'Tinjau draf SOP bersama koordinator', done: false },
       ],
       comments: [],
+      attachments: [
+        {
+          id: 'att-demo-3',
+          kind: 'file',
+          name: 'Draf-SOP-Persetujuan-Internal-v1.pdf',
+          mimeType: 'application/pdf',
+          size: getDemoSeedPdfSize('sop-internal-pdf'),
+          demoSeedKey: 'sop-internal-pdf',
+          uploadedById: 'm-5',
+          uploadedAt: offsetTimestamp(10),
+        },
+      ],
       createdAt: offsetTimestamp(70),
       updatedAt: offsetTimestamp(16),
     },

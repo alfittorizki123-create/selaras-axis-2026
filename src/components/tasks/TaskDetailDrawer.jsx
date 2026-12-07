@@ -1,18 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRightLeft,
   Calendar,
   CheckCircle2,
+  Download,
+  ExternalLink,
+  Eye,
+  FileArchive,
+  FileSpreadsheet,
+  FileText,
+  Image as ImageIcon,
+  Link2,
   ListChecks,
   MessageSquare,
+  Paperclip,
   Pencil,
   Plus,
   RotateCcw,
   Send,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
+import {
+  ATTACHMENT_ACCEPT_ATTR,
+  formatFileSize,
+  getAttachmentBlob,
+  getAttachmentCategory,
+  isImageAttachment,
+  isPdfAttachment,
+} from '../../utils/attachments.js';
 import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js';
 import { Avatar, Button, OverdueBadge, ProgressBar, StatusBadge } from '../ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../ui/Modal.jsx';
@@ -32,7 +50,11 @@ export function TaskDetailDrawer() {
     addSubtask,
     toggleSubtask,
     deleteSubtask,
+    addTaskAttachmentFile,
+    addTaskAttachmentLink,
+    removeTaskAttachment,
     deleteTask,
+    notify,
   } = useWorkspace();
 
   const task = tasks.find((t) => t.id === selectedTaskId) || null;
@@ -53,6 +75,16 @@ export function TaskDetailDrawer() {
   const [editDueDate, setEditDueDate] = useState('');
   const [editError, setEditError] = useState('');
 
+  const fileInputRef = useRef(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [isDragOverFile, setIsDragOverFile] = useState(false);
+  const [attachmentError, setAttachmentError] = useState('');
+  const [showLinkForm, setShowLinkForm] = useState(false);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkLabel, setLinkLabel] = useState('');
+  const [linkError, setLinkError] = useState('');
+  const [previewImage, setPreviewImage] = useState(null);
+
   useEffect(() => {
     setCommentText('');
     setCommentError('');
@@ -62,7 +94,24 @@ export function TaskDetailDrawer() {
     setReassignModalOpen(false);
     setIsEditing(false);
     setEditError('');
+    setAttachmentError('');
+    setShowLinkForm(false);
+    setLinkUrl('');
+    setLinkLabel('');
+    setLinkError('');
+    setPreviewImage((prev) => {
+      if (prev?.url) URL.revokeObjectURL(prev.url);
+      return null;
+    });
   }, [selectedTaskId]);
+
+  useEffect(() => {
+    return () => {
+      if (previewImage?.url) {
+        URL.revokeObjectURL(previewImage.url);
+      }
+    };
+  }, [previewImage]);
 
   if (!task) return null;
 
@@ -81,6 +130,125 @@ export function TaskDetailDrawer() {
   const subtasksDone = subtasks.filter((s) => s.done).length;
   const subtaskPercent =
     subtasks.length === 0 ? 0 : Math.round((subtasksDone / subtasks.length) * 100);
+  const attachments = Array.isArray(task.attachments) ? task.attachments : [];
+
+  const handleUploadSelectedFile = async (file) => {
+    if (!file || isUploadingFile) return;
+    setAttachmentError('');
+    setIsUploadingFile(true);
+    try {
+      const res = await addTaskAttachmentFile(task.id, file);
+      if (!res.ok) {
+        setAttachmentError(res.error || 'Gagal mengunggah file.');
+      }
+    } catch {
+      setAttachmentError('Terjadi kendala saat menyimpan file di browser.');
+    } finally {
+      setIsUploadingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleAddLinkAttachment = (e) => {
+    e.preventDefault();
+    const res = addTaskAttachmentLink(task.id, { label: linkLabel, url: linkUrl });
+    if (!res.ok) {
+      setLinkError(res.error || 'Tautan tidak valid.');
+      return;
+    }
+    setLinkUrl('');
+    setLinkLabel('');
+    setLinkError('');
+    setShowLinkForm(false);
+  };
+
+  const triggerBlobDownload = (blob, fileName) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  };
+
+  const handleDownloadAttachment = async (att) => {
+    setAttachmentError('');
+    const blob = await getAttachmentBlob(att);
+    if (!blob) {
+      setAttachmentError(`Isi file "${att.name}" tidak tersedia di penyimpanan browser saat ini.`);
+      return;
+    }
+    triggerBlobDownload(blob, att.name);
+  };
+
+  const handleOpenPdfAttachment = async (att) => {
+    setAttachmentError('');
+    const blob = await getAttachmentBlob(att);
+    if (!blob) {
+      setAttachmentError(`Isi file "${att.name}" tidak tersedia di penyimpanan browser saat ini.`);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const popup = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!popup) {
+      triggerBlobDownload(blob, att.name);
+      notify('Pop-up tab baru diblokir browser; PDF langsung diunduh.', 'info');
+    } else {
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+  };
+
+  const handlePreviewImageAttachment = async (att) => {
+    setAttachmentError('');
+    if (previewImage?.id === att.id) {
+      setPreviewImage(null);
+      return;
+    }
+    const blob = await getAttachmentBlob(att);
+    if (!blob) {
+      setAttachmentError(`Pratinjau "${att.name}" tidak tersedia di penyimpanan browser saat ini.`);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    setPreviewImage({ id: att.id, name: att.name, url });
+  };
+
+  const handleRemoveAttachment = (attId) => {
+    if (previewImage?.id === attId) {
+      setPreviewImage(null);
+    }
+    removeTaskAttachment(task.id, attId);
+  };
+
+  const renderAttachmentIcon = (att) => {
+    const category = getAttachmentCategory(att);
+    if (category === 'link') return <Link2 className="h-4 w-4 text-neutral-600 dark:text-neutral-300" aria-hidden="true" />;
+    if (category === 'image') return <ImageIcon className="h-4 w-4 text-neutral-600 dark:text-neutral-300" aria-hidden="true" />;
+    if (category === 'sheet') return <FileSpreadsheet className="h-4 w-4 text-neutral-600 dark:text-neutral-300" aria-hidden="true" />;
+    if (category === 'archive') return <FileArchive className="h-4 w-4 text-neutral-600 dark:text-neutral-300" aria-hidden="true" />;
+    return <FileText className="h-4 w-4 text-neutral-600 dark:text-neutral-300" aria-hidden="true" />;
+  };
+
+  const formatAttachmentMeta = (att) => {
+    const uploader = members.find((m) => m.id === att.uploadedById);
+    const uploaderName = uploader?.name?.split(' ')[0] || 'Anggota';
+    if (att.kind === 'link') {
+      let host = 'Tautan';
+      try {
+        host = new URL(att.url).hostname.replace(/^www\./i, '');
+      } catch {
+        host = 'Tautan';
+      }
+      return `Tautan (${host}) · ${uploaderName} · ${formatDateTimeID(att.uploadedAt)}`;
+    }
+    const dotIdx = att.name.lastIndexOf('.');
+    const extLabel = dotIdx !== -1 ? att.name.slice(dotIdx + 1).toUpperCase() : 'FILE';
+    return `${extLabel} · ${formatFileSize(att.size)} · ${uploaderName} · ${formatDateTimeID(
+      att.uploadedAt
+    )}`;
+  };
 
   const handleAddSubtask = (e) => {
     e.preventDefault();
@@ -405,6 +573,269 @@ export function TaskDetailDrawer() {
                 </p>
               )}
             </form>
+          </section>
+
+          {/* Lampiran & Hasil Tugas */}
+          <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="tabular-nums">Lampiran &amp; Hasil Tugas ({attachments.length})</span>
+              </h3>
+              <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                Maks 5 MB/file
+              </span>
+            </div>
+
+            {previewImage && (
+              <div className="mt-3 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 p-3 dark:border-neutral-700 dark:bg-[#141413]">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="truncate text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                    Pratinjau: {previewImage.name}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewImage(null)}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] hover:bg-neutral-100 dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0] dark:hover:bg-neutral-800 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                    <span>Tutup</span>
+                  </button>
+                </div>
+                <img
+                  src={previewImage.url}
+                  alt={previewImage.name}
+                  className="max-h-64 w-full rounded-lg border border-neutral-200/80 bg-white object-contain dark:border-neutral-800 dark:bg-[#191918]"
+                />
+              </div>
+            )}
+
+            <div className="mt-3 space-y-2">
+              {attachments.length === 0 ? (
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Belum ada file atau tautan hasil kerja. Opsional — unggah PDF, dokumen, gambar, atau tautan kerja.
+                </p>
+              ) : (
+                attachments.map((att) => {
+                  const isImg = isImageAttachment(att);
+                  const isPdf = isPdfAttachment(att);
+                  return (
+                    <div
+                      key={att.id}
+                      className="flex flex-col gap-2 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/60 p-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800 dark:bg-[#141413]"
+                    >
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white dark:border-neutral-700 dark:bg-[#191918]">
+                          {renderAttachmentIcon(att)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                            {att.name}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                            {formatAttachmentMeta(att)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-10 sm:pl-0">
+                        {att.kind === 'link' ? (
+                          <a
+                            href={att.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Buka tautan ${att.name} di tab baru`}
+                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-neutral-100 dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0] dark:hover:bg-[#242422]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Buka</span>
+                          </a>
+                        ) : (
+                          <>
+                            {isImg && (
+                              <button
+                                type="button"
+                                onClick={() => handlePreviewImageAttachment(att)}
+                                aria-label={`Pratinjau gambar ${att.name}`}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-neutral-100 dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0] dark:hover:bg-[#242422] cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{previewImage?.id === att.id ? 'Tutup' : 'Lihat'}</span>
+                              </button>
+                            )}
+                            {isPdf && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPdfAttachment(att)}
+                                aria-label={`Buka PDF ${att.name} di tab baru`}
+                                className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-neutral-100 dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0] dark:hover:bg-[#242422] cursor-pointer"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Buka</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadAttachment(att)}
+                              aria-label={`Unduh file ${att.name}`}
+                              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-neutral-100 dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0] dark:hover:bg-[#242422] cursor-pointer"
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Unduh</span>
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment(att.id)}
+                          aria-label={`Hapus lampiran ${att.name}`}
+                          title="Hapus lampiran"
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Area Unggah File & Tambah Tautan */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (!isDragOverFile) setIsDragOverFile(true);
+              }}
+              onDragLeave={() => setIsDragOverFile(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragOverFile(false);
+                const droppedFile = e.dataTransfer?.files?.[0];
+                if (droppedFile) handleUploadSelectedFile(droppedFile);
+              }}
+              className={`mt-3 rounded-xl border border-dashed p-3 transition ${
+                isDragOverFile
+                  ? 'border-[#1F1F1F] bg-[#F6F7ED] dark:border-[#F6F7ED] dark:bg-[#242422]'
+                  : 'border-neutral-300 bg-[#F4F4F4]/40 dark:border-neutral-700 dark:bg-[#141413]/70'
+              }`}
+            >
+              <input
+                ref={fileInputRef}
+                id="v2-attachment-file-input"
+                type="file"
+                accept={ATTACHMENT_ACCEPT_ATTR}
+                onChange={(e) => handleUploadSelectedFile(e.target.files?.[0])}
+                className="sr-only"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                  Seret file ke sini atau pilih PDF, Office, Gambar, TXT/CSV, atau ZIP.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={isUploadingFile}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{isUploadingFile ? 'Mengunggah...' : 'Unggah File'}</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setShowLinkForm((prev) => !prev);
+                      setLinkError('');
+                    }}
+                  >
+                    <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{showLinkForm ? 'Tutup Tautan' : 'Tambah Tautan'}</span>
+                  </Button>
+                </div>
+              </div>
+
+              {attachmentError && (
+                <p
+                  role="alert"
+                  className="mt-2 text-xs font-medium text-[#BE123C] dark:text-rose-400"
+                >
+                  {attachmentError}
+                </p>
+              )}
+
+              {showLinkForm && (
+                <form
+                  onSubmit={handleAddLinkAttachment}
+                  noValidate
+                  className="mt-3 space-y-2.5 border-t border-neutral-200/80 pt-3 dark:border-neutral-800"
+                >
+                  <div>
+                    <label
+                      htmlFor="v2-attachment-url"
+                      className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-200"
+                    >
+                      Alamat Tautan (URL) *
+                    </label>
+                    <input
+                      id="v2-attachment-url"
+                      type="url"
+                      value={linkUrl}
+                      aria-invalid={Boolean(linkError)}
+                      aria-describedby={linkError ? 'v2-attachment-link-error' : undefined}
+                      onChange={(e) => {
+                        setLinkUrl(e.target.value);
+                        if (linkError) setLinkError('');
+                      }}
+                      placeholder="https://docs.google.com/..."
+                      className="mt-1 min-h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="v2-attachment-label"
+                      className="block text-[11px] font-medium text-neutral-700 dark:text-neutral-200"
+                    >
+                      Label Lampiran (opsional)
+                    </label>
+                    <input
+                      id="v2-attachment-label"
+                      type="text"
+                      value={linkLabel}
+                      onChange={(e) => setLinkLabel(e.target.value)}
+                      placeholder="Contoh: Dokumen Proposal Final"
+                      className="mt-1 min-h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
+                    />
+                  </div>
+                  {linkError && (
+                    <p
+                      id="v2-attachment-link-error"
+                      role="alert"
+                      className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+                    >
+                      {linkError}
+                    </p>
+                  )}
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setShowLinkForm(false);
+                        setLinkError('');
+                      }}
+                    >
+                      Batal
+                    </Button>
+                    <Button size="sm" type="submit">
+                      Simpan Tautan
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </div>
           </section>
 
           {/* Aksi Status & Pengelolaan Tugas */}

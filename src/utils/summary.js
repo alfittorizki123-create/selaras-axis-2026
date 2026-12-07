@@ -129,6 +129,7 @@ export function buildTasksCsv({ projects, members, tasks, selectedProjectId = 'a
     'Progres Sub-tugas',
     'Tenggat',
     'Keterangan Tenggat',
+    'Jumlah Lampiran',
     'Jumlah Komentar',
   ];
 
@@ -155,6 +156,7 @@ export function buildTasksCsv({ projects, members, tasks, selectedProjectId = 'a
       subSummary,
       task.dueDate || '-',
       dueNote,
+      Array.isArray(task.attachments) ? task.attachments.length : 0,
       Array.isArray(task.comments) ? task.comments.length : 0,
     ];
   });

@@ -4,6 +4,7 @@ import {
   LayoutGrid,
   List,
   ListChecks,
+  Paperclip,
   Plus,
   RotateCcw,
   Search,
@@ -147,6 +148,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     const isDone = task.status === 'done';
     const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
     const subtasksDone = subtasks.filter((s) => s.done).length;
+    const attachments = Array.isArray(task.attachments) ? task.attachments : [];
 
     const cardSurfaceClass = overdue
       ? 'border-[#1F1F1F] bg-[#1F1F1F] text-white hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#282825] dark:hover:border-neutral-400'
@@ -208,21 +210,36 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
           </p>
         )}
 
-        {subtasks.length > 0 && (
-          <div className="mt-2 flex items-center gap-1.5">
-            <span
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums ${
-                overdue
-                  ? 'bg-white/10 text-neutral-200'
-                  : 'bg-[#F4F4F4] text-neutral-600 dark:bg-[#242422] dark:text-neutral-300'
-              }`}
-              title={`${subtasksDone} dari ${subtasks.length} sub-tugas selesai`}
-            >
-              <ListChecks className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span>
-                {subtasksDone}/{subtasks.length} langkah
+        {(subtasks.length > 0 || attachments.length > 0) && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {subtasks.length > 0 && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                  overdue
+                    ? 'bg-white/10 text-neutral-200'
+                    : 'bg-[#F4F4F4] text-neutral-600 dark:bg-[#242422] dark:text-neutral-300'
+                }`}
+                title={`${subtasksDone} dari ${subtasks.length} sub-tugas selesai`}
+              >
+                <ListChecks className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {subtasksDone}/{subtasks.length} langkah
+                </span>
               </span>
-            </span>
+            )}
+            {attachments.length > 0 && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                  overdue
+                    ? 'bg-white/10 text-neutral-200'
+                    : 'bg-[#F4F4F4] text-neutral-600 dark:bg-[#242422] dark:text-neutral-300'
+                }`}
+                title={`${attachments.length} lampiran hasil tugas`}
+              >
+                <Paperclip className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{attachments.length} lampiran</span>
+              </span>
+            )}
           </div>
         )}
 
@@ -642,6 +659,12 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                             <span className="inline-flex items-center gap-1 tabular-nums">
                               · <ListChecks className="h-3 w-3" aria-hidden="true" />
                               {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
+                            </span>
+                          )}
+                          {Array.isArray(task.attachments) && task.attachments.length > 0 && (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              · <Paperclip className="h-3 w-3" aria-hidden="true" />
+                              {task.attachments.length}
                             </span>
                           )}
                         </div>

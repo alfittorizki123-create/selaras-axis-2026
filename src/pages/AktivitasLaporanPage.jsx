@@ -380,6 +380,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                         <th className="px-3 py-2.5 text-center font-semibold">Status</th>
                         <th className="px-3 py-2.5 text-center font-semibold">Sub-tugas</th>
                         <th className="px-3 py-2.5 font-semibold">Tenggat</th>
+                        <th className="px-3 py-2.5 text-center font-semibold">Lampiran</th>
                         <th className="px-3 py-2.5 text-center font-semibold">Komentar</th>
                       </tr>
                     </thead>
@@ -391,6 +392,9 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                         const subDone = subs.filter((s) => s.done).length;
                         const overdue = isOverdue(task.dueDate, task.status);
                         const soon = isDueSoon(task.dueDate, task.status, 3);
+                        const attachmentCount = Array.isArray(task.attachments)
+                          ? task.attachments.length
+                          : 0;
                         const commentCount = Array.isArray(task.comments) ? task.comments.length : 0;
 
                         return (
@@ -441,6 +445,9 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                               </div>
                             </td>
                             <td className="px-3 py-2.5 text-center tabular-nums text-neutral-600 dark:text-neutral-300">
+                              {attachmentCount}
+                            </td>
+                            <td className="px-3 py-2.5 text-center tabular-nums text-neutral-600 dark:text-neutral-300">
                               {commentCount}
                             </td>
                           </tr>
@@ -457,6 +464,9 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                     const owner = memberMap.get(task.assigneeId);
                     const subs = Array.isArray(task.subtasks) ? task.subtasks : [];
                     const subDone = subs.filter((s) => s.done).length;
+                    const attachmentCount = Array.isArray(task.attachments)
+                      ? task.attachments.length
+                      : 0;
                     const overdue = isOverdue(task.dueDate, task.status);
 
                     return (
@@ -488,7 +498,8 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                             Tenggat: {formatDateID(task.dueDate)}
                           </span>
                           <span className="text-neutral-500 dark:text-neutral-400">
-                            Sub-tugas: {subs.length > 0 ? `${subDone}/${subs.length}` : '-'}
+                            Sub-tugas: {subs.length > 0 ? `${subDone}/${subs.length}` : '-'} · Lampiran:{' '}
+                            {attachmentCount}
                           </span>
                         </div>
                       </div>

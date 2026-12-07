@@ -9,6 +9,15 @@ import {
   useState,
 } from 'react';
 import { createSeedData } from '../data/seedData.js';
+import {
+  clearAllAttachmentBlobs,
+  deleteAttachmentBlobs,
+  MAX_ATTACHMENTS_PER_TASK,
+  normalizeAttachments,
+  sanitizeHttpUrl,
+  saveAttachmentBlob,
+  validateAttachmentFile,
+} from '../utils/attachments.js';
 import { generateId } from '../utils/format.js';
 
 export const STORAGE_KEY = 'selaras_v2_workspace';
@@ -93,6 +102,7 @@ function normalizeState(raw) {
                   createdAt: typeof c.createdAt === 'string' ? c.createdAt : new Date().toISOString(),
                 }))
             : [],
+          attachments: normalizeAttachments(t.attachments),
           createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString(),
           updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : new Date().toISOString(),
         }))
@@ -510,6 +520,14 @@ export function WorkspaceProvider({ children }) {
         const selectedTask = state.tasks.find((t) => t.id === selectedTaskId);
         if (selectedTask?.projectId === projectId) setSelectedTaskId(null);
       }
+      const orphanAttachmentIds = state.tasks
+        .filter((t) => t.projectId === projectId)
+        .flatMap((t) => (Array.isArray(t.attachments) ? t.attachments : []))
+        .filter((att) => att.kind === 'file')
+        .map((att) => att.id);
+      if (orphanAttachmentIds.length > 0) {
+        deleteAttachmentBlobs(orphanAttachmentIds);
+      }
       const activity = createActivity({
         actorId: activeUser.id,
         message: `${activeUser.name} menghapus proyek "${proj.name}".`,
@@ -723,6 +741,7 @@ export function WorkspaceProvider({ children }) {
         dueDate,
         subtasks: [],
         comments: [],
+        attachments: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -788,6 +807,12 @@ export function WorkspaceProvider({ children }) {
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return;
       if (selectedTaskId === taskId) setSelectedTaskId(null);
+      const fileIds = (Array.isArray(task.attachments) ? task.attachments : [])
+        .filter((att) => att.kind === 'file')
+        .map((att) => att.id);
+      if (fileIds.length > 0) {
+        deleteAttachmentBlobs(fileIds);
+      }
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: task.projectId,
@@ -1023,8 +1048,152 @@ export function WorkspaceProvider({ children }) {
     [activeUser?.id]
   );
 
+  const addTaskAttachmentFile = useCallback(
+    async (taskId, file) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
+      const currentAttachments = Array.isArray(task.attachments) ? task.attachments : [];
+      if (currentAttachments.length >= MAX_ATTACHMENTS_PER_TASK) {
+        return {
+          ok: false,
+          error: `Maksimal ${MAX_ATTACHMENTS_PER_TASK} lampiran per tugas.`,
+        };
+      }
+
+      const validation = validateAttachmentFile(file);
+      if (!validation.ok) {
+        return validation;
+      }
+
+      const attachmentId = generateId('att');
+      await saveAttachmentBlob(attachmentId, file);
+
+      const nextAttachment = {
+        id: attachmentId,
+        kind: 'file',
+        name: file.name.trim().slice(0, 140),
+        url: '',
+        mimeType: validation.mimeType,
+        size: file.size,
+        demoSeedKey: '',
+        uploadedById: activeUser.id,
+        uploadedAt: new Date().toISOString(),
+      };
+
+      const activity = createActivity({
+        actorId: activeUser.id,
+        projectId: task.projectId,
+        taskId: task.id,
+        targetMemberId: task.assigneeId,
+        message: `${activeUser.name} mengunggah lampiran "${nextAttachment.name}" pada "${task.title}".`,
+      });
+
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: { attachments: [...currentAttachments, nextAttachment] },
+          activity,
+        },
+      });
+      notify(`Lampiran "${nextAttachment.name}" berhasil diunggah.`, 'success');
+      return { ok: true, attachment: nextAttachment };
+    },
+    [state.tasks, activeUser, notify]
+  );
+
+  const addTaskAttachmentLink = useCallback(
+    (taskId, { label, url }) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
+      const currentAttachments = Array.isArray(task.attachments) ? task.attachments : [];
+      if (currentAttachments.length >= MAX_ATTACHMENTS_PER_TASK) {
+        return {
+          ok: false,
+          error: `Maksimal ${MAX_ATTACHMENTS_PER_TASK} lampiran per tugas.`,
+        };
+      }
+
+      const urlCheck = sanitizeHttpUrl(url);
+      if (!urlCheck.ok) {
+        return { ok: false, error: urlCheck.error };
+      }
+
+      const cleanLabel = String(label || '').trim();
+      const displayName = (cleanLabel || `Tautan (${urlCheck.hostname})`).slice(0, 140);
+
+      const nextAttachment = {
+        id: generateId('att'),
+        kind: 'link',
+        name: displayName,
+        url: urlCheck.url,
+        mimeType: '',
+        size: 0,
+        demoSeedKey: '',
+        uploadedById: activeUser.id,
+        uploadedAt: new Date().toISOString(),
+      };
+
+      const activity = createActivity({
+        actorId: activeUser.id,
+        projectId: task.projectId,
+        taskId: task.id,
+        targetMemberId: task.assigneeId,
+        message: `${activeUser.name} menautkan hasil kerja "${displayName}" pada "${task.title}".`,
+      });
+
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: { attachments: [...currentAttachments, nextAttachment] },
+          activity,
+        },
+      });
+      notify('Tautan lampiran ditambahkan.', 'success');
+      return { ok: true, attachment: nextAttachment };
+    },
+    [state.tasks, activeUser, notify]
+  );
+
+  const removeTaskAttachment = useCallback(
+    (taskId, attachmentId) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      const currentAttachments = Array.isArray(task.attachments) ? task.attachments : [];
+      const target = currentAttachments.find((att) => att.id === attachmentId);
+      if (!target) return;
+
+      if (target.kind === 'file') {
+        deleteAttachmentBlobs([attachmentId]);
+      }
+
+      const activity = createActivity({
+        actorId: activeUser.id,
+        projectId: task.projectId,
+        taskId: task.id,
+        targetMemberId: task.assigneeId,
+        message: `${activeUser.name} menghapus lampiran "${target.name}" dari "${task.title}".`,
+      });
+
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: {
+            attachments: currentAttachments.filter((att) => att.id !== attachmentId),
+          },
+          activity,
+        },
+      });
+      notify(`Lampiran "${target.name}" dihapus.`, 'info');
+    },
+    [state.tasks, activeUser, notify]
+  );
+
   const resetDemoData = useCallback(() => {
     setSelectedTaskId(null);
+    clearAllAttachmentBlobs();
     dispatch({ type: 'RESET_DEMO' });
     notify('Data demo dikembalikan ke kondisi awal.', 'success');
   }, [notify]);
@@ -1066,6 +1235,9 @@ export function WorkspaceProvider({ children }) {
       addSubtask,
       toggleSubtask,
       deleteSubtask,
+      addTaskAttachmentFile,
+      addTaskAttachmentLink,
+      removeTaskAttachment,
       markNotificationRead,
       markAllNotificationsRead,
       resetDemoData,
@@ -1097,6 +1269,9 @@ export function WorkspaceProvider({ children }) {
       addSubtask,
       toggleSubtask,
       deleteSubtask,
+      addTaskAttachmentFile,
+      addTaskAttachmentLink,
+      removeTaskAttachment,
       markNotificationRead,
       markAllNotificationsRead,
       resetDemoData,

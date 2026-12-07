@@ -282,6 +282,7 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
       { value: 'Sub-tugas', style: 4 },
       { value: 'Tenggat', style: 4 },
       { value: 'Keterangan Tenggat', style: 4 },
+      { value: 'Lampiran', style: 4 },
       { value: 'Komentar', style: 4 },
     ],
     26
@@ -320,6 +321,7 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
       const statusStyle = task.status === 'done' ? 10 : centerStyle;
       const dueStyle = overdue ? 9 : task.status === 'done' ? 10 : centerStyle;
 
+      const attachmentCount = Array.isArray(task.attachments) ? task.attachments.length : 0;
       const commentCount = Array.isArray(task.comments) ? task.comments.length : 0;
       const descText = (task.description || '').trim() || '-';
       const estLines = Math.max(
@@ -342,6 +344,7 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
             ? { value: excelDueDate, style: dateStyle }
             : { value: formatDateID(task.dueDate), style: centerStyle },
           { value: dueNote, style: dueStyle },
+          { value: attachmentCount, style: centerStyle },
           { value: commentCount, style: centerStyle },
         ],
         rowHeight
@@ -387,7 +390,7 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
   });
 
   // Lebar kolom proporsional agar seluruh teks langsung rapi tanpa terpotong di Excel
-  const colWidths = [8, 34, 38, 28, 28, 12, 18, 15, 19, 12];
+  const colWidths = [8, 34, 38, 28, 28, 12, 18, 15, 19, 11, 11];
   const colsXml = colWidths
     .map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`)
     .join('');
@@ -395,12 +398,12 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
   const lastRowNum = Math.max(1, rowNum - 1);
   const autoFilterXml =
     scopedTasks.length > 0
-      ? `\n  <autoFilter ref="A${taskHeaderRowNum}:J${lastTaskRowNum}"/>`
+      ? `\n  <autoFilter ref="A${taskHeaderRowNum}:K${lastTaskRowNum}"/>`
       : '';
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <dimension ref="A1:J${lastRowNum}"/>
+  <dimension ref="A1:K${lastRowNum}"/>
   <sheetViews>
     <sheetView workbookViewId="0"/>
   </sheetViews>

@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ListChecks,
+  Paperclip,
   Plus,
   RotateCcw,
 } from 'lucide-react';
@@ -364,6 +365,12 @@ export function TaskCalendarView({
                         <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
                           · <ListChecks className="h-3 w-3" aria-hidden="true" />
                           {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
+                        </span>
+                      )}
+                      {Array.isArray(task.attachments) && task.attachments.length > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                          · <Paperclip className="h-3 w-3" aria-hidden="true" />
+                          {task.attachments.length}
                         </span>
                       )}
                     </p>
