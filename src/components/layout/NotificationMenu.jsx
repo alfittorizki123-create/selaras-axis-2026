@@ -17,6 +17,7 @@ export function NotificationMenu({ onNavigate }) {
 
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
+  const triggerRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -26,7 +27,10 @@ export function NotificationMenu({ onNavigate }) {
       }
     };
     const handleEsc = (e) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEsc);
@@ -115,13 +119,14 @@ export function NotificationMenu({ onNavigate }) {
     if (item.taskId) {
       openTaskDetail(item.taskId);
     } else if (onNavigate) {
-      onNavigate('aktivitas');
+      onNavigate('aktivitas', { tab: 'linimasa' });
     }
   };
 
   return (
     <div className="relative" ref={menuRef}>
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
@@ -146,7 +151,7 @@ export function NotificationMenu({ onNavigate }) {
         <div
           role="region"
           aria-label="Daftar pengingat dan notifikasi"
-          className="fixed inset-x-3 top-[70px] z-40 rounded-2xl border border-neutral-200 bg-white p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-88 dark:border-neutral-800 dark:bg-[#191918]"
+          className="fixed inset-x-3 top-[70px] z-40 flex max-h-[calc(100dvh-5.5rem)] flex-col rounded-2xl border border-neutral-200 bg-white p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-88 dark:border-neutral-800 dark:bg-[#191918]"
         >
           <div className="flex items-center justify-between gap-2 border-b border-neutral-200/80 pb-2.5 dark:border-neutral-800">
             <div>

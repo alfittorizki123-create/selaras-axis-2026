@@ -52,9 +52,9 @@ export function RingkasanPage({ onNavigate }) {
       {/* Header Ringkas + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
             Ringkasan Kerja Tim
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             {stats.active.length} tugas aktif di {projects.length} proyek
             {stats.overdue.length > 0
@@ -104,7 +104,7 @@ export function RingkasanPage({ onNavigate }) {
 
           {/* Zona Kanan: 2 Open KPI */}
           <div className="flex flex-col justify-between gap-4 lg:col-span-4">
-            <div className="flex items-center justify-between border-b border-neutral-200/80 pb-2.5 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+            <div className="flex items-center justify-between border-b border-neutral-200/80 pb-2.5 text-xs text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
               <button
                 type="button"
                 onClick={() => onNavigate('proyek')}
@@ -133,7 +133,7 @@ export function RingkasanPage({ onNavigate }) {
                 <p className="mt-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                   Tugas Aktif
                 </p>
-                <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <p className="mt-0.5 text-[11px] text-neutral-600 dark:text-neutral-400">
                   Sedang dikerjakan tim
                 </p>
               </button>
@@ -158,14 +158,14 @@ export function RingkasanPage({ onNavigate }) {
                     )}
                   </span>
                   <ArrowRight
-                    className="h-4 w-4 shrink-0 text-neutral-500 transition-transform group-hover:translate-x-1 dark:text-neutral-400"
+                    className="h-4 w-4 shrink-0 text-neutral-600 transition-transform group-hover:translate-x-1 dark:text-neutral-400"
                     aria-hidden="true"
                   />
                 </div>
                 <p className="mt-2 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
                   Lewat Tenggat
                 </p>
-                <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <p className="mt-0.5 text-[11px] text-neutral-600 dark:text-neutral-400">
                   Perlu segera ditangani
                 </p>
               </button>
@@ -184,7 +184,7 @@ export function RingkasanPage({ onNavigate }) {
                 <CalendarClock className="h-4 w-4 text-[#BE123C] dark:text-rose-400" aria-hidden="true" />
                 <span className="tabular-nums">Tugas Lewat Tenggat ({stats.overdue.length})</span>
               </h3>
-              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+              <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
                 Klik tugas untuk membuka detail atau memperbarui tenggatnya.
               </p>
             </div>
@@ -195,7 +195,7 @@ export function RingkasanPage({ onNavigate }) {
               className="group inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
             >
               <span>Lihat kalender</span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </button>
           </div>
 
@@ -224,7 +224,7 @@ export function RingkasanPage({ onNavigate }) {
                       </span>
                       <OverdueBadge />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
                       <span>
                         {getProjectName(task.projectId)} · <strong className="font-medium">{getMemberName(task.assigneeId)}</strong>
                       </span>
@@ -248,7 +248,7 @@ export function RingkasanPage({ onNavigate }) {
                 Tugas {activeUser?.name?.split(' ')[0] || 'Saya'} ({myActiveTasks.length})
               </span>
             </h3>
-            <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
               Daftar tugas aktif milik pengguna yang sedang terpilih di pojok kanan atas.
             </p>
           </div>
@@ -276,7 +276,7 @@ export function RingkasanPage({ onNavigate }) {
                         </span>
                         {overdue && <OverdueBadge />}
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
                         <span>{getProjectName(task.projectId)}</span>
                         <span
                           className={`tabular-nums ${
@@ -303,16 +303,16 @@ export function RingkasanPage({ onNavigate }) {
           </h3>
           <button
             type="button"
-            onClick={() => onNavigate('aktivitas')}
+            onClick={() => onNavigate('aktivitas', { tab: 'linimasa' })}
             className="group inline-flex items-center gap-1 text-xs font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
           >
             <span>Lihat semua</span>
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </button>
         </div>
 
         {activities.length === 0 ? (
-          <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
+          <p className="mt-3 text-xs text-neutral-600 dark:text-neutral-400">
             Belum ada aktivitas tercatat.
           </p>
         ) : (
@@ -328,7 +328,7 @@ export function RingkasanPage({ onNavigate }) {
                     {act.message}
                   </p>
                 </div>
-                <p className="shrink-0 pl-4 text-[11px] tabular-nums text-neutral-400 sm:pl-0 dark:text-neutral-500">
+                <p className="shrink-0 pl-4 text-[11px] tabular-nums text-neutral-600 sm:pl-0 dark:text-neutral-400">
                   {formatDateTimeID(act.timestamp)}
                 </p>
               </li>

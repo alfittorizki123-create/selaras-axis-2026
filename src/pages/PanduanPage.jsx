@@ -209,9 +209,9 @@ export function PanduanPage({ onNavigate }) {
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
             Panduan Lengkap Penggunaan
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             Klik bagian di bawah untuk membuka langkah-langkah tutorial, tombol kontrol, maupun tanya jawab.
           </p>
@@ -233,7 +233,7 @@ export function PanduanPage({ onNavigate }) {
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => toggleGuide(pageId)}
-                className="flex w-full items-start justify-between gap-3 p-4 text-left transition hover:bg-[#F4F4F4]/50 sm:items-center sm:p-5 dark:hover:bg-[#20201E] cursor-pointer"
+                className="flex w-full items-start justify-between gap-3 p-4 text-left transition hover:bg-[#F4F4F4]/50 focus-visible:outline-offset-[-2px] sm:items-center sm:p-5 dark:hover:bg-[#20201E] cursor-pointer"
               >
                 <div className="flex min-w-0 items-start gap-3 sm:items-center">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F6F7ED] text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
@@ -304,7 +304,7 @@ export function PanduanPage({ onNavigate }) {
           type="button"
           aria-expanded={kontrolOpen}
           onClick={() => setKontrolOpen((prev) => !prev)}
-          className="flex w-full items-start justify-between gap-3 p-4 text-left transition hover:bg-black/[0.02] sm:items-center sm:p-5 dark:hover:bg-white/[0.03] cursor-pointer"
+          className="flex w-full items-start justify-between gap-3 p-4 text-left transition hover:bg-black/[0.02] focus-visible:outline-offset-[-2px] sm:items-center sm:p-5 dark:hover:bg-white/[0.03] cursor-pointer"
         >
           <div className="flex min-w-0 items-start gap-3 sm:items-center">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#1F1F1F] dark:bg-[#191918] dark:text-[#F6F7ED]">

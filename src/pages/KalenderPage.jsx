@@ -13,6 +13,7 @@ export function KalenderPage() {
   const [filterAssignee, setFilterAssignee] = useState('all');
   const [filterDue, setFilterDue] = useState('all'); // 'all' | 'overdue' | 'soon'
   const [onlyMine, setOnlyMine] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(() => offsetDate(0));
 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [modalDefaultDueDate, setModalDefaultDueDate] = useState(null);
@@ -20,19 +21,24 @@ export function KalenderPage() {
   const validProjectFilter =
     filterProject === 'all' || projects.some((p) => p.id === filterProject) ? filterProject : 'all';
 
+  const validAssigneeFilter =
+    filterAssignee === 'all' || members.some((m) => m.id === filterAssignee)
+      ? filterAssignee
+      : 'all';
+
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
       if (validProjectFilter !== 'all' && t.projectId !== validProjectFilter) return false;
-      if (filterAssignee !== 'all' && t.assigneeId !== filterAssignee) return false;
+      if (validAssigneeFilter !== 'all' && t.assigneeId !== validAssigneeFilter) return false;
       if (onlyMine && t.assigneeId !== activeUser?.id) return false;
       if (filterDue === 'overdue' && !isOverdue(t.dueDate, t.status)) return false;
       if (filterDue === 'soon' && !isDueSoon(t.dueDate, t.status, 3)) return false;
       return true;
     });
-  }, [tasks, validProjectFilter, filterAssignee, filterDue, onlyMine, activeUser]);
+  }, [tasks, validProjectFilter, validAssigneeFilter, filterDue, onlyMine, activeUser]);
 
   const hasActiveFilters =
-    validProjectFilter !== 'all' || filterAssignee !== 'all' || filterDue !== 'all' || onlyMine;
+    validProjectFilter !== 'all' || validAssigneeFilter !== 'all' || filterDue !== 'all' || onlyMine;
 
   const resetFilters = () => {
     setFilterProject('all');
@@ -41,7 +47,22 @@ export function KalenderPage() {
     setOnlyMine(false);
   };
 
-  const openNewTaskModal = (isoDate = offsetDate(0)) => {
+  const handleToggleOnlyMine = () => {
+    setOnlyMine((prev) => {
+      const next = !prev;
+      if (next) setFilterAssignee('all');
+      return next;
+    });
+  };
+
+  const handleAssigneeChange = (nextAssignee) => {
+    setFilterAssignee(nextAssignee);
+    if (nextAssignee !== 'all' && nextAssignee !== activeUser?.id) {
+      setOnlyMine(false);
+    }
+  };
+
+  const openNewTaskModal = (isoDate = selectedDate) => {
     setModalDefaultDueDate(isoDate);
     setTaskModalOpen(true);
   };
@@ -51,16 +72,16 @@ export function KalenderPage() {
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
             Kalender Tenggat
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             Pantau jadwal jatuh tempo tugas tim per tanggal dan jadwalkan tugas baru langsung di kalender.
           </p>
         </div>
 
         <Button
-          onClick={() => openNewTaskModal(offsetDate(0))}
+          onClick={() => openNewTaskModal(selectedDate)}
           disabled={projects.length === 0}
           className="shrink-0"
         >
@@ -72,7 +93,7 @@ export function KalenderPage() {
       {/* Filter Ringkas Kalender */}
       <Card className="p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <label htmlFor="v2-cal-project" className="sr-only">
               Filter proyek kalender
             </label>
@@ -80,7 +101,7 @@ export function KalenderPage() {
               id="v2-cal-project"
               value={validProjectFilter}
               onChange={(e) => setFilterProject(e.target.value)}
-              className="min-h-10 max-w-[195px] rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[195px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Proyek</option>
               {projects.map((p) => (
@@ -93,7 +114,7 @@ export function KalenderPage() {
             <button
               type="button"
               aria-pressed={onlyMine}
-              onClick={() => setOnlyMine((prev) => !prev)}
+              onClick={handleToggleOnlyMine}
               className={`min-h-10 rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
                 onlyMine
                   ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
@@ -108,9 +129,9 @@ export function KalenderPage() {
             </label>
             <select
               id="v2-cal-assignee"
-              value={filterAssignee}
-              onChange={(e) => setFilterAssignee(e.target.value)}
-              className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              value={validAssigneeFilter}
+              onChange={(e) => handleAssigneeChange(e.target.value)}
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[195px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Anggota</option>
               {members.map((m) => (
@@ -127,7 +148,7 @@ export function KalenderPage() {
               id="v2-cal-due"
               value={filterDue}
               onChange={(e) => setFilterDue(e.target.value)}
-              className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[195px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Tenggat</option>
               <option value="overdue">Lewat Tenggat</option>
@@ -136,13 +157,13 @@ export function KalenderPage() {
 
             {hasActiveFilters && (
               <Button size="sm" variant="ghost" onClick={resetFilters}>
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset</span>
               </Button>
             )}
           </div>
 
-          <p className="text-xs font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+          <p className="text-xs font-medium tabular-nums text-neutral-600 dark:text-neutral-400">
             Menampilkan {filteredTasks.length} tugas
           </p>
         </div>
@@ -153,6 +174,8 @@ export function KalenderPage() {
         projects={projects}
         members={members}
         activeUser={activeUser}
+        selectedDate={selectedDate}
+        onSelectDate={setSelectedDate}
         onOpenTaskDetail={openTaskDetail}
         onToggleStatus={setTaskStatus}
         onCreateTaskForDate={(isoDate) => openNewTaskModal(isoDate)}

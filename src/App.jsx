@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { UserCheck } from 'lucide-react';
 import { WorkspaceProvider, useWorkspace } from './store/WorkspaceContext.jsx';
 import { AppShell, NAV_ITEMS } from './components/layout/AppShell.jsx';
@@ -6,12 +6,37 @@ import { TaskDetailDrawer } from './components/tasks/TaskDetailDrawer.jsx';
 import { Button } from './components/ui/Primitives.jsx';
 import { Modal } from './components/ui/Modal.jsx';
 import { RingkasanPage } from './pages/RingkasanPage.jsx';
-import { ProyekListPage } from './pages/ProyekListPage.jsx';
-import { TugasPage } from './pages/TugasPage.jsx';
-import { KalenderPage } from './pages/KalenderPage.jsx';
-import { AnggotaTimPage } from './pages/AnggotaTimPage.jsx';
-import { AktivitasLaporanPage } from './pages/AktivitasLaporanPage.jsx';
-import { PanduanPage } from './pages/PanduanPage.jsx';
+
+const ProyekListPage = lazy(() =>
+  import('./pages/ProyekListPage.jsx').then((m) => ({ default: m.ProyekListPage }))
+);
+const TugasPage = lazy(() =>
+  import('./pages/TugasPage.jsx').then((m) => ({ default: m.TugasPage }))
+);
+const KalenderPage = lazy(() =>
+  import('./pages/KalenderPage.jsx').then((m) => ({ default: m.KalenderPage }))
+);
+const AnggotaTimPage = lazy(() =>
+  import('./pages/AnggotaTimPage.jsx').then((m) => ({ default: m.AnggotaTimPage }))
+);
+const AktivitasLaporanPage = lazy(() =>
+  import('./pages/AktivitasLaporanPage.jsx').then((m) => ({ default: m.AktivitasLaporanPage }))
+);
+const PanduanPage = lazy(() =>
+  import('./pages/PanduanPage.jsx').then((m) => ({ default: m.PanduanPage }))
+);
+
+function PageLoadingFallback() {
+  return (
+    <div
+      className="flex min-h-[240px] items-center justify-center rounded-2xl border border-neutral-200/80 bg-white/70 p-6 text-sm text-neutral-500 dark:border-neutral-800 dark:bg-[#191918]/70 dark:text-neutral-400"
+      role="status"
+      aria-live="polite"
+    >
+      Memuat halaman...
+    </div>
+  );
+}
 
 const VALID_PAGES = new Set(NAV_ITEMS.map((item) => item.id));
 
@@ -40,17 +65,32 @@ function clearInviteTokenFromUrl() {
 }
 
 function WorkspaceApp() {
-  const { invitations, getMemberName, acceptInvitation, notify } = useWorkspace();
+  const { projects, invitations, getMemberName, acceptInvitation, closeTaskDetail, notify } =
+    useWorkspace();
 
   const [currentPage, setCurrentPage] = useState(readPageFromHash);
   const [selectedProjectId, setSelectedProjectId] = useState('all');
+  const [aktivitasTabRequest, setAktivitasTabRequest] = useState({ tab: 'laporan', key: 0 });
   const [urlInviteToken, setUrlInviteToken] = useState(readInviteTokenFromSearch);
+  const invalidInviteNotifiedRef = useRef('');
 
   useEffect(() => {
-    const onHashChange = () => setCurrentPage(readPageFromHash());
+    const onHashChange = () => {
+      setCurrentPage(readPageFromHash());
+      closeTaskDetail();
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [closeTaskDetail]);
+
+  useEffect(() => {
+    if (selectedProjectId === 'all') return;
+    const stillExists = projects.some((p) => p.id === selectedProjectId);
+    if (!stillExists) {
+      setSelectedProjectId('all');
+    }
+  }, [projects, selectedProjectId]);
 
   const matchedInvite = urlInviteToken
     ? (invitations || []).find((inv) => inv.token === urlInviteToken) || null
@@ -60,19 +100,36 @@ function WorkspaceApp() {
     if (!urlInviteToken || matchedInvite) return;
     clearInviteTokenFromUrl();
     setUrlInviteToken('');
-    notify('Tautan undangan sudah dipakai atau tidak berlaku lagi.', 'info');
+    if (invalidInviteNotifiedRef.current !== urlInviteToken) {
+      invalidInviteNotifiedRef.current = urlInviteToken;
+      notify('Tautan undangan sudah dipakai atau tidak berlaku lagi.', 'info');
+    }
   }, [urlInviteToken, matchedInvite, notify]);
 
-  const navigate = (pageId) => {
-    if (!VALID_PAGES.has(pageId)) return;
-    window.location.hash = `#/${pageId}`;
-    setCurrentPage(pageId);
-  };
+  const navigate = useCallback(
+    (pageId, options) => {
+      if (!VALID_PAGES.has(pageId)) return;
+      if (pageId === 'aktivitas') {
+        setAktivitasTabRequest((prev) => ({
+          tab: options?.tab || 'laporan',
+          key: prev.key + 1,
+        }));
+      }
+      closeTaskDetail();
+      window.location.hash = `#/${pageId}`;
+      setCurrentPage(pageId);
+      window.scrollTo(0, 0);
+    },
+    [closeTaskDetail]
+  );
 
-  const openProjectTasks = (projectId) => {
-    setSelectedProjectId(projectId);
-    navigate('tugas');
-  };
+  const openProjectTasks = useCallback(
+    (projectId) => {
+      setSelectedProjectId(projectId);
+      navigate('tugas');
+    },
+    [navigate]
+  );
 
   const handleDismissInvite = () => {
     clearInviteTokenFromUrl();
@@ -91,18 +148,29 @@ function WorkspaceApp() {
     <>
       <AppShell currentPage={currentPage} onNavigate={navigate}>
         {currentPage === 'ringkasan' && <RingkasanPage onNavigate={navigate} />}
-        {currentPage === 'proyek' && <ProyekListPage onOpenProjectTasks={openProjectTasks} />}
-        {currentPage === 'tugas' && (
-          <TugasPage
-            selectedProjectId={selectedProjectId}
-            onSelectProjectId={setSelectedProjectId}
-            onNavigate={navigate}
-          />
+        {currentPage !== 'ringkasan' && (
+          <Suspense fallback={<PageLoadingFallback />}>
+            {currentPage === 'proyek' && (
+              <ProyekListPage onOpenProjectTasks={openProjectTasks} />
+            )}
+            {currentPage === 'tugas' && (
+              <TugasPage
+                selectedProjectId={selectedProjectId}
+                onSelectProjectId={setSelectedProjectId}
+                onNavigate={navigate}
+              />
+            )}
+            {currentPage === 'kalender' && <KalenderPage />}
+            {currentPage === 'tim' && <AnggotaTimPage />}
+            {currentPage === 'aktivitas' && (
+              <AktivitasLaporanPage
+                initialTab={aktivitasTabRequest.tab}
+                tabRequestKey={aktivitasTabRequest.key}
+              />
+            )}
+            {currentPage === 'panduan' && <PanduanPage onNavigate={navigate} />}
+          </Suspense>
         )}
-        {currentPage === 'kalender' && <KalenderPage />}
-        {currentPage === 'tim' && <AnggotaTimPage />}
-        {currentPage === 'aktivitas' && <AktivitasLaporanPage />}
-        {currentPage === 'panduan' && <PanduanPage onNavigate={navigate} />}
       </AppShell>
 
       <Modal

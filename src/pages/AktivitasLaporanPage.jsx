@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Check,
@@ -13,7 +13,6 @@ import {
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
 import { buildTeamSummary } from '../utils/summary.js';
-import { buildLaporanXlsxBytes } from '../utils/xlsxExport.js';
 import {
   Avatar,
   Button,
@@ -24,10 +23,10 @@ import {
   StatusBadge,
 } from '../components/ui/Primitives.jsx';
 
-export function AktivitasLaporanPage() {
+export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0 }) {
   const { projects, members, tasks, activities, openTaskDetail, notify } = useWorkspace();
 
-  const [activeTab, setActiveTab] = useState('laporan'); // 'laporan' | 'linimasa'
+  const [activeTab, setActiveTab] = useState(initialTab || 'laporan'); // 'laporan' | 'linimasa'
   const [reportScope, setReportScope] = useState('all');
   const [copied, setCopied] = useState(false);
 
@@ -35,8 +34,22 @@ export function AktivitasLaporanPage() {
   const [projectFilter, setProjectFilter] = useState('all');
   const [actorFilter, setActorFilter] = useState('all');
 
+  const tabRefs = useRef({});
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab, tabRequestKey]);
+
   const validReportScope =
     reportScope === 'all' || projects.some((p) => p.id === reportScope) ? reportScope : 'all';
+
+  const validProjectFilter =
+    projectFilter === 'all' || projects.some((p) => p.id === projectFilter) ? projectFilter : 'all';
+
+  const validActorFilter =
+    actorFilter === 'all' || members.some((m) => m.id === actorFilter) ? actorFilter : 'all';
 
   const summary = useMemo(
     () =>
@@ -74,20 +87,28 @@ export function AktivitasLaporanPage() {
   const filteredActivities = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return activities.filter((act) => {
-      if (projectFilter !== 'all' && act.projectId !== projectFilter) return false;
-      if (actorFilter !== 'all' && act.actorId !== actorFilter) return false;
+      if (validProjectFilter !== 'all' && act.projectId !== validProjectFilter) return false;
+      if (validActorFilter !== 'all' && act.actorId !== validActorFilter) return false;
       if (q && !act.message.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [activities, projectFilter, actorFilter, searchQuery]);
+  }, [activities, validProjectFilter, validActorFilter, searchQuery]);
 
   const hasActiveFilter =
-    searchQuery.trim() !== '' || projectFilter !== 'all' || actorFilter !== 'all';
+    searchQuery.trim() !== '' || validProjectFilter !== 'all' || validActorFilter !== 'all';
 
   const resetFilters = () => {
     setSearchQuery('');
     setProjectFilter('all');
     setActorFilter('all');
+  };
+
+  const handleTabKeyDown = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const nextTab = activeTab === 'laporan' ? 'linimasa' : 'laporan';
+    setActiveTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
   };
 
   const handleCopySummary = async () => {
@@ -114,7 +135,8 @@ export function AktivitasLaporanPage() {
     window.setTimeout(() => setCopied(false), 2400);
   };
 
-  const handleDownloadExcel = () => {
+  const handleDownloadExcel = async () => {
+    const { buildLaporanXlsxBytes } = await import('../utils/xlsxExport.js');
     const xlsxBytes = buildLaporanXlsxBytes({
       projects,
       members,
@@ -139,7 +161,7 @@ export function AktivitasLaporanPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify('File Excel (.xlsx) bertabel rapi berhasil diunduh.', 'success');
   };
 
@@ -148,9 +170,9 @@ export function AktivitasLaporanPage() {
       {/* Header Halaman + Tab Switcher */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
             Aktivitas &amp; Laporan
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             Rekap progres otomatis siap bagikan serta catatan seluruh aktivitas tim.
           </p>
@@ -162,10 +184,17 @@ export function AktivitasLaporanPage() {
           aria-label="Pilih tampilan Aktivitas dan Laporan"
         >
           <button
+            ref={(el) => {
+              tabRefs.current.laporan = el;
+            }}
+            id="aktivitas-tab-laporan"
             type="button"
             role="tab"
             aria-selected={activeTab === 'laporan'}
+            aria-controls="aktivitas-panel-laporan"
+            tabIndex={activeTab === 'laporan' ? 0 : -1}
             onClick={() => setActiveTab('laporan')}
+            onKeyDown={handleTabKeyDown}
             className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs transition cursor-pointer ${
               activeTab === 'laporan'
                 ? 'bg-[#1F1F1F] font-semibold text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
@@ -176,10 +205,17 @@ export function AktivitasLaporanPage() {
             <span>Laporan Progres</span>
           </button>
           <button
+            ref={(el) => {
+              tabRefs.current.linimasa = el;
+            }}
+            id="aktivitas-tab-linimasa"
             type="button"
             role="tab"
             aria-selected={activeTab === 'linimasa'}
+            aria-controls="aktivitas-panel-linimasa"
+            tabIndex={activeTab === 'linimasa' ? 0 : -1}
             onClick={() => setActiveTab('linimasa')}
+            onKeyDown={handleTabKeyDown}
             className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs transition cursor-pointer ${
               activeTab === 'linimasa'
                 ? 'bg-[#1F1F1F] font-semibold text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
@@ -194,6 +230,11 @@ export function AktivitasLaporanPage() {
 
       {/* Tab 1: Laporan Progres */}
       {activeTab === 'laporan' && (
+        <div
+          id="aktivitas-panel-laporan"
+          role="tabpanel"
+          aria-labelledby="aktivitas-tab-laporan"
+        >
         <Card className="p-5 sm:p-6">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <div className="min-w-0 flex-1">
@@ -458,10 +499,16 @@ export function AktivitasLaporanPage() {
             )}
           </div>
         </Card>
+        </div>
       )}
 
       {/* Tab 2: Linimasa Aktivitas */}
       {activeTab === 'linimasa' && (
+        <div
+          id="aktivitas-panel-linimasa"
+          role="tabpanel"
+          aria-labelledby="aktivitas-tab-linimasa"
+        >
         <Card className="p-5 sm:p-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
@@ -503,7 +550,7 @@ export function AktivitasLaporanPage() {
 
             <select
               aria-label="Filter proyek aktivitas"
-              value={projectFilter}
+              value={validProjectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
               className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
@@ -517,7 +564,7 @@ export function AktivitasLaporanPage() {
 
             <select
               aria-label="Filter anggota aktivitas"
-              value={actorFilter}
+              value={validActorFilter}
               onChange={(e) => setActorFilter(e.target.value)}
               className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
@@ -588,6 +635,7 @@ export function AktivitasLaporanPage() {
             )}
           </div>
         </Card>
+        </div>
       )}
     </div>
   );

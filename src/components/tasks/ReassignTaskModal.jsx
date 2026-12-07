@@ -33,8 +33,10 @@ export function ReassignTaskModal({ task, onClose }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
 
+  const taskId = task?.id || null;
+
   useEffect(() => {
-    if (!task) return;
+    if (!taskId) return;
     // Pilih default anggota lain dengan beban tugas aktif paling ringan
     const sorted = [...candidates].sort(
       (a, b) => getMemberTaskStats(a.id, tasks).activeCount - getMemberTaskStats(b.id, tasks).activeCount
@@ -42,7 +44,8 @@ export function ReassignTaskModal({ task, onClose }) {
     setTargetMemberId(sorted[0]?.id || '');
     setReason('');
     setError('');
-  }, [task, candidates, tasks]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId]);
 
   if (!task) return null;
 
@@ -90,7 +93,7 @@ export function ReassignTaskModal({ task, onClose }) {
         {/* Peringatan lembut bila tugas sudah mulai dikerjakan */}
         {hasProgress && (
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/90 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
             <p className="leading-relaxed">
               Tugas ini sudah mulai berjalan (
               {doneSubtasks > 0 ? `${doneSubtasks}/${subtasks.length} langkah selesai` : ''}
@@ -118,6 +121,8 @@ export function ReassignTaskModal({ task, onClose }) {
               <select
                 id="v2-reassign-target"
                 value={targetMemberId}
+                aria-invalid={Boolean(error && !targetMemberId)}
+                aria-describedby={error ? 'v2-reassign-error' : undefined}
                 onChange={(e) => {
                   setTargetMemberId(e.target.value);
                   if (error) setError('');
@@ -168,6 +173,8 @@ export function ReassignTaskModal({ task, onClose }) {
                 id="v2-reassign-reason"
                 rows={2}
                 value={reason}
+                aria-invalid={Boolean(error && targetMemberId)}
+                aria-describedby={error ? 'v2-reassign-error' : undefined}
                 onChange={(e) => {
                   setReason(e.target.value);
                   if (error) setError('');
@@ -184,7 +191,11 @@ export function ReassignTaskModal({ task, onClose }) {
         )}
 
         {error && (
-          <p role="alert" className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
+          <p
+            id="v2-reassign-error"
+            role="alert"
+            className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+          >
             {error}
           </p>
         )}

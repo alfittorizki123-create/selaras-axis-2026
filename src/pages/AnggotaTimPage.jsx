@@ -90,6 +90,14 @@ export function AnggotaTimPage() {
   const getProjectName = (projectId) =>
     projects.find((p) => p.id === projectId)?.name || 'Proyek';
 
+  const closeInviteModal = () => {
+    setInviteOpen(false);
+    setFormError('');
+    setName('');
+    setTitle('');
+    setEmail('');
+  };
+
   const handleInviteSubmit = (e) => {
     e.preventDefault();
     if (name.trim().length < 2) {
@@ -110,11 +118,7 @@ export function AnggotaTimPage() {
       setFormError(res.error || 'Gagal membuat undangan.');
       return;
     }
-    setInviteOpen(false);
-    setName('');
-    setTitle('');
-    setEmail('');
-    setFormError('');
+    closeInviteModal();
   };
 
   const openEditMemberModal = (member) => {
@@ -210,9 +214,9 @@ export function AnggotaTimPage() {
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
             Anggota Tim
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             Lihat jumlah tugas aktif tiap anggota dan alihkan tugas bila perlu.
           </p>
@@ -234,7 +238,7 @@ export function AnggotaTimPage() {
             <div className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
               <div>
                 <p className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">Total Anggota</p>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Aktif di ruang kerja</p>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400">Aktif di ruang kerja</p>
               </div>
               <p className="text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
                 {members.length}
@@ -244,7 +248,7 @@ export function AnggotaTimPage() {
             <div className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
               <div>
                 <p className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">Tugas Aktif</p>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Sedang berjalan</p>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400">Sedang berjalan</p>
               </div>
               <p className="text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
                 {totalActive}
@@ -265,7 +269,7 @@ export function AnggotaTimPage() {
                   )}
                   <span>Lewat Tenggat</span>
                 </p>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">Butuh tindak lanjut</p>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400">Butuh tindak lanjut</p>
               </div>
               <p className="text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
                 {totalOverdue}
@@ -278,7 +282,7 @@ export function AnggotaTimPage() {
               <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                 Jumlah Tugas Aktif per Anggota
               </span>
-              <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+              <span className="text-[11px] text-neutral-600 dark:text-neutral-400">
                 Hanya menghitung tugas berstatus Aktif
               </span>
             </div>
@@ -339,12 +343,12 @@ export function AnggotaTimPage() {
                     >
                       {isCopied ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-emerald-400" />
+                          <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-emerald-400" aria-hidden="true" />
                           <span>Tersalin!</span>
                         </>
                       ) : (
                         <>
-                          <Link2 className="h-3.5 w-3.5" />
+                          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Salin Tautan</span>
                         </>
                       )}
@@ -354,7 +358,7 @@ export function AnggotaTimPage() {
                       size="sm"
                       onClick={() => acceptInvitation(inv.id, { switchToMember: false })}
                     >
-                      <UserCheck className="h-3.5 w-3.5" />
+                      <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Terima Undangan</span>
                     </Button>
 
@@ -365,7 +369,7 @@ export function AnggotaTimPage() {
                       onClick={() => cancelInvitation(inv.id)}
                       aria-label={`Batalkan undangan ${inv.name}`}
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Batalkan</span>
                     </Button>
                   </div>
@@ -394,7 +398,7 @@ export function AnggotaTimPage() {
                         </span>
                       )}
                     </h3>
-                    <p className="truncate text-xs text-neutral-500 dark:text-neutral-400">
+                    <p className="truncate text-xs text-neutral-600 dark:text-neutral-400">
                       {member.title}
                       {member.email ? ` · ${member.email}` : ''}
                     </p>
@@ -405,18 +409,18 @@ export function AnggotaTimPage() {
                   <button
                     type="button"
                     onClick={() => openEditMemberModal(member)}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+                    className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
                     aria-label={`Edit anggota ${member.name}`}
                     title="Edit Profil Anggota"
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
                   </button>
 
                   <button
                     type="button"
                     onClick={() => openDeleteMemberModal(member)}
                     disabled={members.length <= 1}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] disabled:cursor-not-allowed disabled:opacity-35 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                    className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] disabled:cursor-not-allowed disabled:opacity-35 dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
                     aria-label={`Hapus anggota ${member.name}`}
                     title={
                       members.length <= 1
@@ -424,12 +428,12 @@ export function AnggotaTimPage() {
                         : 'Hapus Anggota dari Tim'
                     }
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-neutral-600 dark:text-neutral-400">
                 <div className="flex items-center gap-2">
                   <span className="rounded-full bg-[#F6F7ED] px-2.5 py-0.5 text-xs font-semibold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
                     {stat.activeCount} tugas aktif
@@ -521,10 +525,7 @@ export function AnggotaTimPage() {
       {/* Modal Undang Anggota */}
       <Modal
         open={inviteOpen}
-        onClose={() => {
-          setInviteOpen(false);
-          setFormError('');
-        }}
+        onClose={closeInviteModal}
         title="Undang Anggota Tim"
         subtitle="Masukkan nama, jabatan, dan email untuk mengirim tautan bergabung."
         maxWidth="max-w-md"
@@ -541,6 +542,8 @@ export function AnggotaTimPage() {
               id="v2-member-name"
               type="text"
               value={name}
+              aria-invalid={Boolean(formError)}
+              aria-describedby={formError ? 'v2-invite-error' : undefined}
               onChange={(e) => {
                 setName(e.target.value);
                 if (formError) setFormError('');
@@ -561,6 +564,8 @@ export function AnggotaTimPage() {
               id="v2-member-title"
               type="text"
               value={title}
+              aria-invalid={Boolean(formError)}
+              aria-describedby={formError ? 'v2-invite-error' : undefined}
               onChange={(e) => {
                 setTitle(e.target.value);
                 if (formError) setFormError('');
@@ -581,6 +586,8 @@ export function AnggotaTimPage() {
               id="v2-member-email"
               type="email"
               value={email}
+              aria-invalid={Boolean(formError)}
+              aria-describedby={formError ? 'v2-invite-error' : undefined}
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (formError) setFormError('');
@@ -591,13 +598,17 @@ export function AnggotaTimPage() {
           </div>
 
           {formError && (
-            <p role="alert" className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
+            <p
+              id="v2-invite-error"
+              role="alert"
+              className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+            >
               {formError}
             </p>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setInviteOpen(false)}>
+            <Button variant="secondary" onClick={closeInviteModal}>
               Batal
             </Button>
             <Button type="submit">Kirim Undangan</Button>
@@ -628,6 +639,8 @@ export function AnggotaTimPage() {
               id="v2-edit-member-name"
               type="text"
               value={editName}
+              aria-invalid={Boolean(editError)}
+              aria-describedby={editError ? 'v2-edit-member-error' : undefined}
               onChange={(e) => {
                 setEditName(e.target.value);
                 if (editError) setEditError('');
@@ -647,6 +660,8 @@ export function AnggotaTimPage() {
               id="v2-edit-member-title"
               type="text"
               value={editTitle}
+              aria-invalid={Boolean(editError)}
+              aria-describedby={editError ? 'v2-edit-member-error' : undefined}
               onChange={(e) => {
                 setEditTitle(e.target.value);
                 if (editError) setEditError('');
@@ -666,6 +681,8 @@ export function AnggotaTimPage() {
               id="v2-edit-member-email"
               type="email"
               value={editEmail}
+              aria-invalid={Boolean(editError)}
+              aria-describedby={editError ? 'v2-edit-member-error' : undefined}
               onChange={(e) => {
                 setEditEmail(e.target.value);
                 if (editError) setEditError('');
@@ -676,13 +693,23 @@ export function AnggotaTimPage() {
           </div>
 
           {editError && (
-            <p role="alert" className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
+            <p
+              id="v2-edit-member-error"
+              role="alert"
+              className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+            >
               {editError}
             </p>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setEditingMember(null)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setEditingMember(null);
+                setEditError('');
+              }}
+            >
               Batal
             </Button>
             <Button type="submit">Simpan Perubahan</Button>

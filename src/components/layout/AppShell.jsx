@@ -51,11 +51,19 @@ export function AppShell({ currentPage, onNavigate, children }) {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const userMenuRef = useRef(null);
+  const userMenuTriggerRef = useRef(null);
+  const userMenuListRef = useRef(null);
+  const mobileMenuBtnRef = useRef(null);
+  const mobileCloseBtnRef = useRef(null);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return undefined;
+    mobileCloseBtnRef.current?.focus();
     const handleEsc = (e) => {
-      if (e.key === 'Escape') setMobileDrawerOpen(false);
+      if (e.key === 'Escape') {
+        setMobileDrawerOpen(false);
+        mobileMenuBtnRef.current?.focus();
+      }
     };
     document.addEventListener('keydown', handleEsc);
     return () => document.removeEventListener('keydown', handleEsc);
@@ -63,13 +71,21 @@ export function AppShell({ currentPage, onNavigate, children }) {
 
   useEffect(() => {
     if (!userMenuOpen) return undefined;
+    const selectedOption =
+      userMenuListRef.current?.querySelector('[role="option"][aria-selected="true"]') ||
+      userMenuListRef.current?.querySelector('[role="option"]');
+    selectedOption?.focus();
+
     const handleClickOutside = (e) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false);
       }
     };
     const handleEsc = (e) => {
-      if (e.key === 'Escape') setUserMenuOpen(false);
+      if (e.key === 'Escape') {
+        setUserMenuOpen(false);
+        userMenuTriggerRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleEsc);
@@ -78,6 +94,31 @@ export function AppShell({ currentPage, onNavigate, children }) {
       document.removeEventListener('keydown', handleEsc);
     };
   }, [userMenuOpen]);
+
+  const handleUserMenuKeyDown = (e) => {
+    const options = Array.from(
+      userMenuListRef.current?.querySelectorAll('[role="option"]') || []
+    );
+    if (options.length === 0) return;
+
+    const currentIndex = options.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = currentIndex >= 0 ? (currentIndex + 1) % options.length : 0;
+      options[next]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev =
+        currentIndex >= 0 ? (currentIndex - 1 + options.length) % options.length : options.length - 1;
+      options[prev]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      options[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      options[options.length - 1]?.focus();
+    }
+  };
 
   const overdueCount = useMemo(
     () => tasks.filter((t) => isOverdue(t.dueDate, t.status)).length,
@@ -138,8 +179,12 @@ export function AppShell({ currentPage, onNavigate, children }) {
           </div>
 
           <button
+            ref={mobileCloseBtnRef}
             type="button"
-            onClick={() => setMobileDrawerOpen(false)}
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              mobileMenuBtnRef.current?.focus();
+            }}
             aria-label="Tutup menu navigasi"
             className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] lg:hidden dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
           >
@@ -154,7 +199,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
           }`}
         >
           {desktopSidebarOpen && (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
               Menu
             </span>
           )}
@@ -177,6 +222,10 @@ export function AppShell({ currentPage, onNavigate, children }) {
         <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
           {NAV_ITEMS.map(({ id, label, Icon }) => {
             const active = currentPage === id;
+            const navAriaLabel =
+              id === 'tugas' && overdueCount > 0
+                ? `${label} (${overdueCount} lewat tenggat)`
+                : label;
             return (
               <button
                 key={id}
@@ -186,8 +235,8 @@ export function AppShell({ currentPage, onNavigate, children }) {
                   setMobileDrawerOpen(false);
                 }}
                 aria-current={active ? 'page' : undefined}
-                aria-label={label}
-                title={!desktopSidebarOpen ? label : undefined}
+                aria-label={navAriaLabel}
+                title={!desktopSidebarOpen ? navAriaLabel : undefined}
                 className={`relative flex min-h-11 w-full items-center rounded-xl py-2.5 text-sm transition cursor-pointer ${
                   desktopSidebarOpen
                     ? 'justify-between gap-2 px-3.5'
@@ -201,7 +250,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
                 <span className="flex items-center gap-3">
                   <Icon
                     className={`h-5 w-5 shrink-0 ${
-                      active ? 'text-[#1F1F1F] dark:text-[#F6F7ED]' : 'text-neutral-400 dark:text-neutral-500'
+                      active ? 'text-[#1F1F1F] dark:text-[#F6F7ED]' : 'text-neutral-600 dark:text-neutral-400'
                     }`}
                     aria-hidden="true"
                   />
@@ -212,6 +261,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
                   <>
                     <span
                       title={`${overdueCount} tugas lewat tenggat`}
+                      aria-hidden="true"
                       className={`rounded-full bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#BE123C] dark:bg-rose-950/70 dark:text-rose-300 ${
                         desktopSidebarOpen ? '' : 'lg:hidden'
                       }`}
@@ -221,6 +271,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
                     {!desktopSidebarOpen && (
                       <span
                         title={`${overdueCount} tugas lewat tenggat`}
+                        aria-hidden="true"
                         className="absolute top-1.5 right-1.5 hidden h-2 w-2 rounded-full bg-[#BE123C] lg:block dark:bg-rose-400"
                       />
                     )}
@@ -267,12 +318,15 @@ export function AppShell({ currentPage, onNavigate, children }) {
 
               <div className="min-w-0">
                 <p className="hidden text-xs font-medium text-neutral-500 lg:block dark:text-neutral-400">
-                  Workspace <span className="mx-1 text-neutral-300 dark:text-neutral-600">/</span>{' '}
+                  Workspace{' '}
+                  <span className="mx-1 text-neutral-300 dark:text-neutral-600" aria-hidden="true">
+                    /
+                  </span>{' '}
                   <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">{activeNav.label}</span>
                 </p>
-                <h1 className="truncate text-base font-semibold text-[#1F1F1F] lg:hidden dark:text-[#F6F7ED]">
+                <p className="truncate text-base font-semibold text-[#1F1F1F] lg:hidden dark:text-[#F6F7ED]">
                   {activeNav.label}
-                </h1>
+                </p>
               </div>
             </div>
 
@@ -281,6 +335,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
 
               <div className="relative" ref={userMenuRef}>
                 <button
+                  ref={userMenuTriggerRef}
                   type="button"
                   onClick={() => setUserMenuOpen((prev) => !prev)}
                   aria-expanded={userMenuOpen}
@@ -292,14 +347,19 @@ export function AppShell({ currentPage, onNavigate, children }) {
                   <span className="hidden max-w-[140px] truncate sm:block">
                     {activeUser?.name}
                   </span>
-                  <ChevronDown className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                  <ChevronDown
+                    className="h-4 w-4 text-neutral-600 dark:text-neutral-400"
+                    aria-hidden="true"
+                  />
                 </button>
 
                 {userMenuOpen && (
                   <div
+                    ref={userMenuListRef}
                     role="listbox"
                     aria-label="Pilih pengguna aktif"
-                    className="absolute right-0 mt-2 w-72 rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl dark:border-neutral-800 dark:bg-[#191918]"
+                    onKeyDown={handleUserMenuKeyDown}
+                    className="fixed inset-x-3 top-[70px] rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-72 dark:border-neutral-800 dark:bg-[#191918]"
                   >
                     <p className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                       Pilih Pengguna Aktif
@@ -317,6 +377,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
                             onClick={() => {
                               switchUser(member.id);
                               setUserMenuOpen(false);
+                              userMenuTriggerRef.current?.focus();
                             }}
                             className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition cursor-pointer ${
                               selected
@@ -353,11 +414,16 @@ export function AppShell({ currentPage, onNavigate, children }) {
                 aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
                 title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
               >
-                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {theme === 'dark' ? (
+                  <Sun className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-4 w-4" aria-hidden="true" />
+                )}
               </button>
 
               {/* Tombol Hamburger Mobile di paling kanan */}
               <button
+                ref={mobileMenuBtnRef}
                 type="button"
                 onClick={() => setMobileDrawerOpen((prev) => !prev)}
                 aria-expanded={mobileDrawerOpen}

@@ -118,9 +118,9 @@ export function ProyekListPage({ onOpenProjectTasks }) {
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
             Daftar Proyek
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             Pilih proyek untuk mengelola tugasnya, atau ubah detail &amp; target tenggat proyek.
           </p>
@@ -172,7 +172,7 @@ export function ProyekListPage({ onOpenProjectTasks }) {
 
               {search.trim() !== '' && (
                 <Button size="sm" variant="ghost" onClick={() => setSearch('')}>
-                  <RotateCcw className="h-3.5 w-3.5" />
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Reset</span>
                 </Button>
               )}
@@ -228,21 +228,21 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                       <button
                         type="button"
                         onClick={() => openEditModal(proj)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
                         aria-label={`Edit proyek ${proj.name}`}
                         title="Edit Proyek"
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(proj)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
                         aria-label={`Hapus proyek ${proj.name}`}
                         title="Hapus Proyek"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -290,7 +290,7 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                       className="inline-flex items-center gap-1 font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                     >
                       <span>Lihat tugas</span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -323,6 +323,8 @@ export function ProyekListPage({ onOpenProjectTasks }) {
               id="v2-proj-name"
               type="text"
               value={projName}
+              aria-invalid={Boolean(projError)}
+              aria-describedby={projError ? 'v2-proj-error' : undefined}
               onChange={(e) => {
                 setProjName(e.target.value);
                 if (projError) setProjError('');
@@ -361,7 +363,12 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                 id="v2-proj-deadline"
                 type="date"
                 value={projDeadline}
-                onChange={(e) => setProjDeadline(e.target.value)}
+                aria-invalid={Boolean(projError && !projDeadline)}
+                aria-describedby={projError ? 'v2-proj-error' : undefined}
+                onChange={(e) => {
+                  setProjDeadline(e.target.value);
+                  if (projError) setProjError('');
+                }}
                 className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               />
             </div>
@@ -385,7 +392,11 @@ export function ProyekListPage({ onOpenProjectTasks }) {
           </div>
 
           {projError && (
-            <p role="alert" className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
+            <p
+              id="v2-proj-error"
+              role="alert"
+              className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+            >
               {projError}
             </p>
           )}

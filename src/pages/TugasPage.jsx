@@ -44,9 +44,11 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
   const [taskModalOpen, setTaskModalOpen] = useState(false);
 
   const searchRef = useRef(null);
+  const viewTabRefs = useRef({});
 
   useEffect(() => {
     const onKeyDown = (e) => {
+      if (document.querySelector('[role="dialog"]')) return;
       const tag = document.activeElement?.tagName;
       if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
         e.preventDefault();
@@ -63,6 +65,11 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     }
   }, [projects, selectedProjectId, onSelectProjectId]);
 
+  const validFilterAssignee = useMemo(() => {
+    if (filterAssignee === 'all') return 'all';
+    return members.some((m) => m.id === filterAssignee) ? filterAssignee : 'all';
+  }, [filterAssignee, members]);
+
   const activeProject =
     selectedProjectId === 'all'
       ? null
@@ -72,7 +79,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     const q = search.trim().toLowerCase();
     return tasks.filter((t) => {
       if (selectedProjectId !== 'all' && t.projectId !== selectedProjectId) return false;
-      if (filterAssignee !== 'all' && t.assigneeId !== filterAssignee) return false;
+      if (validFilterAssignee !== 'all' && t.assigneeId !== validFilterAssignee) return false;
       if (onlyMine && t.assigneeId !== activeUser?.id) return false;
       if (filterDue === 'overdue' && !isOverdue(t.dueDate, t.status)) return false;
       if (filterDue === 'soon' && !isDueSoon(t.dueDate, t.status, 3)) return false;
@@ -82,14 +89,37 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
       }
       return true;
     });
-  }, [tasks, selectedProjectId, filterAssignee, filterDue, onlyMine, search, activeUser]);
+  }, [tasks, selectedProjectId, validFilterAssignee, filterDue, onlyMine, search, activeUser]);
 
   const hasActiveFilters =
     Boolean(search.trim()) ||
-    filterAssignee !== 'all' ||
+    validFilterAssignee !== 'all' ||
     filterDue !== 'all' ||
     onlyMine ||
     selectedProjectId !== 'all';
+
+  const handleToggleOnlyMine = () => {
+    setOnlyMine((prev) => {
+      const next = !prev;
+      if (next) setFilterAssignee('all');
+      return next;
+    });
+  };
+
+  const handleAssigneeChange = (nextAssignee) => {
+    setFilterAssignee(nextAssignee);
+    if (nextAssignee !== 'all' && nextAssignee !== activeUser?.id) {
+      setOnlyMine(false);
+    }
+  };
+
+  const handleViewTabKeyDown = (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const nextMode = viewMode === 'board' ? 'list' : 'board';
+    setViewMode(nextMode);
+    viewTabRefs.current[nextMode]?.focus();
+  };
 
   const resetFilters = () => {
     setSearch('');
@@ -254,9 +284,9 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
             {activeProject ? activeProject.name : 'Semua Tugas'}
-          </h2>
+          </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             Seret kartu atau klik tombol untuk memindahkan tugas antara Aktif dan Selesai.
           </p>
@@ -341,7 +371,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-project"
               value={selectedProjectId}
               onChange={(e) => onSelectProjectId(e.target.value)}
-              className="min-h-10 max-w-[190px] rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Proyek</option>
               {projects.map((p) => (
@@ -354,7 +384,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             <button
               type="button"
               aria-pressed={onlyMine}
-              onClick={() => setOnlyMine((prev) => !prev)}
+              onClick={handleToggleOnlyMine}
               className={`min-h-10 rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
                 onlyMine
                   ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
@@ -369,9 +399,9 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             </label>
             <select
               id="v2-filter-assignee"
-              value={filterAssignee}
-              onChange={(e) => setFilterAssignee(e.target.value)}
-              className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              value={validFilterAssignee}
+              onChange={(e) => handleAssigneeChange(e.target.value)}
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Anggota</option>
               {members.map((m) => (
@@ -388,7 +418,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-due"
               value={filterDue}
               onChange={(e) => setFilterDue(e.target.value)}
-              className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Tenggat</option>
               <option value="overdue">Lewat Tenggat</option>
@@ -397,7 +427,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
 
             {hasActiveFilters && (
               <Button size="sm" variant="ghost" onClick={resetFilters}>
-                <RotateCcw className="h-3.5 w-3.5" />
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset</span>
               </Button>
             )}
@@ -405,33 +435,49 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
 
           <div
             className="inline-flex self-start rounded-xl border border-neutral-200 bg-[#F4F4F4] p-1 lg:self-auto dark:border-neutral-800 dark:bg-[#141413]"
-            role="group"
+            role="tablist"
             aria-label="Pilih mode tampilan"
           >
             <button
+              ref={(el) => {
+                viewTabRefs.current.board = el;
+              }}
+              id="tugas-tab-board"
               type="button"
+              role="tab"
+              aria-selected={viewMode === 'board'}
+              aria-controls="tugas-panel-board"
+              tabIndex={viewMode === 'board' ? 0 : -1}
               onClick={() => setViewMode('board')}
-              aria-pressed={viewMode === 'board'}
+              onKeyDown={handleViewTabKeyDown}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs transition cursor-pointer ${
                 viewMode === 'board'
                   ? 'bg-white font-semibold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]'
-                  : 'font-medium text-neutral-500 hover:text-[#1F1F1F] dark:text-neutral-400'
+                  : 'font-medium text-neutral-600 hover:text-[#1F1F1F] dark:text-neutral-400'
               }`}
             >
-              <LayoutGrid className="h-3.5 w-3.5" />
+              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Papan</span>
             </button>
             <button
+              ref={(el) => {
+                viewTabRefs.current.list = el;
+              }}
+              id="tugas-tab-list"
               type="button"
+              role="tab"
+              aria-selected={viewMode === 'list'}
+              aria-controls="tugas-panel-list"
+              tabIndex={viewMode === 'list' ? 0 : -1}
               onClick={() => setViewMode('list')}
-              aria-pressed={viewMode === 'list'}
+              onKeyDown={handleViewTabKeyDown}
               className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-xs transition cursor-pointer ${
                 viewMode === 'list'
                   ? 'bg-white font-semibold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]'
-                  : 'font-medium text-neutral-500 hover:text-[#1F1F1F] dark:text-neutral-400'
+                  : 'font-medium text-neutral-600 hover:text-[#1F1F1F] dark:text-neutral-400'
               }`}
             >
-              <List className="h-3.5 w-3.5" />
+              <List className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Daftar</span>
             </button>
           </div>
@@ -466,7 +512,12 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
           }
         />
       ) : viewMode === 'board' ? (
-        <div className="space-y-4">
+        <div
+          id="tugas-panel-board"
+          role="tabpanel"
+          aria-labelledby="tugas-tab-board"
+          className="space-y-4"
+        >
           <div
             className="grid grid-cols-2 gap-1.5 rounded-xl border border-neutral-200 bg-white p-1 md:hidden dark:border-neutral-800 dark:bg-[#191918]"
             role="tablist"
@@ -506,7 +557,11 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                     e.preventDefault();
                     setDragOverCol(statusId);
                   }}
-                  onDragLeave={() => setDragOverCol(null)}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) {
+                      setDragOverCol(null);
+                    }
+                  }}
                   onDrop={(e) => handleDropOnColumn(e, statusId)}
                   className={`flex flex-col rounded-2xl border p-3.5 transition ${
                     mobileColumn !== statusId ? 'hidden md:flex' : 'flex'
@@ -537,7 +592,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
 
                   <div className="flex-1 space-y-2.5">
                     {colTasks.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-neutral-300/80 px-3 py-8 text-center text-xs text-neutral-400 dark:border-neutral-700 dark:text-neutral-500">
+                      <div className="rounded-xl border border-dashed border-neutral-300/80 px-3 py-8 text-center text-xs text-neutral-600 dark:border-neutral-700 dark:text-neutral-400">
                         Kosong — seret tugas ke sini atau klik tombol status pada kartu.
                       </div>
                     ) : (
@@ -550,10 +605,11 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
           </div>
         </div>
       ) : (
-        <Card className="overflow-hidden">
+        <div id="tugas-panel-list" role="tabpanel" aria-labelledby="tugas-tab-list">
+          <Card className="overflow-hidden">
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-neutral-200 bg-[#F4F4F4] text-xs uppercase text-neutral-500 dark:border-neutral-800 dark:bg-[#141413] dark:text-neutral-400">
+              <thead className="border-b border-neutral-200 bg-[#F4F4F4] text-xs uppercase text-neutral-600 dark:border-neutral-800 dark:bg-[#141413] dark:text-neutral-400">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Tugas</th>
                   <th className="px-4 py-3 font-semibold">Penanggung Jawab</th>
@@ -632,7 +688,8 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
           </div>
 
           <div className="space-y-3 p-3 md:hidden">{filteredTasks.map(renderTaskCard)}</div>
-        </Card>
+          </Card>
+        </div>
       )}
 
       <TaskFormModal

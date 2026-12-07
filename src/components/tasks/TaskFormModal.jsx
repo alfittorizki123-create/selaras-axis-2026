@@ -85,6 +85,8 @@ export function TaskFormModal({
             id="v2-task-title"
             type="text"
             value={title}
+            aria-invalid={Boolean(errors.title)}
+            aria-describedby={errors.title ? 'v2-task-title-error' : undefined}
             onChange={(e) => {
               setTitle(e.target.value);
               if (errors.title) setErrors((prev) => ({ ...prev, title: '' }));
@@ -93,7 +95,11 @@ export function TaskFormModal({
             className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           />
           {errors.title && (
-            <p role="alert" className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400">
+            <p
+              id="v2-task-title-error"
+              role="alert"
+              className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
+            >
               {errors.title}
             </p>
           )}
@@ -110,7 +116,12 @@ export function TaskFormModal({
             <select
               id="v2-task-project"
               value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
+              aria-invalid={Boolean(errors.projectId)}
+              aria-describedby={errors.projectId ? 'v2-task-project-error' : undefined}
+              onChange={(e) => {
+                setProjectId(e.target.value);
+                if (errors.projectId) setErrors((prev) => ({ ...prev, projectId: '' }));
+              }}
               className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               {projects.map((p) => (
@@ -120,7 +131,11 @@ export function TaskFormModal({
               ))}
             </select>
             {errors.projectId && (
-              <p role="alert" className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400">
+              <p
+                id="v2-task-project-error"
+                role="alert"
+                className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
+              >
                 {errors.projectId}
               </p>
             )}
@@ -137,6 +152,8 @@ export function TaskFormModal({
               id="v2-task-due"
               type="date"
               value={dueDate}
+              aria-invalid={Boolean(errors.dueDate)}
+              aria-describedby={errors.dueDate ? 'v2-task-due-error' : undefined}
               onChange={(e) => {
                 setDueDate(e.target.value);
                 if (errors.dueDate) setErrors((prev) => ({ ...prev, dueDate: '' }));
@@ -144,7 +161,11 @@ export function TaskFormModal({
               className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
             {errors.dueDate && (
-              <p role="alert" className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400">
+              <p
+                id="v2-task-due-error"
+                role="alert"
+                className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
+              >
                 {errors.dueDate}
               </p>
             )}
@@ -161,7 +182,12 @@ export function TaskFormModal({
           <select
             id="v2-task-assignee"
             value={assigneeId}
-            onChange={(e) => setAssigneeId(e.target.value)}
+            aria-invalid={Boolean(errors.assigneeId)}
+            aria-describedby={errors.assigneeId ? 'v2-task-assignee-error' : undefined}
+            onChange={(e) => {
+              setAssigneeId(e.target.value);
+              if (errors.assigneeId) setErrors((prev) => ({ ...prev, assigneeId: '' }));
+            }}
             className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           >
             {members.map((m) => (
@@ -170,6 +196,15 @@ export function TaskFormModal({
               </option>
             ))}
           </select>
+          {errors.assigneeId && (
+            <p
+              id="v2-task-assignee-error"
+              role="alert"
+              className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
+            >
+              {errors.assigneeId}
+            </p>
+          )}
         </div>
 
         <div>

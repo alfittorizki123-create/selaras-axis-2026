@@ -25,14 +25,8 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
     };
   });
 
-  const ariaSummary = `${label}: ${safePercent}%${sublabel ? ` (${sublabel})` : ''}`;
-
   return (
-    <div
-      role="img"
-      aria-label={ariaSummary}
-      className="relative mx-auto flex h-[175px] w-full max-w-[230px] flex-col items-center justify-center"
-    >
+    <div className="relative mx-auto flex h-[175px] w-full max-w-[230px] flex-col items-center justify-center">
       <svg
         viewBox="0 0 240 130"
         preserveAspectRatio="xMidYMid meet"
@@ -66,7 +60,7 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
           {label}
         </span>
         {sublabel && (
-          <span className="mt-0.5 text-[11px] tabular-nums text-neutral-400 dark:text-neutral-500">
+          <span className="mt-0.5 text-[11px] tabular-nums text-neutral-600 dark:text-neutral-400">
             {sublabel}
           </span>
         )}
@@ -90,67 +84,82 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
   const svgWidth = padLeft + Math.max(safeItems.length, 1) * colWidth + padRight;
 
   return (
-    <div role="img" aria-label={title} className="w-full">
-      <svg
-        viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-        preserveAspectRatio="xMidYMid meet"
-        className="h-[175px] w-full overflow-visible"
-      >
-        <line
-          x1={padLeft}
-          y1={baselineY}
-          x2={svgWidth - padRight}
-          y2={baselineY}
-          strokeWidth="1"
-          className="stroke-neutral-200 dark:stroke-neutral-800"
-        />
+    <div className="w-full">
+      <div className="w-full overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+          preserveAspectRatio="xMidYMid meet"
+          style={{ minWidth: `${svgWidth}px` }}
+          className="h-[175px] w-full overflow-visible"
+          aria-hidden="true"
+        >
+          <line
+            x1={padLeft}
+            y1={baselineY}
+            x2={svgWidth - padRight}
+            y2={baselineY}
+            strokeWidth="1"
+            className="stroke-neutral-200 dark:stroke-neutral-800"
+          />
 
+          {safeItems.map((item, idx) => {
+            const count = Math.max(0, Number(item.count) || 0);
+            const barH = count === 0 ? 4 : Math.max(12, (count / maxCount) * chartHeight);
+            const centerX = padLeft + idx * colWidth + colWidth / 2;
+            const barX = centerX - barWidth / 2;
+            const firstName = String(item.name || '').trim().split(/\s+/)[0] || '-';
+
+            return (
+              <g key={item.id || `${firstName}-${idx}`}>
+                <title>{`${item.name}: ${count} tugas aktif`}</title>
+
+                <rect
+                  x={barX}
+                  y={baselineY - barH}
+                  width={barWidth}
+                  height={barH}
+                  rx="5"
+                  style={{ animationDelay: `${idx * 45}ms` }}
+                  className={`animate-bar-grow ${
+                    count === 0
+                      ? 'fill-neutral-300 dark:fill-neutral-700'
+                      : 'fill-[#1F1F1F] dark:fill-[#F6F7ED]'
+                  }`}
+                />
+
+                <text
+                  x={centerX}
+                  y={baselineY - barH - 6}
+                  textAnchor="middle"
+                  className="fill-[#1F1F1F] text-[11px] font-semibold tabular-nums dark:fill-[#F6F7ED]"
+                >
+                  {count}
+                </text>
+
+                <text
+                  x={centerX}
+                  y={baselineY + 16}
+                  textAnchor="middle"
+                  className="fill-neutral-600 text-[11px] font-medium dark:fill-neutral-400"
+                >
+                  {firstName}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      <ul className="sr-only" aria-label={title}>
         {safeItems.map((item, idx) => {
           const count = Math.max(0, Number(item.count) || 0);
-          const barH = count === 0 ? 4 : Math.max(12, (count / maxCount) * chartHeight);
-          const centerX = padLeft + idx * colWidth + colWidth / 2;
-          const barX = centerX - barWidth / 2;
-          const firstName = String(item.name || '').trim().split(/\s+/)[0] || '-';
-
           return (
-            <g key={item.id || `${firstName}-${idx}`}>
-              <title>{`${item.name}: ${count} tugas aktif`}</title>
-
-              <rect
-                x={barX}
-                y={baselineY - barH}
-                width={barWidth}
-                height={barH}
-                rx="5"
-                style={{ animationDelay: `${idx * 45}ms` }}
-                className={`animate-bar-grow ${
-                  count === 0
-                    ? 'fill-neutral-300 dark:fill-neutral-700'
-                    : 'fill-[#1F1F1F] dark:fill-[#F6F7ED]'
-                }`}
-              />
-
-              <text
-                x={centerX}
-                y={baselineY - barH - 6}
-                textAnchor="middle"
-                className="fill-[#1F1F1F] text-[11px] font-semibold tabular-nums dark:fill-[#F6F7ED]"
-              >
-                {count}
-              </text>
-
-              <text
-                x={centerX}
-                y={baselineY + 16}
-                textAnchor="middle"
-                className="fill-neutral-600 text-[11px] font-medium dark:fill-neutral-400"
-              >
-                {firstName}
-              </text>
-            </g>
+            <li key={item.id || `sr-${idx}`}>
+              {item.name}: {count} tugas aktif
+            </li>
           );
         })}
-      </svg>
+      </ul>
     </div>
   );
 }

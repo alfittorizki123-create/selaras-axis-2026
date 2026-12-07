@@ -3,10 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'self';"
+    />
     <meta
       name="description"
       content="SELARAS — Platform kolaborasi tim kerja, pembagian tugas, kalender tenggat, pemantauan progres, dan ringkasan aktivitas tim."
     />
+    <script>
+      try {
+        var raw = localStorage.getItem('selaras_v2_workspace');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.theme === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        }
+      } catch (e) {
+        // Abaikan jika penyimpanan lokal tidak dapat diakses
+      }
+    </script>
     <link rel="icon" type="image/png" href="./favicon.png" />
     <link rel="apple-touch-icon" href="./favicon.png" />
     <title>SELARAS — Kerja Tim Lebih Sederhana</title>

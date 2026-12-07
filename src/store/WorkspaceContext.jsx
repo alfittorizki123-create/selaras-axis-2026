@@ -1,51 +1,184 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { createSeedData } from '../data/seedData.js';
 import { generateId } from '../utils/format.js';
 
-const STORAGE_KEY = 'selaras_v2_workspace';
+export const STORAGE_KEY = 'selaras_v2_workspace';
+const SCHEMA_VERSION = 2;
+const MAX_ACTIVITIES = 300;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const WorkspaceContext = createContext(null);
+const ToastContext = createContext(null);
+
+function generateInviteToken() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `gabung-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  }
+  return `gabung-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function sanitizeReadNotifMap(rawMap) {
+  const clean = {};
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return clean;
+  for (const key of Object.keys(rawMap)) {
+    if (FORBIDDEN_KEYS.has(key)) continue;
+    const val = rawMap[key];
+    if (Array.isArray(val)) {
+      clean[key] = val.filter((item) => typeof item === 'string').slice(-120);
+    }
+  }
+  return clean;
+}
+
+function normalizeState(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!Array.isArray(raw.members)) return null;
+
+  const members = raw.members
+    .filter((m) => m && typeof m === 'object' && typeof m.id === 'string' && m.id.trim() && typeof m.name === 'string' && m.name.trim())
+    .map((m) => ({
+      id: m.id,
+      name: m.name,
+      title: typeof m.title === 'string' ? m.title : '',
+      email: typeof m.email === 'string' ? m.email : '',
+    }));
+
+  if (members.length === 0) return null;
+
+  const projects = Array.isArray(raw.projects)
+    ? raw.projects
+        .filter((p) => p && typeof p === 'object' && typeof p.id === 'string' && p.id.trim() && typeof p.name === 'string' && p.name.trim())
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          categoryTag: typeof p.categoryTag === 'string' ? p.categoryTag : 'Umum',
+          description: typeof p.description === 'string' ? p.description : '',
+          deadline: typeof p.deadline === 'string' ? p.deadline : '',
+          createdAt: typeof p.createdAt === 'string' ? p.createdAt : new Date().toISOString(),
+        }))
+    : [];
+
+  const tasks = Array.isArray(raw.tasks)
+    ? raw.tasks
+        .filter((t) => t && typeof t === 'object' && typeof t.id === 'string' && t.id.trim() && typeof t.title === 'string' && t.title.trim())
+        .map((t) => ({
+          id: t.id,
+          projectId: typeof t.projectId === 'string' ? t.projectId : '',
+          title: t.title,
+          description: typeof t.description === 'string' ? t.description : '',
+          status: t.status === 'done' ? 'done' : 'active',
+          assigneeId: typeof t.assigneeId === 'string' ? t.assigneeId : members[0].id,
+          dueDate: typeof t.dueDate === 'string' ? t.dueDate : '',
+          subtasks: Array.isArray(t.subtasks)
+            ? t.subtasks
+                .filter((s) => s && typeof s === 'object' && typeof s.id === 'string' && typeof s.text === 'string')
+                .map((s) => ({ id: s.id, text: s.text, done: Boolean(s.done) }))
+            : [],
+          comments: Array.isArray(t.comments)
+            ? t.comments
+                .filter((c) => c && typeof c === 'object' && typeof c.id === 'string' && typeof c.text === 'string')
+                .map((c) => ({
+                  id: c.id,
+                  authorId: typeof c.authorId === 'string' ? c.authorId : members[0].id,
+                  text: c.text,
+                  createdAt: typeof c.createdAt === 'string' ? c.createdAt : new Date().toISOString(),
+                }))
+            : [],
+          createdAt: typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString(),
+          updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : new Date().toISOString(),
+        }))
+    : [];
+
+  const activities = Array.isArray(raw.activities)
+    ? raw.activities
+        .filter((a) => a && typeof a === 'object' && typeof a.id === 'string' && typeof a.message === 'string')
+        .slice(0, MAX_ACTIVITIES)
+        .map((a) => ({
+          id: a.id,
+          timestamp: typeof a.timestamp === 'string' ? a.timestamp : new Date().toISOString(),
+          actorId: typeof a.actorId === 'string' ? a.actorId : members[0].id,
+          projectId: typeof a.projectId === 'string' ? a.projectId : null,
+          taskId: typeof a.taskId === 'string' ? a.taskId : null,
+          targetMemberId: typeof a.targetMemberId === 'string' ? a.targetMemberId : null,
+          message: a.message,
+        }))
+    : [];
+
+  const invitations = Array.isArray(raw.invitations)
+    ? raw.invitations
+        .filter(
+          (inv) =>
+            inv &&
+            typeof inv === 'object' &&
+            typeof inv.id === 'string' &&
+            typeof inv.token === 'string' &&
+            typeof inv.name === 'string' &&
+            typeof inv.email === 'string'
+        )
+        .map((inv) => ({
+          id: inv.id,
+          token: inv.token,
+          name: inv.name,
+          title: typeof inv.title === 'string' ? inv.title : '',
+          email: inv.email,
+          invitedById: typeof inv.invitedById === 'string' ? inv.invitedById : members[0].id,
+          createdAt: typeof inv.createdAt === 'string' ? inv.createdAt : new Date().toISOString(),
+        }))
+    : [];
+
+  const activeUserId = members.some((m) => m.id === raw.activeUserId)
+    ? raw.activeUserId
+    : members[0].id;
+
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    members,
+    invitations,
+    projects,
+    tasks,
+    activities,
+    readNotifKeysByUser: sanitizeReadNotifMap(raw.readNotifKeysByUser),
+    activeUserId,
+    theme: raw.theme === 'dark' ? 'dark' : 'light',
+  };
+}
+
+function buildFreshSeedState(theme = 'light') {
+  const seed = createSeedData();
+  return normalizeState({
+    ...seed,
+    activeUserId: seed.members[0].id,
+    theme,
+  });
+}
 
 function loadInitialState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (
-        parsed &&
-        Array.isArray(parsed.members) &&
-        parsed.members.length > 0 &&
-        Array.isArray(parsed.projects) &&
-        Array.isArray(parsed.tasks) &&
-        Array.isArray(parsed.activities)
-      ) {
-        return {
-          ...parsed,
-          tasks: parsed.tasks.map((t) => ({
-            ...t,
-            comments: Array.isArray(t.comments) ? t.comments : [],
-            subtasks: Array.isArray(t.subtasks) ? t.subtasks : [],
-          })),
-          invitations: Array.isArray(parsed.invitations) ? parsed.invitations : [],
-          readNotifKeysByUser:
-            parsed.readNotifKeysByUser && typeof parsed.readNotifKeysByUser === 'object'
-              ? parsed.readNotifKeysByUser
-              : {},
-          activeUserId: parsed.activeUserId || parsed.members[0].id,
-          theme: parsed.theme === 'dark' ? 'dark' : 'light',
-        };
-      }
+      const normalized = normalizeState(parsed);
+      if (normalized) return normalized;
     }
   } catch {
     // Fallback bersih ke seedData jika penyimpanan lokal tidak terbaca
   }
 
-  const seed = createSeedData();
-  return {
-    ...seed,
-    activeUserId: seed.members[0].id,
-    theme: 'light',
-  };
+  return buildFreshSeedState('light');
+}
+
+function prependActivity(activities, activity) {
+  if (!activity) return activities;
+  return [activity, ...activities].slice(0, MAX_ACTIVITIES);
 }
 
 function createActivity({ actorId, projectId = null, taskId = null, targetMemberId = null, message }) {
@@ -73,7 +206,7 @@ function workspaceReducer(state, action) {
       return {
         ...state,
         projects: [project, ...state.projects],
-        activities: [activity, ...state.activities],
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -82,7 +215,7 @@ function workspaceReducer(state, action) {
       return {
         ...state,
         projects: state.projects.map((p) => (p.id === projectId ? { ...p, ...updates } : p)),
-        activities: activity ? [activity, ...state.activities] : state.activities,
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -92,16 +225,7 @@ function workspaceReducer(state, action) {
         ...state,
         projects: state.projects.filter((p) => p.id !== projectId),
         tasks: state.tasks.filter((t) => t.projectId !== projectId),
-        activities: [activity, ...state.activities],
-      };
-    }
-
-    case 'ADD_MEMBER': {
-      const { member, activity } = action.payload;
-      return {
-        ...state,
-        members: [...state.members, member],
-        activities: [activity, ...state.activities],
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -110,7 +234,7 @@ function workspaceReducer(state, action) {
       return {
         ...state,
         members: state.members.map((m) => (m.id === memberId ? { ...m, ...updates } : m)),
-        activities: activity ? [activity, ...state.activities] : state.activities,
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -126,7 +250,7 @@ function workspaceReducer(state, action) {
         ),
         activeUserId: state.activeUserId === memberId ? fallbackAssigneeId : state.activeUserId,
         readNotifKeysByUser: nextReadMap,
-        activities: activity ? [activity, ...state.activities] : state.activities,
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -135,7 +259,7 @@ function workspaceReducer(state, action) {
       return {
         ...state,
         invitations: [invitation, ...(state.invitations || [])],
-        activities: [activity, ...state.activities],
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -146,7 +270,7 @@ function workspaceReducer(state, action) {
         members: [...state.members, member],
         invitations: (state.invitations || []).filter((inv) => inv.id !== invitationId),
         activeUserId: switchToMember ? member.id : state.activeUserId,
-        activities: [activity, ...state.activities],
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -155,7 +279,7 @@ function workspaceReducer(state, action) {
       return {
         ...state,
         invitations: (state.invitations || []).filter((inv) => inv.id !== invitationId),
-        activities: activity ? [activity, ...state.activities] : state.activities,
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -177,7 +301,7 @@ function workspaceReducer(state, action) {
       return {
         ...state,
         tasks: [task, ...state.tasks],
-        activities: [activity, ...state.activities],
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -188,7 +312,7 @@ function workspaceReducer(state, action) {
         tasks: state.tasks.map((t) =>
           t.id === taskId ? { ...t, ...updates, updatedAt: new Date().toISOString() } : t
         ),
-        activities: activity ? [activity, ...state.activities] : state.activities,
+        activities: prependActivity(state.activities, activity),
       };
     }
 
@@ -197,17 +321,16 @@ function workspaceReducer(state, action) {
       return {
         ...state,
         tasks: state.tasks.filter((t) => t.id !== taskId),
-        activities: [activity, ...state.activities],
+        activities: prependActivity(state.activities, activity),
       };
     }
 
+    case 'SYNC_FROM_STORAGE': {
+      return action.payload;
+    }
+
     case 'RESET_DEMO': {
-      const seed = createSeedData();
-      return {
-        ...seed,
-        activeUserId: seed.members[0].id,
-        theme: state.theme,
-      };
+      return buildFreshSeedState(state.theme);
     }
 
     default:
@@ -219,14 +342,85 @@ export function WorkspaceProvider({ children }) {
   const [state, dispatch] = useReducer(workspaceReducer, undefined, loadInitialState);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [toasts, setToasts] = useState([]);
+  const toastTimersRef = useRef(new Map());
+  const storageWarnedRef = useRef(false);
+  const skipNextPersistRef = useRef(false);
+
+  const dismissToast = useCallback((id) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) {
+      window.clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const notify = useCallback((message, tone = 'info') => {
+    const id = generateId('toast');
+    setToasts((prev) => {
+      if (prev.length >= 3) {
+        const evicted = prev.slice(0, prev.length - 2);
+        evicted.forEach((old) => {
+          const oldTimer = toastTimersRef.current.get(old.id);
+          if (oldTimer) {
+            window.clearTimeout(oldTimer);
+            toastTimersRef.current.delete(old.id);
+          }
+        });
+      }
+      return [...prev.slice(-2), { id, message, tone }];
+    });
+    const timerId = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3400);
+    toastTimersRef.current.set(id, timerId);
+  }, []);
 
   useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timerId) => window.clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      storageWarnedRef.current = false;
     } catch {
-      // Abaikan jika penyimpanan penuh/private
+      if (!storageWarnedRef.current) {
+        storageWarnedRef.current = true;
+        notify(
+          'Penyimpanan browser penuh atau dibatasi. Perubahan terbaru mungkin tidak tersimpan setelah muat ulang.',
+          'warning'
+        );
+      }
     }
-  }, [state]);
+  }, [state, notify]);
+
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== STORAGE_KEY || !event.newValue) return;
+      try {
+        const parsed = JSON.parse(event.newValue);
+        const normalized = normalizeState(parsed);
+        if (normalized) {
+          skipNextPersistRef.current = true;
+          dispatch({ type: 'SYNC_FROM_STORAGE', payload: normalized });
+        }
+      } catch {
+        // Abaikan perubahan storage yang tidak valid
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -236,18 +430,6 @@ export function WorkspaceProvider({ children }) {
       root.classList.remove('dark');
     }
   }, [state.theme]);
-
-  const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  const notify = useCallback((message, tone = 'info') => {
-    const id = generateId('toast');
-    setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3400);
-  }, []);
 
   const activeUser = useMemo(
     () => state.members.find((m) => m.id === state.activeUserId) || state.members[0],
@@ -338,24 +520,6 @@ export function WorkspaceProvider({ children }) {
     [state.projects, state.tasks, selectedTaskId, activeUser, notify]
   );
 
-  const addMember = useCallback(
-    ({ name, title }) => {
-      const member = {
-        id: generateId('m'),
-        name: name.trim(),
-        title: title.trim(),
-      };
-      const activity = createActivity({
-        actorId: activeUser.id,
-        message: `${activeUser.name} menambahkan ${member.name} (${member.title}) ke tim.`,
-      });
-      dispatch({ type: 'ADD_MEMBER', payload: { member, activity } });
-      notify(`${member.name} berhasil ditambahkan ke tim.`, 'success');
-      return { ok: true, member };
-    },
-    [activeUser, notify]
-  );
-
   const updateMember = useCallback(
     (memberId, { name, title, email }) => {
       const target = state.members.find((m) => m.id === memberId);
@@ -407,15 +571,19 @@ export function WorkspaceProvider({ children }) {
       if (!fallback) return { ok: false };
 
       const reassignedCount = state.tasks.filter((t) => t.assigneeId === memberId).length;
-      const actorId = activeUser.id === memberId ? fallback.id : activeUser.id;
-      const actorName = activeUser.id === memberId ? fallback.name : activeUser.name;
+      const isSelfDelete = activeUser.id === memberId;
+      const actorId = isSelfDelete ? fallback.id : activeUser.id;
+      const activityMessage = isSelfDelete
+        ? reassignedCount > 0
+          ? `${target.name} keluar dari tim (${reassignedCount} tugas dialihkan ke ${fallback.name}).`
+          : `${target.name} keluar dari tim.`
+        : reassignedCount > 0
+          ? `${activeUser.name} menghapus ${target.name} dari tim (${reassignedCount} tugas dialihkan ke ${fallback.name}).`
+          : `${activeUser.name} menghapus ${target.name} dari tim.`;
       const activity = createActivity({
         actorId,
         targetMemberId: fallback.id,
-        message:
-          reassignedCount > 0
-            ? `${actorName} menghapus ${target.name} dari tim (${reassignedCount} tugas dialihkan ke ${fallback.name}).`
-            : `${actorName} menghapus ${target.name} dari tim.`,
+        message: activityMessage,
       });
       dispatch({
         type: 'DELETE_MEMBER',
@@ -450,7 +618,7 @@ export function WorkspaceProvider({ children }) {
 
       const invitation = {
         id: generateId('inv'),
-        token: `gabung-${Math.random().toString(36).slice(2, 8)}`,
+        token: generateInviteToken(),
         name: name.trim(),
         title: title.trim(),
         email: cleanEmail,
@@ -475,6 +643,15 @@ export function WorkspaceProvider({ children }) {
       );
       if (!invitation) {
         return { ok: false, error: 'Undangan tidak ditemukan atau sudah diterima sebelumnya.' };
+      }
+      const cleanEmail = (invitation.email || '').trim().toLowerCase();
+      if (cleanEmail) {
+        const emailAlreadyMember = state.members.some(
+          (m) => (m.email || '').trim().toLowerCase() === cleanEmail
+        );
+        if (emailAlreadyMember) {
+          return { ok: false, error: 'Email tersebut sudah terdaftar sebagai anggota aktif.' };
+        }
       }
       const member = {
         id: generateId('m'),
@@ -504,7 +681,7 @@ export function WorkspaceProvider({ children }) {
       );
       return { ok: true, member };
     },
-    [state.invitations, activeUser, notify]
+    [state.invitations, state.members, activeUser, notify]
   );
 
   const cancelInvitation = useCallback(
@@ -526,10 +703,20 @@ export function WorkspaceProvider({ children }) {
 
   const createTask = useCallback(
     ({ projectId, title, description, assigneeId, dueDate }) => {
+      const cleanTitle = (title || '').trim();
+      if (!cleanTitle) {
+        return { ok: false, error: 'Judul tugas tidak boleh kosong.' };
+      }
+      if (!state.projects.some((p) => p.id === projectId)) {
+        return { ok: false, error: 'Proyek tidak ditemukan.' };
+      }
+      if (!state.members.some((m) => m.id === assigneeId)) {
+        return { ok: false, error: 'Penanggung jawab tidak ditemukan.' };
+      }
       const task = {
         id: generateId('t'),
         projectId,
-        title: title.trim(),
+        title: cleanTitle,
         description: (description || '').trim(),
         status: 'active',
         assigneeId,
@@ -551,19 +738,29 @@ export function WorkspaceProvider({ children }) {
       notify(`Tugas "${task.title}" ditugaskan ke ${assigneeName}.`, 'success');
       return { ok: true, task };
     },
-    [activeUser, getMemberName, notify]
+    [state.projects, state.members, activeUser, getMemberName, notify]
   );
 
   const updateTaskInfo = useCallback(
     (taskId, { projectId, title, description, assigneeId, dueDate }) => {
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false };
+      const cleanTitle = (title || '').trim();
+      if (!cleanTitle) {
+        return { ok: false, error: 'Judul tugas tidak boleh kosong.' };
+      }
+      if (!state.projects.some((p) => p.id === projectId)) {
+        return { ok: false, error: 'Proyek tidak ditemukan.' };
+      }
+      if (!state.members.some((m) => m.id === assigneeId)) {
+        return { ok: false, error: 'Penanggung jawab tidak ditemukan.' };
+      }
 
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: projectId || task.projectId,
         taskId: task.id,
-        message: `${activeUser.name} memperbarui detail tugas "${title.trim()}".`,
+        message: `${activeUser.name} memperbarui detail tugas "${cleanTitle}".`,
       });
 
       dispatch({
@@ -572,7 +769,7 @@ export function WorkspaceProvider({ children }) {
           taskId,
           updates: {
             projectId,
-            title: title.trim(),
+            title: cleanTitle,
             description: (description || '').trim(),
             assigneeId,
             dueDate,
@@ -583,7 +780,7 @@ export function WorkspaceProvider({ children }) {
       notify('Detail tugas diperbarui.', 'success');
       return { ok: true };
     },
-    [state.tasks, activeUser, notify]
+    [state.tasks, state.projects, state.members, activeUser, notify]
   );
 
   const deleteTask = useCallback(
@@ -595,6 +792,7 @@ export function WorkspaceProvider({ children }) {
         actorId: activeUser.id,
         projectId: task.projectId,
         taskId,
+        targetMemberId: task.assigneeId,
         message: `${activeUser.name} menghapus tugas "${task.title}".`,
       });
       dispatch({ type: 'DELETE_TASK', payload: { taskId, activity } });
@@ -605,6 +803,7 @@ export function WorkspaceProvider({ children }) {
 
   const setTaskStatus = useCallback(
     (taskId, nextStatus) => {
+      if (nextStatus !== 'active' && nextStatus !== 'done') return;
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task || task.status === nextStatus) return;
       const activity = createActivity({
@@ -638,6 +837,9 @@ export function WorkspaceProvider({ children }) {
     (taskId, newAssigneeId, reason = '') => {
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task || task.assigneeId === newAssigneeId) return { ok: false };
+      if (!state.members.some((m) => m.id === newAssigneeId)) {
+        return { ok: false, error: 'Penanggung jawab tujuan tidak ditemukan.' };
+      }
       const oldName = getMemberName(task.assigneeId);
       const newName = getMemberName(newAssigneeId);
       const cleanReason = reason.trim();
@@ -676,7 +878,7 @@ export function WorkspaceProvider({ children }) {
       notify(`Tugas dialihkan dari ${oldName} ke ${newName}.`, 'info');
       return { ok: true };
     },
-    [state.tasks, activeUser, getMemberName, notify]
+    [state.tasks, state.members, activeUser, getMemberName, notify]
   );
 
   const addComment = useCallback(
@@ -701,12 +903,13 @@ export function WorkspaceProvider({ children }) {
         targetMemberId: task.assigneeId,
         message: `${activeUser.name} menulis komentar pada "${task.title}".`,
       });
+      const existingComments = Array.isArray(task.comments) ? task.comments : [];
 
       dispatch({
         type: 'UPDATE_TASK',
         payload: {
           taskId,
-          updates: { comments: [...task.comments, comment] },
+          updates: { comments: [...existingComments, comment] },
           activity,
         },
       });
@@ -826,13 +1029,20 @@ export function WorkspaceProvider({ children }) {
     notify('Data demo dikembalikan ke kondisi awal.', 'success');
   }, [notify]);
 
+  const toastValue = useMemo(
+    () => ({
+      toasts,
+      dismissToast,
+      notify,
+    }),
+    [toasts, dismissToast, notify]
+  );
+
   const value = useMemo(
     () => ({
       ...state,
       activeUser,
       getMemberName,
-      toasts,
-      dismissToast,
       notify,
       selectedTaskId,
       openTaskDetail,
@@ -842,7 +1052,6 @@ export function WorkspaceProvider({ children }) {
       createProject,
       updateProject,
       deleteProject,
-      addMember,
       updateMember,
       deleteMember,
       inviteMember,
@@ -865,8 +1074,6 @@ export function WorkspaceProvider({ children }) {
       state,
       activeUser,
       getMemberName,
-      toasts,
-      dismissToast,
       notify,
       selectedTaskId,
       openTaskDetail,
@@ -876,7 +1083,6 @@ export function WorkspaceProvider({ children }) {
       createProject,
       updateProject,
       deleteProject,
-      addMember,
       updateMember,
       deleteMember,
       inviteMember,
@@ -897,7 +1103,19 @@ export function WorkspaceProvider({ children }) {
     ]
   );
 
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+  return (
+    <ToastContext.Provider value={toastValue}>
+      <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToasts() {
+  const ctx = useContext(ToastContext);
+  if (!ctx) {
+    throw new Error('useToasts harus dipanggil di dalam WorkspaceProvider');
+  }
+  return ctx;
 }
 
 export function useWorkspace() {

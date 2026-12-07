@@ -1,8 +1,8 @@
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
-import { useWorkspace } from '../../store/WorkspaceContext.jsx';
+import { useToasts } from '../../store/WorkspaceContext.jsx';
 
 export function ToastContainer() {
-  const { toasts, dismissToast } = useWorkspace();
+  const { toasts, dismissToast } = useToasts();
 
   if (toasts.length === 0) return null;
 
@@ -42,10 +42,10 @@ export function ToastContainer() {
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              className="rounded-lg p-1 opacity-70 transition hover:opacity-100 cursor-pointer"
+              className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg opacity-70 transition hover:opacity-100 cursor-pointer"
               aria-label="Tutup notifikasi"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         );

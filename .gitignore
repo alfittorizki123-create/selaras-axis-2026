@@ -4,6 +4,11 @@ dist/
 *.local
 .DS_Store
 
+# Variabel lingkungan
+.env
+.env.*
+!.env.example
+
 # Catatan & dokumen kerja internal (jangan ikut ke repo publik juri)
 docs/agent.md
 docs/lomba.md

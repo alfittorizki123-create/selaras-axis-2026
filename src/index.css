@@ -69,10 +69,6 @@
   animation: selarasPulseDot 1.8s ease-in-out infinite;
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -85,8 +81,25 @@
 }
 
 @media print {
-  body {
+  html,
+  html.dark,
+  body,
+  html.dark body {
     background: #ffffff !important;
     color: #1f1f1f !important;
+    color-scheme: light !important;
+  }
+
+  html.dark [class*="dark:bg-"],
+  html.dark [class*="bg-[#1"] {
+    background-color: #ffffff !important;
+  }
+
+  html.dark [class*="dark:text-"] {
+    color: #1f1f1f !important;
+  }
+
+  html.dark [class*="dark:border-"] {
+    border-color: #d4d4d4 !important;
   }
 }

@@ -41,15 +41,26 @@ export function offsetTimestamp(hoursAgo = 0) {
   return new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
 }
 
-export function isOverdue(dueDate, status) {
-  if (!dueDate || status === 'done') return false;
-  return dueDate < offsetDate(0);
+function addDaysToIsoDate(isoDate, days) {
+  const parts = String(isoDate || '').split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return offsetDate(days);
+  }
+  const dt = new Date(parts[0], parts[1] - 1, parts[2] + days);
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
-export function isDueSoon(dueDate, status, withinDays = 3) {
+export function isOverdue(dueDate, status, today = offsetDate(0)) {
   if (!dueDate || status === 'done') return false;
-  const today = offsetDate(0);
-  const limit = offsetDate(withinDays);
+  return dueDate < today;
+}
+
+export function isDueSoon(dueDate, status, withinDays = 3, today = offsetDate(0)) {
+  if (!dueDate || status === 'done') return false;
+  const limit = addDaysToIsoDate(today, withinDays);
   return dueDate >= today && dueDate <= limit;
 }
 

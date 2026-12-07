@@ -51,6 +51,8 @@ export function buildTeamSummary({ projects, members, tasks, selectedProjectId =
       ? `seluruh proyek (${projects.length} proyek aktif)`
       : targetProjects[0]?.name || 'Proyek terpilih';
 
+  const memberMap = new Map(members.map((m) => [m.id, m]));
+
   const memberLines = members.map((m) => {
     const stat = getMemberTaskStats(m.id, scopedTasks);
     return `- ${m.name} (${m.title}): ${stat.activeCount} tugas aktif, ${stat.doneCount} selesai`;
@@ -61,7 +63,7 @@ export function buildTeamSummary({ projects, members, tasks, selectedProjectId =
       ? overdueTasks.map(
           (t) =>
             `- "${t.title}" (Penanggung jawab: ${
-              members.find((m) => m.id === t.assigneeId)?.name || '-'
+              memberMap.get(t.assigneeId)?.name || '-'
             }, tenggat ${formatDateID(t.dueDate)})`
         )
       : ['- Tidak ada tugas yang melewati tenggat.'];
@@ -96,7 +98,10 @@ export function buildTeamSummary({ projects, members, tasks, selectedProjectId =
 }
 
 function escapeCsvCell(value) {
-  const raw = String(value ?? '');
+  let raw = String(value ?? '');
+  if (raw !== '-' && /^[\s]*[=+\-@\t\r]/.test(raw)) {
+    raw = `'${raw}`;
+  }
   if (/[",\r\n]/.test(raw)) {
     return `"${raw.replace(/"/g, '""')}"`;
   }

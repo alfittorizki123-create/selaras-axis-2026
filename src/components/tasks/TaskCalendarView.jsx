@@ -54,9 +54,19 @@ export function TaskCalendarView({
   onOpenTaskDetail,
   onToggleStatus,
   onCreateTaskForDate,
+  selectedDate: controlledSelectedDate,
+  onSelectDate,
 }) {
-  const todayIso = useMemo(() => offsetDate(0), []);
-  const [selectedDate, setSelectedDate] = useState(todayIso);
+  const todayIso = offsetDate(0);
+  const [internalSelectedDate, setInternalSelectedDate] = useState(() => offsetDate(0));
+  const selectedDate = controlledSelectedDate ?? internalSelectedDate;
+  const setSelectedDate = (nextDate) => {
+    if (onSelectDate) {
+      onSelectDate(nextDate);
+    } else {
+      setInternalSelectedDate(nextDate);
+    }
+  };
   const [viewMonth, setViewMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -102,8 +112,9 @@ export function TaskCalendarView({
 
   const jumpToToday = () => {
     const now = new Date();
+    const freshToday = offsetDate(0);
     setViewMonth({ year: now.getFullYear(), month: now.getMonth() });
-    setSelectedDate(todayIso);
+    setSelectedDate(freshToday);
   };
 
   const handleSelectCell = (cell) => {
@@ -136,7 +147,7 @@ export function TaskCalendarView({
               type="button"
               onClick={() => shiftMonth(-1)}
               aria-label="Bulan sebelumnya"
-              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
+              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -144,14 +155,14 @@ export function TaskCalendarView({
               type="button"
               onClick={() => shiftMonth(1)}
               aria-label="Bulan berikutnya"
-              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
+              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+        <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-semibold uppercase tracking-wide text-neutral-600 sm:gap-1 dark:text-neutral-400">
           {WEEKDAYS_ID.map((day) => (
             <div key={day} className="py-1.5">
               {day}
@@ -159,7 +170,7 @@ export function TaskCalendarView({
           ))}
         </div>
 
-        <div className="mt-1 grid grid-cols-7 gap-1 sm:gap-1.5">
+        <div className="mt-1 grid grid-cols-7 gap-0.5 sm:gap-1.5">
           {gridCells.map((cell) => {
             const cellTasks = tasksByDate.get(cell.iso) || [];
             const isSelected = cell.iso === selectedDate;
@@ -175,22 +186,22 @@ export function TaskCalendarView({
                   cellTasks.length > 0 ? `, ${cellTasks.length} tugas` : ''
                 }`}
                 aria-pressed={isSelected}
-                className={`flex min-h-14 flex-col justify-between rounded-xl border p-1.5 text-left transition sm:min-h-24 sm:p-2 cursor-pointer ${
+                className={`flex min-h-12 min-w-0 flex-col justify-between rounded-lg border p-1 text-left transition sm:min-h-24 sm:rounded-xl sm:p-2 cursor-pointer ${
                   isSelected
                     ? 'border-[#1F1F1F] bg-[#F6F7ED] ring-1 ring-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#262620] dark:ring-[#F6F7ED]'
                     : cell.inCurrentMonth
                       ? 'border-neutral-200/80 bg-white hover:border-neutral-400 dark:border-neutral-800 dark:bg-[#191918] dark:hover:border-neutral-600'
-                      : 'border-neutral-200/40 bg-[#F4F4F4]/50 text-neutral-400 hover:border-neutral-300 dark:border-neutral-800/50 dark:bg-[#141413]/60 dark:text-neutral-600'
+                      : 'border-neutral-200/40 bg-[#F4F4F4]/50 text-neutral-600 hover:border-neutral-300 dark:border-neutral-800/50 dark:bg-[#141413]/60 dark:text-neutral-400'
                 }`}
               >
-                <div className="flex w-full items-center justify-between gap-1">
+                <div className="flex w-full items-center justify-between gap-0.5">
                   <span
-                    className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold tabular-nums ${
+                    className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-0.5 text-[11px] font-semibold tabular-nums sm:h-6 sm:min-w-6 sm:px-1 sm:text-xs ${
                       isToday
                         ? 'bg-[#1F1F1F] text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
                         : cell.inCurrentMonth
                           ? 'text-[#1F1F1F] dark:text-[#F4F4F0]'
-                          : 'text-neutral-400 dark:text-neutral-500'
+                          : 'text-neutral-600 dark:text-neutral-400'
                     }`}
                   >
                     {cell.day}
@@ -198,7 +209,7 @@ export function TaskCalendarView({
 
                   {hasOverdue && (
                     <span
-                      className="h-2 w-2 rounded-full bg-[#BE123C] dark:bg-rose-400"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#BE123C] sm:h-2 sm:w-2 dark:bg-rose-400"
                       title="Ada tugas lewat tenggat"
                     />
                   )}
@@ -243,7 +254,7 @@ export function TaskCalendarView({
                         );
                       })}
                       {cellTasks.length > 2 && (
-                        <p className="px-1 text-[10px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                        <p className="px-1 text-[10px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">
                           +{cellTasks.length - 2} lainnya
                         </p>
                       )}
@@ -256,7 +267,7 @@ export function TaskCalendarView({
         </div>
 
         {/* Legenda & Pintasan Tanggal yang Ada Tugas */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200/80 pt-3 text-[11px] text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200/80 pt-3 text-[11px] text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#BE123C]" />
@@ -284,7 +295,7 @@ export function TaskCalendarView({
       <Card className="p-4 sm:p-5 lg:col-span-4">
         <div className="flex items-start justify-between gap-2 border-b border-neutral-200/80 pb-3 dark:border-neutral-800">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-400">
               Agenda Tenggat
             </p>
             <h3 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
@@ -347,8 +358,8 @@ export function TaskCalendarView({
                       {task.title}
                     </button>
 
-                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 truncate text-[11px] text-neutral-500 dark:text-neutral-400">
-                      <span className="truncate">{projectMap.get(task.projectId) || 'Proyek'}</span>
+                    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-neutral-600 dark:text-neutral-400">
+                      <span className="min-w-0 truncate">{projectMap.get(task.projectId) || 'Proyek'}</span>
                       {Array.isArray(task.subtasks) && task.subtasks.length > 0 && (
                         <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
                           · <ListChecks className="h-3 w-3" aria-hidden="true" />

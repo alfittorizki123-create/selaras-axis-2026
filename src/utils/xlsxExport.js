@@ -104,12 +104,27 @@ function createZipUint8Array(entries) {
 }
 
 function xmlEscape(value) {
+  // eslint-disable-next-line no-control-regex
   return String(value ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
+}
+
+function isoDateToExcelSerial(isoDate) {
+  if (typeof isoDate !== 'string') return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const utcMs = Date.UTC(y, m - 1, d);
+  if (!Number.isFinite(utcMs)) return null;
+  const excelEpochMs = Date.UTC(1899, 11, 30);
+  return Math.round((utcMs - excelEpochMs) / 86400000);
 }
 
 function colIndexToLetter(indexZeroBased) {
@@ -135,6 +150,9 @@ function renderCellXml(rowNum, colIdx, value, styleId = 0) {
 
 const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <numFmts count="1">
+    <numFmt numFmtId="164" formatCode="dd mmm yyyy"/>
+  </numFmts>
   <fonts count="7">
     <font><sz val="10"/><color rgb="FF1F1F1F"/><name val="Calibri"/></font>
     <font><b/><sz val="14"/><color rgb="FF1F1F1F"/><name val="Calibri"/></font>
@@ -166,7 +184,7 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="11">
+  <cellXfs count="13">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
     <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
     <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
@@ -178,7 +196,12 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
     <xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="5" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
     <xf numFmtId="0" fontId="6" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+    <xf numFmtId="164" fontId="0" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
   </cellXfs>
+  <cellStyles count="1">
+    <cellStyle name="Normal" xfId="0" builtinId="0"/>
+  </cellStyles>
 </styleSheet>`;
 
 function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) {
@@ -287,12 +310,13 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
         : soon
           ? 'Tenggat Dekat'
           : task.status === 'done'
-            ? 'Tepat Waktu'
+            ? 'Selesai'
             : 'Sesuai Jadwal';
 
       const striped = idx % 2 === 1;
       const leftStyle = striped ? 7 : 5;
       const centerStyle = striped ? 8 : 6;
+      const dateStyle = striped ? 12 : 11;
       const statusStyle = task.status === 'done' ? 10 : centerStyle;
       const dueStyle = overdue ? 9 : task.status === 'done' ? 10 : centerStyle;
 
@@ -300,9 +324,10 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
       const descText = (task.description || '').trim() || '-';
       const estLines = Math.max(
         1,
-        Math.ceil(Math.max(task.title.length / 32, descText.length / 38))
+        Math.ceil(Math.max(String(task.title ?? '').length / 32, descText.length / 38))
       );
       const rowHeight = Math.min(68, Math.max(24, estLines * 15 + 6));
+      const excelDueDate = isoDateToExcelSerial(task.dueDate);
 
       pushRow(
         [
@@ -313,7 +338,9 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
           { value: owner ? `${owner.name} (${owner.title})` : '-', style: leftStyle },
           { value: task.status === 'done' ? 'Selesai' : 'Aktif', style: statusStyle },
           { value: subSummary, style: centerStyle },
-          { value: formatDateID(task.dueDate), style: centerStyle },
+          excelDueDate !== null
+            ? { value: excelDueDate, style: dateStyle }
+            : { value: formatDateID(task.dueDate), style: centerStyle },
           { value: dueNote, style: dueStyle },
           { value: commentCount, style: centerStyle },
         ],
@@ -365,15 +392,21 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
     .map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`)
     .join('');
 
+  const lastRowNum = Math.max(1, rowNum - 1);
+  const autoFilterXml =
+    scopedTasks.length > 0
+      ? `\n  <autoFilter ref="A${taskHeaderRowNum}:J${lastTaskRowNum}"/>`
+      : '';
+
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <dimension ref="A1:J${lastRowNum}"/>
   <sheetViews>
     <sheetView workbookViewId="0"/>
   </sheetViews>
   <sheetFormatPr defaultRowHeight="20"/>
   <cols>${colsXml}</cols>
-  <sheetData>${rowsXml.join('')}</sheetData>
-  <autoFilter ref="A${taskHeaderRowNum}:J${lastTaskRowNum}"/>
+  <sheetData>${rowsXml.join('')}</sheetData>${autoFilterXml}
 </worksheet>`;
 }
 

@@ -62,15 +62,18 @@ export function TaskDetailDrawer() {
     setReassignModalOpen(false);
     setIsEditing(false);
     setEditError('');
-    if (task) {
-      setEditTitle(task.title);
-      setEditDesc(task.description || '');
-      setEditProjectId(task.projectId);
-      setEditDueDate(task.dueDate);
-    }
-  }, [selectedTaskId, task]);
+  }, [selectedTaskId]);
 
   if (!task) return null;
+
+  const openEditMode = () => {
+    setEditTitle(task.title);
+    setEditDesc(task.description || '');
+    setEditProjectId(task.projectId);
+    setEditDueDate(task.dueDate);
+    setEditError('');
+    setIsEditing(true);
+  };
 
   const overdue = isOverdue(task.dueDate, task.status);
   const isDone = task.status === 'done';
@@ -165,6 +168,8 @@ export function TaskDetailDrawer() {
                   id="edit-task-title"
                   type="text"
                   value={editTitle}
+                  aria-invalid={Boolean(editError)}
+                  aria-describedby={editError ? 'edit-task-error' : undefined}
                   onChange={(e) => {
                     setEditTitle(e.target.value);
                     if (editError) setEditError('');
@@ -206,7 +211,12 @@ export function TaskDetailDrawer() {
                     id="edit-task-due"
                     type="date"
                     value={editDueDate}
-                    onChange={(e) => setEditDueDate(e.target.value)}
+                    aria-invalid={Boolean(editError && !editDueDate)}
+                    aria-describedby={editError ? 'edit-task-error' : undefined}
+                    onChange={(e) => {
+                      setEditDueDate(e.target.value);
+                      if (editError) setEditError('');
+                    }}
                     className="mt-1 min-h-10 w-full rounded-xl border border-neutral-200 bg-white px-2.5 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
                   />
                 </div>
@@ -229,7 +239,11 @@ export function TaskDetailDrawer() {
               </div>
 
               {editError && (
-                <p role="alert" className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
+                <p
+                  id="edit-task-error"
+                  role="alert"
+                  className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+                >
                   {editError}
                 </p>
               )}
@@ -324,7 +338,7 @@ export function TaskDetailDrawer() {
                       <span
                         className={`text-xs leading-snug ${
                           item.done
-                            ? 'text-neutral-400 line-through dark:text-neutral-500'
+                            ? 'text-neutral-600 line-through dark:text-neutral-400'
                             : 'font-medium text-[#1F1F1F] dark:text-[#F4F4F0]'
                         }`}
                       >
@@ -334,11 +348,11 @@ export function TaskDetailDrawer() {
                     <button
                       type="button"
                       onClick={() => deleteSubtask(task.id, item.id)}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                      className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
                       aria-label={`Hapus sub-tugas ${item.text}`}
                       title="Hapus langkah"
                     >
-                      <X className="h-3.5 w-3.5" />
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))
@@ -367,12 +381,14 @@ export function TaskDetailDrawer() {
                   id="v2-subtask-input"
                   type="text"
                   value={subtaskText}
+                  aria-invalid={Boolean(subtaskError)}
+                  aria-describedby={subtaskError ? 'v2-subtask-error' : undefined}
                   onChange={(e) => {
                     setSubtaskText(e.target.value);
                     if (subtaskError) setSubtaskError('');
                   }}
                   placeholder="Tambah langkah kerja baru..."
-                  className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                  className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-600 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0] dark:placeholder:text-neutral-400"
                 />
                 <Button size="sm" variant="secondary" type="submit">
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -380,7 +396,11 @@ export function TaskDetailDrawer() {
                 </Button>
               </div>
               {subtaskError && (
-                <p role="alert" className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
+                <p
+                  id="v2-subtask-error"
+                  role="alert"
+                  className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+                >
                   {subtaskError}
                 </p>
               )}
@@ -396,19 +416,19 @@ export function TaskDetailDrawer() {
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {isDone ? (
                 <Button size="sm" onClick={() => setTaskStatus(task.id, 'active')}>
-                  <RotateCcw className="h-4 w-4" />
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>Aktifkan Kembali</span>
                 </Button>
               ) : (
                 <Button size="sm" onClick={() => setTaskStatus(task.id, 'done')}>
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   <span>Tandai Selesai</span>
                 </Button>
               )}
 
               {!isEditing && (
-                <Button size="sm" variant="secondary" onClick={() => setIsEditing(true)}>
-                  <Pencil className="h-3.5 w-3.5" />
+                <Button size="sm" variant="secondary" onClick={openEditMode}>
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Edit Tugas</span>
                 </Button>
               )}
@@ -419,7 +439,7 @@ export function TaskDetailDrawer() {
                 className="ml-auto text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#9F1239] dark:text-rose-400 dark:hover:bg-rose-950/50"
                 onClick={() => setDeleteConfirmOpen(true)}
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
                 <span>Hapus</span>
               </Button>
             </div>
@@ -471,20 +491,26 @@ export function TaskDetailDrawer() {
                   id="v2-comment-input"
                   type="text"
                   value={commentText}
+                  aria-invalid={Boolean(commentError)}
+                  aria-describedby={commentError ? 'v2-comment-error' : undefined}
                   onChange={(e) => {
                     setCommentText(e.target.value);
                     if (commentError) setCommentError('');
                   }}
                   placeholder={`Tulis komentar sebagai ${activeUser?.name}...`}
-                  className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                  className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-600 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0] dark:placeholder:text-neutral-400"
                 />
                 <Button size="sm" variant="secondary" type="submit">
-                  <Send className="h-3.5 w-3.5" />
+                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Kirim</span>
                 </Button>
               </div>
               {commentError && (
-                <p role="alert" className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
+                <p
+                  id="v2-comment-error"
+                  role="alert"
+                  className="text-xs font-medium text-[#BE123C] dark:text-rose-400"
+                >
                   {commentError}
                 </p>
               )}
