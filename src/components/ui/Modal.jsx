@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './Primitives.jsx';
+
+// Tumpukan modal aktif agar tombol Esc & kunci scroll hanya berlaku pada lapisan teratas
+const openModalStack = [];
 
 export function Modal({
   open,
@@ -11,7 +15,7 @@ export function Modal({
   maxWidth = 'max-w-lg',
   children,
 }) {
-    const panelRef = useRef(null);
+  const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -20,11 +24,14 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return undefined;
+    const token = Symbol('modal');
+    openModalStack.push(token);
+
     const prevFocus = document.activeElement;
     panelRef.current?.focus();
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && openModalStack[openModalStack.length - 1] === token) {
         e.stopPropagation();
         onCloseRef.current?.();
       }
@@ -33,8 +40,13 @@ export function Modal({
     document.body.style.overflow = 'hidden';
 
     return () => {
+      const idx = openModalStack.lastIndexOf(token);
+      if (idx !== -1) openModalStack.splice(idx, 1);
+
       document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      if (openModalStack.length === 0) {
+        document.body.style.overflow = '';
+      }
       if (prevFocus && typeof prevFocus.focus === 'function') {
         prevFocus.focus();
       }
@@ -45,9 +57,9 @@ export function Modal({
 
   const isDrawer = variant === 'drawer';
 
-  return (
+  const modalNode = (
     <div
-      className={`fixed inset-0 z-50 flex bg-slate-950/55 backdrop-blur-[2px] print:hidden ${
+      className={`fixed inset-0 z-50 flex bg-black/50 backdrop-blur-[2px] print:hidden ${
         isDrawer ? 'items-end justify-end sm:items-stretch' : 'items-end justify-center sm:items-center sm:p-4'
       }`}
       onMouseDown={(e) => {
@@ -68,7 +80,7 @@ export function Modal({
       >
         <div className="flex items-start justify-between gap-3 border-b border-neutral-200/80 px-5 py-4 dark:border-neutral-800">
           <div className="min-w-0">
-            <h2 className="text-base font-bold leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
+            <h2 className="text-base font-semibold leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
               {title}
             </h2>
             {subtitle && (
@@ -89,6 +101,8 @@ export function Modal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }
 
 export function ConfirmDialog({
@@ -102,7 +116,7 @@ export function ConfirmDialog({
 }) {
   return (
     <Modal open={open} onClose={onClose} title={title} maxWidth="max-w-md">
-      <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{message}</p>
+      <p className="text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{message}</p>
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onClose}>
           Batal

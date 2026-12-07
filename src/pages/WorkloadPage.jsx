@@ -22,6 +22,12 @@ import {
 import { Modal } from '../components/ui/Modal.jsx';
 import { WorkloadBarChart } from '../components/ui/EditorialCharts.jsx';
 
+const CAPACITY_PRESETS = [
+  { points: 6, label: 'Paruh Waktu', desc: 'Magang / part-time' },
+  { points: 8, label: 'Standar', desc: 'Staf penuh waktu' },
+  { points: 10, label: 'Tinggi', desc: 'Senior / PIC utama' },
+];
+
 export function WorkloadPage() {
   const {
     members,
@@ -475,43 +481,58 @@ export function WorkloadPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="member-role"
-                className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
-              >
-                Peran Akses
-              </label>
-              <select
-                id="member-role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
-              >
-                <option value="member">Anggota Tim</option>
-                <option value="lead">Team Lead</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="member-cap"
-                className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
-              >
-                Kapasitas (4–16 poin)
-              </label>
-              <input
-                id="member-cap"
-                type="number"
-                min={4}
-                max={16}
-                value={capacityPoints}
-                onChange={(e) => setCapacityPoints(e.target.value)}
-                className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm tabular-nums text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
-              />
-            </div>
+          <div>
+            <label
+              htmlFor="member-role"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+            >
+              Peran Akses
+            </label>
+            <select
+              id="member-role"
+              value={role}
+              onChange={(e) => setRole(e.target.value)}
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            >
+              <option value="member">Anggota Tim — kerjakan tugas &amp; ajukan review</option>
+              <option value="lead">Team Lead (Co-Lead) — kelola proyek, beban &amp; persetujuan</option>
+            </select>
           </div>
+
+          <fieldset>
+            <legend className="block text-xs font-medium text-neutral-700 dark:text-neutral-200">
+              Batas Beban Kerja *
+            </legend>
+            <div className="mt-1.5 grid grid-cols-3 gap-2">
+              {CAPACITY_PRESETS.map((preset) => {
+                const active = Number(capacityPoints) === preset.points;
+                return (
+                  <button
+                    key={preset.points}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCapacityPoints(preset.points)}
+                    className={`flex min-h-14 flex-col items-start justify-center rounded-xl border px-2.5 py-2 text-left transition cursor-pointer ${
+                      active
+                        ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                        : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
+                    }`}
+                  >
+                    <span className="flex w-full items-center justify-between gap-1 text-xs font-semibold">
+                      <span>{preset.label}</span>
+                      <span className="tabular-nums text-[11px] opacity-75">{preset.points}p</span>
+                    </span>
+                    <span className="mt-0.5 text-[10px] leading-tight text-neutral-500 dark:text-neutral-400">
+                      {preset.desc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+              Batas poin tugas aktif sebelum status Overload (Ringan 1p · Sedang 2p · Berat 3p).
+            </p>
+          </fieldset>
 
           {formError && (
             <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">{formError}</p>

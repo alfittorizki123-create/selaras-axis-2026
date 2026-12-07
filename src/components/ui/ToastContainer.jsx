@@ -8,11 +8,11 @@ export function ToastContainer() {
 
   const toneStyle = {
     success: {
-      cls: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-100',
+      cls: 'border-emerald-200/90 bg-[#F0FDF4] text-[#15803D] dark:border-emerald-900/70 dark:bg-emerald-950/90 dark:text-emerald-200',
       Icon: CheckCircle2,
     },
     warning: {
-      cls: 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/90 dark:text-amber-100',
+      cls: 'border-amber-200/90 bg-[#FFFBEB] text-[#B45309] dark:border-amber-900/70 dark:bg-amber-950/90 dark:text-amber-200',
       Icon: AlertTriangle,
     },
     info: {
@@ -23,7 +23,7 @@ export function ToastContainer() {
 
   return (
     <div
-      className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 lg:bottom-5 print:hidden"
+      className="pointer-events-none fixed right-4 bottom-20 z-[60] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 lg:bottom-5 print:hidden"
       role="status"
       aria-live="polite"
     >

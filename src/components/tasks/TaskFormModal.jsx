@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { AlertTriangle, UserCheck } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { offsetDate } from '../../utils/format.js';
 import {
@@ -105,7 +105,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
         <div>
           <label
             htmlFor="task-title"
-            className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+            className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
           >
             Judul Tugas *
           </label>
@@ -118,10 +118,10 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
               if (errors.title) setErrors((prev) => ({ ...prev, title: '' }));
             }}
             placeholder="Contoh: Susun materi presentasi evaluasi bulanan"
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           />
           {errors.title && (
-            <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+            <p className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400">
               {errors.title}
             </p>
           )}
@@ -131,7 +131,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
           <div>
             <label
               htmlFor="task-project"
-              className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
             >
               Proyek *
             </label>
@@ -139,7 +139,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
               id="task-project"
               value={projectId}
               onChange={(e) => setProjectId(e.target.value)}
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -148,7 +148,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
               ))}
             </select>
             {errors.projectId && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400">
                 {errors.projectId}
               </p>
             )}
@@ -157,7 +157,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
           <div>
             <label
               htmlFor="task-due"
-              className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
             >
               Tenggat Waktu *
             </label>
@@ -169,10 +169,10 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
                 setDueDate(e.target.value);
                 if (errors.dueDate) setErrors((prev) => ({ ...prev, dueDate: '' }));
               }}
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
             {errors.dueDate && (
-              <p className="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
+              <p className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400">
                 {errors.dueDate}
               </p>
             )}
@@ -181,7 +181,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
 
         {/* Pilihan Bobot Beban (1 / 2 / 3) */}
         <fieldset>
-          <legend className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+          <legend className="block text-xs font-medium text-neutral-700 dark:text-neutral-200">
             Bobot Beban Tugas *
           </legend>
           <div className="mt-1.5 grid grid-cols-3 gap-2">
@@ -194,10 +194,10 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
                   type="button"
                   onClick={() => setWeight(w)}
                   aria-pressed={active}
-                  className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                  className={`min-h-11 rounded-xl border px-3 py-2 text-xs transition cursor-pointer ${
                     active
-                      ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
-                      : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
+                      ? 'border-[#1F1F1F] bg-[#F6F7ED] font-semibold text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                      : 'border-neutral-200 bg-white font-medium text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
                   }`}
                 >
                   {meta.label} ({meta.points}p)
@@ -211,7 +211,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
         <div>
           <label
             htmlFor="task-assignee"
-            className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+            className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
           >
             Tugaskan Kepada *
           </label>
@@ -219,7 +219,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
             id="task-assignee"
             value={assigneeId}
             onChange={(e) => setAssigneeId(e.target.value)}
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           >
             {members.map((m) => {
               const load = getMemberLoad(m, tasks);
@@ -234,14 +234,14 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
           {willOverload && selectedMember && (
             <div
               role="alert"
-              className="mt-2.5 space-y-2.5 rounded-xl border border-rose-300 bg-rose-50/90 p-3.5 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-100"
+              className="mt-2.5 space-y-2.5 rounded-xl border border-rose-200/90 bg-[#FFF1F2] p-3.5 text-xs text-[#9F1239] dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-100"
             >
               <div className="flex items-start gap-2">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#BE123C] dark:text-rose-400" />
                 <p className="leading-relaxed">
-                  <strong>Beban penerima akan melewati kapasitas:</strong>{' '}
-                  <strong>{selectedMember.name}</strong> akan menjadi{' '}
-                  <strong>
+                  <strong className="font-semibold">Beban penerima akan melewati kapasitas:</strong>{' '}
+                  <strong className="font-semibold">{selectedMember.name}</strong> akan menjadi{' '}
+                  <strong className="font-semibold tabular-nums">
                     {projectedLoad.points}/{projectedLoad.capacity} poin ({projectedLoad.percent}% — Overload)
                   </strong>
                   . Pilih anggota yang lebih longgar di bawah atau tetap simpan jika mendesak.
@@ -253,7 +253,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
                   variant="secondary"
                   onClick={() => setAssigneeId(recommended.member.id)}
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#1F1F1F] dark:text-[#F6F7ED]" />
+                  <UserCheck className="h-3.5 w-3.5 text-[#1F1F1F] dark:text-[#F6F7ED]" />
                   <span>
                     Pilih anggota paling longgar: {recommended.member.name} (
                     {recommended.projected.percent}% • {recommended.projected.label})
@@ -267,7 +267,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
         <div>
           <label
             htmlFor="task-desc"
-            className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+            className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
           >
             Deskripsi Singkat
           </label>
@@ -277,14 +277,14 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Jelaskan hasil yang diharapkan dari tugas ini..."
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           />
         </div>
 
         <div>
           <label
             htmlFor="task-subtasks"
-            className="block text-xs font-bold text-slate-700 dark:text-slate-200"
+            className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
           >
             Daftar Subtask Awal (Opsional — 1 baris untuk 1 langkah)
           </label>
@@ -294,7 +294,7 @@ export function TaskFormModal({ open, onClose, defaultProjectId = null }) {
             value={subtasksText}
             onChange={(e) => setSubtasksText(e.target.value)}
             placeholder={'Kumpulkan bahan utama\nLakukan pengecekan akhir'}
-            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           />
         </div>
 

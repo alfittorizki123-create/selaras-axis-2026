@@ -30,14 +30,16 @@ function WorkspaceApp() {
   };
 
   return (
-    <AppShell currentPage={currentPage} onNavigate={navigate}>
-      {currentPage === 'dashboard' && <DashboardPage onNavigate={navigate} />}
-      {currentPage === 'proyek' && <ProjectsPage />}
-      {currentPage === 'beban-kerja' && <WorkloadPage />}
-      {currentPage === 'aktivitas' && <ActivityPage />}
+    <>
+      <AppShell currentPage={currentPage} onNavigate={navigate}>
+        {currentPage === 'dashboard' && <DashboardPage onNavigate={navigate} />}
+        {currentPage === 'proyek' && <ProjectsPage />}
+        {currentPage === 'beban-kerja' && <WorkloadPage />}
+        {currentPage === 'aktivitas' && <ActivityPage />}
+      </AppShell>
 
       <TaskDetailDrawer />
-    </AppShell>
+    </>
   );
 }
 

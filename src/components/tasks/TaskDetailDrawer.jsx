@@ -157,9 +157,9 @@ export function TaskDetailDrawer() {
         <div className="space-y-5">
           {/* Penutup Celah UX #1: info ramah + pintas 1-klik saat Anggota buka tugas rekan lain */}
           {!editable && assignee && (
-            <div className="flex flex-col gap-2.5 rounded-xl border border-sky-200 bg-sky-50/80 p-3.5 text-xs text-sky-900 sm:flex-row sm:items-center sm:justify-between dark:border-sky-800/80 dark:bg-sky-950/40 dark:text-sky-100">
+            <div className="flex flex-col gap-2.5 rounded-xl border border-neutral-200/90 bg-[#F6F7ED] p-3.5 text-xs text-[#1F1F1F] sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800 dark:bg-[#22221E] dark:text-[#F4F4F0]">
               <p className="leading-relaxed">
-                Milik <strong>{assignee.name}</strong> — komentar tetap terbuka, atau beralih akun untuk ubah status.
+                Milik <strong className="font-semibold">{assignee.name}</strong> — komentar tetap terbuka, atau beralih akun untuk ubah status.
               </p>
               <Button
                 size="sm"
@@ -178,10 +178,10 @@ export function TaskDetailDrawer() {
             <StatusBadge status={task.status} />
             <WeightBadge weight={task.weight} />
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${
                 overdue
-                  ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                  : 'bg-slate-100 text-slate-700 dark:bg-slate-700/70 dark:text-slate-200'
+                  ? 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300'
+                  : 'bg-[#F4F4F4] text-neutral-700 dark:bg-[#242422] dark:text-neutral-200'
               }`}
             >
               <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
@@ -194,24 +194,24 @@ export function TaskDetailDrawer() {
 
           {/* Deskripsi */}
           {task.description && (
-            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
               {task.description}
             </p>
           )}
 
           {/* Pemilik Tugas & Alihkan cepat (khusus Lead) */}
-          <div className="border-t border-slate-200 pt-5 dark:border-slate-700/80">
+          <div className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2.5">
                 <Avatar name={assignee?.name} role={assignee?.role} />
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                     Penanggung Jawab
                   </p>
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <p className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                     {assignee?.name || '-'}
                     {assignee?.id === activeUser?.id && (
-                      <span className="ml-1.5 rounded-md bg-[#F6F7ED] px-1.5 py-0.5 text-[10px] font-bold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
+                      <span className="ml-1.5 rounded-md bg-[#F6F7ED] px-1.5 py-0.5 text-[10px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
                         Tugas Anda
                       </span>
                     )}
@@ -221,7 +221,7 @@ export function TaskDetailDrawer() {
 
               {isLead && task.status !== 'done' && (
                 <div className="flex items-center gap-2">
-                  <ArrowRightLeft className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  <ArrowRightLeft className="h-4 w-4 shrink-0 text-neutral-400" aria-hidden="true" />
                   <label htmlFor="drawer-reassign" className="sr-only">
                     Alihkan tugas ke anggota lain
                   </label>
@@ -229,7 +229,7 @@ export function TaskDetailDrawer() {
                     id="drawer-reassign"
                     value={task.assigneeId}
                     onChange={(e) => reassignTask(task.id, e.target.value, false)}
-                    className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 py-1.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                   >
                     {members.map((m) => {
                       const load = getMemberLoad(m, tasks);
@@ -246,8 +246,8 @@ export function TaskDetailDrawer() {
           </div>
 
           {/* Panel Aksi Alur Status & Review */}
-          <section className="border-t border-slate-200 pt-5 dark:border-slate-700/80">
-            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               Aksi Progres &amp; Review
             </h3>
 
@@ -290,20 +290,20 @@ export function TaskDetailDrawer() {
                         <CheckCircle2 className="h-4 w-4" />
                         <span>Setujui (→ Selesai)</span>
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="warning"
+                      <button
+                        type="button"
                         onClick={() => {
                           setRevisionOpen((prev) => !prev);
                           setRevisionError('');
                         }}
+                        className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-amber-300/90 bg-[#FFFBEB] px-3 py-1.5 text-xs font-medium text-[#B45309] transition-all duration-150 hover:bg-amber-100/70 dark:border-amber-800/80 dark:bg-amber-950/45 dark:text-amber-300 dark:hover:bg-amber-950/75 cursor-pointer"
                       >
                         <RotateCcw className="h-4 w-4" />
                         <span>Minta Revisi</span>
-                      </Button>
+                      </button>
                     </>
                   ) : (
-                    <div className="flex w-full flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                    <div className="flex w-full flex-col gap-2 rounded-xl border border-amber-200/90 bg-[#FFFBEB] p-3 text-xs text-[#B45309] sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
                       <span className="flex items-center gap-1.5 font-medium">
                         <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>
@@ -326,7 +326,7 @@ export function TaskDetailDrawer() {
               )}
 
               {task.status === 'done' && (
-                <div className="flex w-full items-center justify-between gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <div className="flex w-full items-center justify-between gap-2 text-xs font-medium text-[#15803D] dark:text-emerald-300">
                   <span className="inline-flex items-center gap-1.5">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>Tugas ini telah disetujui dan berstatus Selesai.</span>
@@ -348,11 +348,11 @@ export function TaskDetailDrawer() {
             {revisionOpen && isLead && (
               <form
                 onSubmit={handleRevisionSubmit}
-                className="mt-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-800/70 dark:bg-amber-950/30"
+                className="mt-3 space-y-2 rounded-xl border border-amber-200/90 bg-[#FFFBEB] p-3 dark:border-amber-800/70 dark:bg-amber-950/30"
               >
                 <label
                   htmlFor="revision-note"
-                  className="block text-xs font-bold text-amber-900 dark:text-amber-200"
+                  className="block text-xs font-medium text-[#B45309] dark:text-amber-200"
                 >
                   Catatan Revisi (Wajib, minimal 5 karakter)
                 </label>
@@ -365,10 +365,10 @@ export function TaskDetailDrawer() {
                     if (revisionError) setRevisionError('');
                   }}
                   placeholder="Jelaskan bagian yang perlu diperbaiki anggota..."
-                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-amber-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-[#1F1F1F] dark:border-amber-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                 />
                 {revisionError && (
-                  <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  <p className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
                     {revisionError}
                   </p>
                 )}
@@ -390,16 +390,16 @@ export function TaskDetailDrawer() {
 
           {/* Panel Blocker (Kendala) */}
           {task.status !== 'done' && (
-            <section className="border-t border-slate-200 pt-5 dark:border-slate-700/80">
+            <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ShieldAlert
                     className={`h-4 w-4 ${
-                      task.isBlocked ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400'
+                      task.isBlocked ? 'text-[#BE123C] dark:text-rose-400' : 'text-neutral-400'
                     }`}
                     aria-hidden="true"
                   />
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-300">
                     Kendala (Blocker)
                   </h3>
                 </div>
@@ -424,14 +424,14 @@ export function TaskDetailDrawer() {
                       setBlockerError('');
                     }}
                   >
-                    <AlertTriangle className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                    <AlertTriangle className="h-3.5 w-3.5 text-[#BE123C] dark:text-rose-400" />
                     <span>Tandai Blocker</span>
                   </Button>
                 )}
               </div>
 
               {task.isBlocked && (
-                <p className="mt-2.5 border-l-2 border-rose-500 pl-3 text-xs font-medium leading-relaxed text-rose-800 dark:border-rose-400 dark:text-rose-200">
+                <p className="mt-2.5 border-l-2 border-[#BE123C] pl-3 text-xs font-medium leading-relaxed text-[#BE123C] dark:border-rose-400 dark:text-rose-200">
                   Alasan: {task.blockerReason}
                 </p>
               )}
@@ -440,7 +440,7 @@ export function TaskDetailDrawer() {
                 <form onSubmit={handleBlockerSubmit} className="mt-3 space-y-2">
                   <label
                     htmlFor="blocker-reason"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
                   >
                     Alasan Kendala (Wajib, minimal 5 karakter)
                   </label>
@@ -453,10 +453,10 @@ export function TaskDetailDrawer() {
                       if (blockerError) setBlockerError('');
                     }}
                     placeholder="Contoh: Menunggu persetujuan data anggaran dari divisi keuangan..."
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                    className="w-full rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                   />
                   {blockerError && (
-                    <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                    <p className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
                       {blockerError}
                     </p>
                   )}
@@ -474,12 +474,12 @@ export function TaskDetailDrawer() {
           )}
 
           {/* Checklist Subtask */}
-          <section className="border-t border-slate-200 pt-5 dark:border-slate-700/80">
+          <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                 Subtask ({doneSubtasks}/{totalSubtasks} selesai)
               </h3>
-              <span className="text-xs font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+              <span className="text-xs font-semibold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
                 {subtaskPercent}%
               </span>
             </div>
@@ -494,18 +494,18 @@ export function TaskDetailDrawer() {
                     type="button"
                     disabled={!editable}
                     onClick={() => toggleSubtask(task.id, st.id)}
-                    className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-xs transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-75 dark:hover:bg-slate-700/60 cursor-pointer"
+                    className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-xs transition hover:bg-[#F4F4F4] disabled:cursor-not-allowed disabled:opacity-75 dark:hover:bg-[#242422] cursor-pointer"
                   >
                     {st.done ? (
                       <CheckSquare className="h-4 w-4 shrink-0 text-[#1F1F1F] dark:text-[#F6F7ED]" />
                     ) : (
-                      <Square className="h-4 w-4 shrink-0 text-slate-400" />
+                      <Square className="h-4 w-4 shrink-0 text-neutral-400" />
                     )}
                     <span
                       className={
                         st.done
-                          ? 'text-slate-400 line-through dark:text-slate-500'
-                          : 'font-medium text-slate-800 dark:text-slate-100'
+                          ? 'text-neutral-400 line-through dark:text-neutral-500'
+                          : 'font-medium text-[#1F1F1F] dark:text-[#F4F4F0]'
                       }
                     >
                       {st.title}
@@ -526,7 +526,7 @@ export function TaskDetailDrawer() {
                   value={newSubtask}
                   onChange={(e) => setNewSubtask(e.target.value)}
                   placeholder="Tambah langkah kecil (subtask)..."
-                  className="min-h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                 />
                 <Button size="sm" variant="secondary" type="submit">
                   <Plus className="h-4 w-4" />
@@ -537,15 +537,15 @@ export function TaskDetailDrawer() {
           </section>
 
           {/* Komentar Kolaborasi (Terbuka untuk Semua Peran) */}
-          <section className="border-t border-slate-200 pt-5 dark:border-slate-700/80">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Komentar &amp; Catatan ({task.comments.length})</span>
             </h3>
 
             <div className="mt-3 space-y-2.5">
               {task.comments.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
                   Belum ada komentar pada tugas ini.
                 </p>
               ) : (
@@ -553,21 +553,21 @@ export function TaskDetailDrawer() {
                   const author = members.find((m) => m.id === c.authorId);
                   const style =
                     c.type === 'revision'
-                      ? 'border-amber-200 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/35'
+                      ? 'border-amber-200/90 bg-[#FFFBEB] dark:border-amber-800/70 dark:bg-amber-950/35'
                       : c.type === 'blocker'
-                        ? 'border-rose-200 bg-rose-50/70 dark:border-rose-800/70 dark:bg-rose-950/35'
-                        : 'border-slate-200 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-900/50';
+                        ? 'border-rose-200/90 bg-[#FFF1F2] dark:border-rose-800/70 dark:bg-rose-950/35'
+                        : 'border-neutral-200/80 bg-[#F4F4F4]/70 dark:border-neutral-800 dark:bg-[#141413]';
                   return (
                     <div key={c.id} className={`rounded-xl border p-3 text-xs ${style}`}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-slate-900 dark:text-slate-100">
+                        <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                           {author?.name || 'Anggota'}
                         </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
                           {formatDateTimeID(c.createdAt)}
                         </span>
                       </div>
-                      <p className="mt-1 leading-relaxed text-slate-700 dark:text-slate-200">
+                      <p className="mt-1 leading-relaxed text-neutral-700 dark:text-neutral-200">
                         {c.text}
                       </p>
                     </div>
@@ -590,7 +590,7 @@ export function TaskDetailDrawer() {
                     if (commentError) setCommentError('');
                   }}
                   placeholder={`Tulis komentar sebagai ${activeUser?.name}...`}
-                  className="min-h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  className="min-h-10 flex-1 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                 />
                 <Button size="sm" variant="secondary" type="submit">
                   <Send className="h-3.5 w-3.5" />
@@ -598,7 +598,7 @@ export function TaskDetailDrawer() {
                 </Button>
               </div>
               {commentError && (
-                <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                <p className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
                   {commentError}
                 </p>
               )}
@@ -607,11 +607,11 @@ export function TaskDetailDrawer() {
 
           {/* Hapus Tugas (Khusus Team Lead) */}
           {isLead && (
-            <div className="flex justify-end border-t border-slate-200 pt-3 dark:border-slate-700">
+            <div className="flex justify-end border-t border-neutral-200/80 pt-3 dark:border-neutral-800">
               <Button
                 size="sm"
                 variant="ghost"
-                className="text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                className="text-[#BE123C] hover:bg-[#FFF1F2] hover:text-[#9F1239] dark:text-rose-400 dark:hover:bg-rose-950/50"
                 onClick={() => setDeleteConfirmOpen(true)}
               >
                 <Trash2 className="h-4 w-4" />

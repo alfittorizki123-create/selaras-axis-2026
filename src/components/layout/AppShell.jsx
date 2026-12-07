@@ -110,7 +110,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
       {/* Skip-to-content (Aksesibilitas Keyboard Wajib) */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-xl focus:bg-[#1F1F1F] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg dark:focus:bg-[#F6F7ED] dark:focus:text-[#1F1F1F]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-xl focus:bg-[#1F1F1F] focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg dark:focus:bg-[#F6F7ED] dark:focus:text-[#1F1F1F]"
       >
         Loncat ke konten utama
       </a>
