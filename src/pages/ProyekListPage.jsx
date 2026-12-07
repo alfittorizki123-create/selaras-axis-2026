@@ -1,0 +1,413 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Calendar,
+  FolderPlus,
+  Pencil,
+  RotateCcw,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import { useWorkspace } from '../store/WorkspaceContext.jsx';
+import { formatDateID, isOverdue, offsetDate } from '../utils/format.js';
+import { getProjectProgress } from '../utils/summary.js';
+import { Button, Card, EmptyState, ProgressBar } from '../components/ui/Primitives.jsx';
+import { ConfirmDialog, Modal } from '../components/ui/Modal.jsx';
+
+export function ProyekListPage({ onOpenProjectTasks }) {
+  const { projects, tasks, createProject, updateProject, deleteProject } = useWorkspace();
+
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [editingProject, setEditingProject] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState('deadline-asc'); // 'deadline-asc' | 'progress-asc' | 'progress-desc' | 'name-asc'
+
+  const [projName, setProjName] = useState('');
+  const [projTag, setProjTag] = useState('');
+  const [projDesc, setProjDesc] = useState('');
+  const [projDeadline, setProjDeadline] = useState(offsetDate(14));
+  const [projError, setProjError] = useState('');
+
+  const openCreateModal = () => {
+    setEditingProject(null);
+    setProjName('');
+    setProjTag('');
+    setProjDesc('');
+    setProjDeadline(offsetDate(14));
+    setProjError('');
+    setProjectModalOpen(true);
+  };
+
+  const openEditModal = (project) => {
+    setEditingProject(project);
+    setProjName(project.name);
+    setProjTag(project.categoryTag || '');
+    setProjDesc(project.description || '');
+    setProjDeadline(project.deadline || offsetDate(14));
+    setProjError('');
+    setProjectModalOpen(true);
+  };
+
+  const closeProjectModal = () => {
+    setProjectModalOpen(false);
+    setEditingProject(null);
+    setProjError('');
+  };
+
+  const handleSaveProject = (e) => {
+    e.preventDefault();
+    if (projName.trim().length < 3) {
+      setProjError('Nama proyek wajib diisi minimal 3 karakter.');
+      return;
+    }
+    if (!projDeadline) {
+      setProjError('Target tenggat proyek wajib diisi.');
+      return;
+    }
+
+    const payload = {
+      name: projName,
+      categoryTag: projTag || 'Umum',
+      description: projDesc,
+      deadline: projDeadline,
+    };
+
+    const res = editingProject
+      ? updateProject(editingProject.id, payload)
+      : createProject(payload);
+
+    if (res.ok) {
+      closeProjectModal();
+    }
+  };
+
+  const visibleProjects = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const enriched = projects
+      .filter((proj) => {
+        if (!q) return true;
+        const hay = `${proj.name} ${proj.categoryTag || ''} ${proj.description || ''}`.toLowerCase();
+        return hay.includes(q);
+      })
+      .map((proj) => ({
+        proj,
+        prog: getProjectProgress(proj.id, tasks),
+      }));
+
+    enriched.sort((a, b) => {
+      switch (sortBy) {
+        case 'progress-asc':
+          return a.prog.percent - b.prog.percent;
+        case 'progress-desc':
+          return b.prog.percent - a.prog.percent;
+        case 'name-asc':
+          return a.proj.name.localeCompare(b.proj.name, 'id');
+        case 'deadline-asc':
+        default:
+          return String(a.proj.deadline || '').localeCompare(String(b.proj.deadline || ''));
+      }
+    });
+
+    return enriched;
+  }, [projects, tasks, search, sortBy]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header + 1 Primary CTA */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+            Daftar Proyek
+          </h2>
+          <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
+            Pilih proyek untuk mengelola tugasnya, atau ubah detail &amp; target tenggat proyek.
+          </p>
+        </div>
+
+        <Button onClick={openCreateModal} className="shrink-0">
+          <FolderPlus className="h-4 w-4" aria-hidden="true" />
+          <span>Proyek Baru</span>
+        </Button>
+      </div>
+
+      {/* Toolbar Cari & Urutkan Proyek */}
+      {projects.length > 0 && (
+        <Card className="p-3.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                  aria-hidden="true"
+                />
+                <label htmlFor="v2-project-search" className="sr-only">
+                  Cari proyek
+                </label>
+                <input
+                  id="v2-project-search"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama, label, atau deskripsi..."
+                  className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                />
+              </div>
+
+              <label htmlFor="v2-project-sort" className="sr-only">
+                Urutkan proyek
+              </label>
+              <select
+                id="v2-project-sort"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              >
+                <option value="deadline-asc">Urutkan: Tenggat Terdekat</option>
+                <option value="progress-asc">Urutkan: Progres Terendah</option>
+                <option value="progress-desc">Urutkan: Progres Tertinggi</option>
+                <option value="name-asc">Urutkan: Nama (A–Z)</option>
+              </select>
+
+              {search.trim() !== '' && (
+                <Button size="sm" variant="ghost" onClick={() => setSearch('')}>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </Button>
+              )}
+            </div>
+
+            <p className="text-xs font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+              {visibleProjects.length} dari {projects.length} proyek
+            </p>
+          </div>
+        </Card>
+      )}
+
+      {projects.length === 0 ? (
+        <EmptyState
+          title="Belum ada proyek"
+          description="Buat proyek pertama Anda untuk mulai membagi tugas ke anggota tim."
+          action={
+            <Button onClick={openCreateModal}>
+              <FolderPlus className="h-4 w-4" aria-hidden="true" />
+              <span>Buat Proyek Baru</span>
+            </Button>
+          }
+        />
+      ) : visibleProjects.length === 0 ? (
+        <EmptyState
+          title="Proyek tidak ditemukan"
+          description="Coba ubah kata kunci pencarian proyek di atas."
+          action={
+            <Button size="sm" variant="secondary" onClick={() => setSearch('')}>
+              Reset Pencarian
+            </Button>
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {visibleProjects.map(({ proj, prog }) => {
+            const overdueInProj = tasks.filter(
+              (t) => t.projectId === proj.id && isOverdue(t.dueDate, t.status)
+            ).length;
+
+            return (
+              <Card
+                key={proj.id}
+                className="group flex flex-col justify-between p-5 transition-all duration-150 hover:-translate-y-0.5 hover:border-neutral-400 dark:hover:border-neutral-600"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="rounded-full bg-[#F6F7ED] px-2.5 py-0.5 text-[11px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
+                      {proj.categoryTag}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(proj)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+                        aria-label={`Edit proyek ${proj.name}`}
+                        title="Edit Proyek"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(proj)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                        aria-label={`Hapus proyek ${proj.name}`}
+                        title="Hapus Proyek"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenProjectTasks(proj.id)}
+                    className="mt-3 block text-left text-base font-semibold leading-snug text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                  >
+                    {proj.name}
+                  </button>
+
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+                    {proj.description || 'Belum ada deskripsi proyek.'}
+                  </p>
+                </div>
+
+                <div className="mt-5 space-y-3 border-t border-neutral-200/80 pt-3.5 dark:border-neutral-800">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <span className="font-medium text-neutral-600 dark:text-neutral-300">
+                        Progres ({prog.done}/{prog.total} selesai)
+                      </span>
+                      <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                        {prog.percent}%
+                      </span>
+                    </div>
+                    <ProgressBar percent={prog.percent} label={`Progres ${proj.name}`} />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 tabular-nums text-neutral-500 dark:text-neutral-400">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{formatDateID(proj.deadline)}</span>
+                      {overdueInProj > 0 && (
+                        <span className="font-medium text-[#BE123C] dark:text-rose-400">
+                          · {overdueInProj} telat
+                        </span>
+                      )}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenProjectTasks(proj.id)}
+                      className="inline-flex items-center gap-1 font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                    >
+                      <span>Lihat tugas</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </button>
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal
+        open={projectModalOpen}
+        onClose={closeProjectModal}
+        title={editingProject ? 'Edit Proyek' : 'Buat Proyek Baru'}
+        subtitle={
+          editingProject
+            ? 'Perbarui nama, label, deskripsi, atau target tenggat proyek.'
+            : 'Tambahkan proyek baru untuk mengelompokkan tugas tim.'
+        }
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSaveProject} noValidate className="space-y-4">
+          <div>
+            <label
+              htmlFor="v2-proj-name"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+            >
+              Nama Proyek *
+            </label>
+            <input
+              id="v2-proj-name"
+              type="text"
+              value={projName}
+              onChange={(e) => {
+                setProjName(e.target.value);
+                if (projError) setProjError('');
+              }}
+              placeholder="Contoh: Kampanye Peluncuran Aplikasi"
+              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="v2-proj-tag"
+                className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+              >
+                Bidang / Label
+              </label>
+              <input
+                id="v2-proj-tag"
+                type="text"
+                value={projTag}
+                onChange={(e) => setProjTag(e.target.value)}
+                placeholder="Misal: Operasional"
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="v2-proj-deadline"
+                className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+              >
+                Target Tenggat *
+              </label>
+              <input
+                id="v2-proj-deadline"
+                type="date"
+                value={projDeadline}
+                onChange={(e) => setProjDeadline(e.target.value)}
+                className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="v2-proj-desc"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+            >
+              Deskripsi Singkat
+            </label>
+            <textarea
+              id="v2-proj-desc"
+              rows={2}
+              value={projDesc}
+              onChange={(e) => setProjDesc(e.target.value)}
+              placeholder="Tujuan utama proyek..."
+              className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            />
+          </div>
+
+          {projError && (
+            <p role="alert" className="text-xs font-medium text-[#BE123C] dark:text-rose-400">
+              {projError}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={closeProjectModal}>
+              Batal
+            </Button>
+            <Button type="submit">{editingProject ? 'Simpan Perubahan' : 'Simpan Proyek'}</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteProject(deleteTarget.id)}
+        title="Hapus Proyek Ini?"
+        message={`Proyek "${deleteTarget?.name || ''}" beserta seluruh tugas di dalamnya akan dihapus permanen.`}
+        confirmLabel="Ya, Hapus Proyek"
+        confirmVariant="danger"
+      />
+    </div>
+  );
+}

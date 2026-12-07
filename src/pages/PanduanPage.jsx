@@ -1,0 +1,410 @@
+import { useState } from 'react';
+import {
+  Activity,
+  ArrowRight,
+  Bell,
+  BookOpen,
+  CalendarDays,
+  ChevronDown,
+  FolderKanban,
+  HelpCircle,
+  Keyboard,
+  LayoutDashboard,
+  Link2,
+  ListTodo,
+  Moon,
+  PanelLeftClose,
+  RotateCcw,
+  SlidersHorizontal,
+  Users,
+} from 'lucide-react';
+import { Button, Card } from '../components/ui/Primitives.jsx';
+
+const DETAILED_GUIDES = [
+  {
+    step: '01',
+    pageId: 'ringkasan',
+    title: 'Ringkasan Kerja Tim',
+    menuLabel: 'Menu Ringkasan',
+    ctaLabel: 'Buka Ringkasan',
+    Icon: LayoutDashboard,
+    summary:
+      'Melihat pembagian tugas aktif tiap anggota, persentase progres selesai, dan tugas lewat tenggat dalam satu layar.',
+    steps: [
+      'Periksa grafik batang "Tugas Aktif per Anggota" di kiri atas untuk melihat apakah beban tugas merata atau menumpuk di satu orang.',
+      'Lihat meter setengah lingkaran "Progres selesai" di tengah untuk mengetahui persentase tugas yang sudah dituntaskan dari total seluruh tugas.',
+      'Klik angka "Tugas Aktif" untuk membuka daftar semua tugas, atau klik "Lewat Tenggat" untuk langsung menggulir ke daftar tugas yang terlambat.',
+      'Di bagian "Tugas Lewat Tenggat" dan "Tugas Saya", klik judul tugas mana saja untuk membuka panel detail, atau klik "Lihat kalender →" untuk melihat jadwalnya.',
+      'Pantau "Aktivitas Terbaru" di bagian bawah untuk melihat 5 perubahan terakhir dari seluruh anggota tim.',
+    ],
+  },
+  {
+    step: '02',
+    pageId: 'proyek',
+    title: 'Mengelola Proyek',
+    menuLabel: 'Menu Proyek',
+    ctaLabel: 'Buka Proyek',
+    Icon: FolderKanban,
+    summary:
+      'Membuat, mencari, mengurutkan, mengubah detail proyek, hingga melihat daftar tugas per proyek.',
+    steps: [
+      'Klik tombol "Proyek Baru" di kanan atas, lalu isi Nama Proyek (minimal 3 karakter), Bidang/Label (misal: Operasional), Target Tenggat, dan Deskripsi Singkat.',
+      'Gunakan kotak pencarian di bar filter untuk mencari proyek berdasarkan nama, label, atau deskripsi, lalu atur urutan ("Tenggat Terdekat", "Progres Terendah/Tertinggi", atau "Nama A–Z").',
+      'Untuk memperbarui nama, label, deskripsi, atau tanggal tenggat proyek tanpa menghapus tugasnya, klik ikon pensil (Edit) di pojok kanan atas kartu proyek.',
+      'Untuk menghapus proyek beserta seluruh tugas di dalamnya, klik ikon tempat sampah lalu konfirmasi pada dialog yang muncul.',
+      'Klik nama proyek atau tombol "Lihat tugas →" untuk langsung membuka halaman Semua Tugas yang sudah tersaring khusus proyek tersebut.',
+    ],
+  },
+  {
+    step: '03',
+    pageId: 'tugas',
+    title: 'Mengelola Tugas & Checklist Sub-tugas',
+    menuLabel: 'Menu Semua Tugas',
+    ctaLabel: 'Buka Semua Tugas',
+    Icon: ListTodo,
+    summary:
+      'Membuat tugas, memindahkan status Aktif ↔ Selesai, mencentang langkah sub-tugas, dan berdiskusi lewat komentar.',
+    steps: [
+      'Klik tombol "Tugas Baru", isi Judul Tugas, pilih Proyek tujuan, atur Tenggat Waktu, pilih Penanggung Jawab, dan tambahkan deskripsi jika perlu.',
+      'Gunakan bar filter untuk menyaring tugas berdasarkan kata kunci (bisa tekan tombol "/" di keyboard), Proyek, tombol "Tugas Saya", Anggota, atau status Tenggat ("Lewat Tenggat" / "Tenggat Dekat ≤ 3 hari").',
+      'Pilih mode tampilan "Papan" (2 kolom: Aktif dan Selesai) atau "Daftar" (tabel). Pindahkan status tugas dengan menyeret kartu antar kolom atau menekan tombol "Selesai" / "Aktifkan".',
+      'Klik judul tugas mana saja untuk membuka Panel Detail Tugas di sisi kanan layar.',
+      'Di dalam Detail Tugas, Anda dapat menambah/mencentang/menghapus "Langkah Sub-tugas" (progres X/Y langkah otomatis terlihat di kartu), mengedit info tugas, mengirim "Komentar Tim", atau mengalihkan penanggung jawab.',
+    ],
+  },
+  {
+    step: '04',
+    pageId: 'kalender',
+    title: 'Memantau Tenggat di Kalender',
+    menuLabel: 'Menu Kalender',
+    ctaLabel: 'Buka Kalender',
+    Icon: CalendarDays,
+    summary:
+      'Melihat jadwal jatuh tempo bulanan, memfilter tugas berdasarkan status tenggat, dan menjadwalkan tugas pada tanggal pilihan.',
+    steps: [
+      'Gunakan tombol panah "<" dan ">" untuk berpindah bulan, atau klik "Hari Ini" untuk kembali ke tanggal sekarang.',
+      'Perhatikan indikator warna pada tanggal: merah menandakan tugas lewat tenggat, hitam/terang berarti tugas aktif, dan hijau berarti sudah selesai.',
+      'Saring kalender memakai filter Proyek, "Tugas Saya", Anggota, atau status Tenggat di bagian atas agar fokus pada jadwal tertentu saja.',
+      'Klik kotak tanggal mana pun pada kalender untuk melihat daftar tugas yang jatuh tempo pada hari tersebut di panel "Agenda Tenggat" sebelah kanan.',
+      'Klik tombol "+ Tambah" di panel agenda kanan (atau "Jadwalkan Tugas" di atas) untuk membuat tugas baru dengan tanggal tenggat yang otomatis mengikuti tanggal pilihan Anda.',
+    ],
+  },
+  {
+    step: '05',
+    pageId: 'tim',
+    title: 'Mengundang Anggota & Alihkan Tugas',
+    menuLabel: 'Menu Anggota Tim',
+    ctaLabel: 'Buka Anggota Tim',
+    Icon: Users,
+    summary:
+      'Mengundang rekan via email & tautan bergabung, edit/hapus profil aman, dan serah terima tugas terpandu.',
+    steps: [
+      'Klik "Undang Anggota", lalu isi Nama Lengkap, Jabatan/Divisi, dan Email valid. Undangan baru akan masuk terlebih dahulu ke daftar "Menunggu Bergabung".',
+      'Pada daftar "Menunggu Bergabung", klik "Salin Tautan" lalu buka tautan tersebut (?invite=...) di tab browser baru untuk mencoba dialog konfirmasi bergabung, atau klik "Terima Undangan" untuk langsung mengaktifkannya.',
+      'Pada setiap kartu anggota aktif, klik ikon pensil untuk mengubah nama/jabatan/email, atau klik ikon tempat sampah untuk menghapus anggota (jika masih memegang tugas, pilih anggota pengganti agar tidak ada tugas terlantar).',
+      'Buka daftar tugas aktif pada kartu anggota, lalu klik tombol "Alihkan" jika perlu memindahkan beban tugas ke anggota lain.',
+      'Pada jendela "Alihkan Penanggung Jawab Tugas", pilih anggota penerima (daftar menampilkan jumlah tugas aktif masing-masing), pilih atau tulis alasan serah terima wajib, lalu klik "Konfirmasi Alihkan" agar alasan tercatat otomatis di komentar dan notifikasi penerima.',
+    ],
+  },
+  {
+    step: '06',
+    pageId: 'aktivitas',
+    title: 'Menyalin Laporan, Unduh Excel & Cek Linimasa',
+    menuLabel: 'Menu Aktivitas & Laporan',
+    ctaLabel: 'Buka Laporan',
+    Icon: Activity,
+    summary:
+      'Menyalin rekap teks rapat, mengunduh laporan bertabel rapi dalam format Excel (.xlsx), dan melacak riwayat aktivitas tim.',
+    steps: [
+      'Pada tab "Laporan Progres", pilih cakupan laporan: "Semua Proyek" atau pilih 1 proyek spesifik saja.',
+      'Periksa 4 ringkasan angka otomatis (persentase tugas selesai, tugas aktif, lewat tenggat, dan cakupan proyek), pratinjau teks rekap, serta Tabel Detail Tugas di bawahnya.',
+      'Klik "Salin Ringkasan" untuk menyalin laporan berformat rapi ke clipboard agar siap ditempel ke WhatsApp, email, atau catatan rapat.',
+      'Klik "Unduh Excel (.xlsx)" untuk mengunduh file Excel asli berisi 3 tabel lengkap berbingkai rapi (Ringkasan Progres, Tabel Rincian Tugas lengkap dengan deskripsi & sub-tugas, serta Rekap Beban Kerja Anggota).',
+      'Pindah ke tab "Linimasa Aktivitas" untuk melihat kronologi seluruh kejadian tim, lengkap dengan pencarian kata kunci, filter proyek, filter anggota, dan tautan "Buka detail tugas →".',
+    ],
+  },
+];
+
+const HEADER_CONTROLS = [
+  {
+    Icon: Bell,
+    title: 'Lonceng Notifikasi (Kanan Atas)',
+    detail:
+      'Menampilkan pengingat otomatis tugas milik pengguna aktif yang lewat tenggat atau tenggat ≤ 3 hari, serta pembaruan tugas/komentar terbaru. Klik item notifikasi untuk langsung membuka detail tugas dan menandainya terbaca.',
+  },
+  {
+    Icon: Users,
+    title: 'Pilih Pengguna Aktif (Kanan Atas)',
+    detail:
+      'Klik nama pengguna aktif di pojok kanan atas untuk berpindah peran/akun anggota tim (misal dari Nadia ke Budi). Sangat berguna untuk melihat filter "Tugas Saya", pengirim komentar, serta notifikasi milik anggota tersebut.',
+  },
+  {
+    Icon: Moon,
+    title: 'Mode Terang & Mode Gelap (Kanan Atas)',
+    detail:
+      'Klik ikon bulan/matahari di pojok kanan atas untuk mengganti tema terang atau gelap secara instan di seluruh halaman.',
+  },
+  {
+    Icon: PanelLeftClose,
+    title: 'Buka / Tutup Sidebar (Desktop & Layar Kecil)',
+    detail:
+      'Di desktop, klik tombol panah ← / → di sidebar kiri untuk mengecilkan sidebar menjadi rel ikon sempit. Di layar HP/tablet, klik tombol ☰ di pojok kanan atas untuk membuka menu dari sisi kiri.',
+  },
+  {
+    Icon: RotateCcw,
+    title: 'Reset Data Demo (Bawah Sidebar)',
+    detail:
+      'Mengembalikan seluruh proyek, tugas, komentar, undangan, dan linimasa di browser ke data contoh awal (disertai konfirmasi sebelum mereset).',
+  },
+  {
+    Icon: Keyboard,
+    title: 'Pintasan Keyboard & Aksesibilitas',
+    detail:
+      'Tekan "/" di menu Semua Tugas untuk langsung mengetik pencarian, "Esc" untuk menutup panel/modal yang sedang terbuka, dan "Tab" untuk berpindah fokus antartombol dengan indikator fokus yang jelas.',
+  },
+];
+
+const FAQ_ITEMS = [
+  {
+    id: 'faq-status',
+    question: 'Mengapa status tugas hanya Aktif dan Selesai?',
+    answer:
+      'Pendekatan 2 status menjaga papan kerja tetap ringkas dan cepat dipahami oleh seluruh tim tanpa memusingkan terlalu banyak kolom. Progres bertahap selama tugas masih Aktif dipantau lewat Checklist Sub-tugas (X/Y langkah) di detail tugas.',
+  },
+  {
+    id: 'faq-kolab',
+    question: 'Bagaimana jika satu pekerjaan membutuhkan kolaborasi beberapa orang?',
+    answer:
+      'Setiap tugas memiliki 1 penanggung jawab utama agar kepemilikan jelas dan tidak saling menunggu. Anggota lain tetap dapat ikut berdiskusi di kolom komentar, membantu memperbarui checklist sub-tugas, atau menerima serah terima lewat tombol Alihkan.',
+  },
+  {
+    id: 'faq-invite',
+    question: 'Apakah tautan undangan anggota benar-benar bisa dicoba?',
+    answer:
+      'Ya. Saat Anda menyalin tautan dari daftar Menunggu Bergabung (?invite=...) lalu membukanya di tab browser baru pada perangkat yang sama, aplikasi membaca token undangan tersebut dan menampilkan dialog konfirmasi "Gabung Sekarang".',
+  },
+  {
+    id: 'faq-storage',
+    question: 'Di mana data disimpan dan apakah aman jika halaman di-refresh?',
+    answer:
+      'Seluruh data workspace tersimpan otomatis di penyimpanan lokal browser (localStorage), sehingga perubahan tetap bertahan setelah di-refresh. Jika ingin memulai ulang dengan contoh awal, cukup klik Reset Data Demo di bagian bawah sidebar.',
+  },
+];
+
+export function PanduanPage({ onNavigate }) {
+  const [openGuides, setOpenGuides] = useState({});
+  const [kontrolOpen, setKontrolOpen] = useState(false);
+  const [faqOpenMap, setFaqOpenMap] = useState({});
+
+  const toggleGuide = (pageId) => {
+    setOpenGuides((prev) => ({ ...prev, [pageId]: !prev[pageId] }));
+  };
+
+  const toggleFaq = (id) => {
+    setFaqOpenMap((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header + 1 Primary CTA */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+            Panduan Lengkap Penggunaan
+          </h2>
+          <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
+            Klik bagian di bawah untuk membuka langkah-langkah tutorial, tombol kontrol, maupun tanya jawab.
+          </p>
+        </div>
+
+        <Button onClick={() => onNavigate('ringkasan')} className="shrink-0">
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+          <span>Mulai dari Ringkasan</span>
+        </Button>
+      </div>
+
+      {/* Bagian 1: Akordeon Tutorial Per Menu */}
+      <section aria-label="Tutorial penggunaan setiap menu" className="space-y-3">
+        {DETAILED_GUIDES.map(({ step, pageId, title, menuLabel, ctaLabel, Icon, summary, steps }) => {
+          const isOpen = Boolean(openGuides[pageId]);
+          return (
+            <Card key={pageId} id={`panduan-${pageId}`} className="scroll-mt-20 overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => toggleGuide(pageId)}
+                className="flex w-full items-start justify-between gap-3 p-4 text-left transition hover:bg-[#F4F4F4]/50 sm:items-center sm:p-5 dark:hover:bg-[#20201E] cursor-pointer"
+              >
+                <div className="flex min-w-0 items-start gap-3 sm:items-center">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F6F7ED] text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                        Bagian {step} · {menuLabel}
+                      </span>
+                      <span className="rounded-full bg-[#F4F4F4] px-2 py-0.5 text-[10px] font-medium tabular-nums text-neutral-600 dark:bg-[#242422] dark:text-neutral-300">
+                        {steps.length} langkah
+                      </span>
+                    </div>
+                    <h3 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                      {title}
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+                      {summary}
+                    </p>
+                  </div>
+                </div>
+
+                <span className="mt-1 inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-neutral-500 sm:mt-0 dark:text-neutral-400">
+                  <span className="hidden sm:inline">{isOpen ? 'Tutup' : 'Lihat cara'}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-[#1F1F1F] dark:text-[#F6F7ED]' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
+
+              {isOpen && (
+                <div className="border-t border-neutral-200/80 bg-[#F4F4F4]/30 px-4 py-4 sm:px-5 sm:py-5 dark:border-neutral-800 dark:bg-[#141413]/70">
+                  <ol className="space-y-3">
+                    {steps.map((stepText, idx) => (
+                      <li key={idx} className="flex items-start gap-3 text-xs leading-relaxed sm:text-[13px]">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] text-[10px] font-bold tabular-nums text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]">
+                          {idx + 1}
+                        </span>
+                        <span className="text-neutral-700 dark:text-neutral-200">{stepText}</span>
+                      </li>
+                    ))}
+                  </ol>
+
+                  <div className="mt-4 flex justify-end border-t border-neutral-200/70 pt-3.5 dark:border-neutral-800">
+                    <Button size="sm" variant="secondary" onClick={() => onNavigate(pageId)}>
+                      <span>{ctaLabel}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </Card>
+          );
+        })}
+      </section>
+
+      {/* Bagian 2: Kontrol Ruang Kerja (Dapat Diklik Buka/Tutup) */}
+      <section
+        id="panduan-kontrol"
+        aria-label="Kontrol ruang kerja dan pintasan"
+        className="scroll-mt-20 overflow-hidden rounded-2xl border border-neutral-200/90 bg-[#F6F7ED] dark:border-neutral-800 dark:bg-[#22221E]"
+      >
+        <button
+          type="button"
+          aria-expanded={kontrolOpen}
+          onClick={() => setKontrolOpen((prev) => !prev)}
+          className="flex w-full items-start justify-between gap-3 p-4 text-left transition hover:bg-black/[0.02] sm:items-center sm:p-5 dark:hover:bg-white/[0.03] cursor-pointer"
+        >
+          <div className="flex min-w-0 items-start gap-3 sm:items-center">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#1F1F1F] dark:bg-[#191918] dark:text-[#F6F7ED]">
+              <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-neutral-700 dark:bg-[#191918] dark:text-neutral-300">
+                  <Link2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Tersedia global</span>
+                </span>
+              </div>
+              <h3 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                Kontrol Ruang Kerja (Bar Atas, Sidebar &amp; Pintasan)
+              </h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+                Penjelasan Lonceng Notifikasi, Pilih Pengguna Aktif, Mode Gelap, Sidebar, Reset Data Demo, dan pintasan keyboard.
+              </p>
+            </div>
+          </div>
+
+          <span className="mt-1 inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-neutral-600 sm:mt-0 dark:text-neutral-300">
+            <span className="hidden sm:inline">{kontrolOpen ? 'Tutup' : 'Lihat detail'}</span>
+            <ChevronDown
+              className={`h-4 w-4 transition-transform duration-200 ${
+                kontrolOpen ? 'rotate-180 text-[#1F1F1F] dark:text-[#F6F7ED]' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+
+        {kontrolOpen && (
+          <div className="grid grid-cols-1 gap-3.5 border-t border-neutral-200/80 p-4 sm:p-5 md:grid-cols-2 lg:grid-cols-3 dark:border-neutral-800">
+            {HEADER_CONTROLS.map(({ Icon, title, detail }) => (
+              <div
+                key={title}
+                className="flex items-start gap-3 rounded-xl border border-neutral-200/80 bg-white/85 p-3.5 dark:border-neutral-800 dark:bg-[#191918]/90"
+              >
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F4F4F4] text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">{title}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
+                    {detail}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Bagian 3: FAQ Singkat (Dapat Diklik Per Pertanyaan) */}
+      <Card id="panduan-faq" className="scroll-mt-20 p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <HelpCircle className="h-4 w-4 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
+            <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+              Pertanyaan Umum (FAQ)
+            </h3>
+          </div>
+          <span className="text-xs text-neutral-500 dark:text-neutral-400">
+            Klik pertanyaan untuk melihat jawaban
+          </span>
+        </div>
+
+        <div className="mt-4 divide-y divide-neutral-200/80 dark:divide-neutral-800">
+          {FAQ_ITEMS.map(({ id, question, answer }) => {
+            const isOpen = Boolean(faqOpenMap[id]);
+            return (
+              <div key={id} className="py-1 first:pt-0 last:pb-0">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => toggleFaq(id)}
+                  className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-[#F4F4F4]/60 dark:hover:bg-[#20201E] cursor-pointer"
+                >
+                  <span className="text-xs font-semibold text-[#1F1F1F] sm:text-sm dark:text-[#F6F7ED]">
+                    {question}
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-neutral-500 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-[#1F1F1F] dark:text-[#F6F7ED]' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {isOpen && (
+                  <p className="px-2 pb-3 text-xs leading-relaxed text-neutral-600 sm:text-[13px] dark:text-neutral-300">
+                    {answer}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </div>
+  );
+}

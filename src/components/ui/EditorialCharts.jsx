@@ -75,23 +75,19 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
   );
 }
 
-export function WorkloadBarChart({ items = [], title = 'Beban Tim' }) {
+export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggota' }) {
   const safeItems = Array.isArray(items) ? items : [];
-  const maxRef = Math.max(8, ...safeItems.map((item) => Number(item.maxPoints) || 8));
-  const scaleCeiling = maxRef * 1.25;
+  const maxCount = Math.max(3, ...safeItems.map((item) => Number(item.count) || 0));
 
-  const padLeft = 30;
+  const padLeft = 24;
   const padRight = 14;
   const colWidth = 60;
-  const barWidth = 15;
-  const barGap = 4;
-  const chartTop = 22;
-  const chartHeight = 112;
+  const barWidth = 22;
+  const chartTop = 24;
+  const chartHeight = 108;
   const baselineY = chartTop + chartHeight;
   const svgHeight = baselineY + 26;
   const svgWidth = padLeft + Math.max(safeItems.length, 1) * colWidth + padRight;
-
-  const capLineY = baselineY - (maxRef / scaleCeiling) * chartHeight;
 
   return (
     <div role="img" aria-label={title} className="w-full">
@@ -100,45 +96,6 @@ export function WorkloadBarChart({ items = [], title = 'Beban Tim' }) {
         preserveAspectRatio="xMidYMid meet"
         className="h-[175px] w-full overflow-visible"
       >
-        <defs>
-          <pattern
-            id="selaras-hatch"
-            width="6"
-            height="6"
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(45)"
-          >
-            <line
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="6"
-              strokeWidth="2.5"
-              className="stroke-[#C8C9BE] dark:stroke-[#4A4A44]"
-            />
-          </pattern>
-        </defs>
-
-        {/* Garis bantu kapasitas maksimum (8p) */}
-        <line
-          x1={padLeft}
-          y1={capLineY}
-          x2={svgWidth - padRight}
-          y2={capLineY}
-          strokeDasharray="3 3"
-          strokeWidth="1"
-          className="stroke-neutral-300 dark:stroke-neutral-700"
-        />
-        <text
-          x={padLeft - 6}
-          y={capLineY + 3}
-          textAnchor="end"
-          className="fill-neutral-400 text-[10px] font-medium tabular-nums dark:fill-neutral-500"
-        >
-          {maxRef}p
-        </text>
-
-        {/* Garis bantu dasar (0) */}
         <line
           x1={padLeft}
           y1={baselineY}
@@ -147,81 +104,43 @@ export function WorkloadBarChart({ items = [], title = 'Beban Tim' }) {
           strokeWidth="1"
           className="stroke-neutral-200 dark:stroke-neutral-800"
         />
-        <text
-          x={padLeft - 6}
-          y={baselineY + 3}
-          textAnchor="end"
-          className="fill-neutral-400 text-[10px] font-medium tabular-nums dark:fill-neutral-500"
-        >
-          0
-        </text>
 
         {safeItems.map((item, idx) => {
-          const points = Math.max(0, Number(item.points) || 0);
-          const maxPoints = Math.max(1, Number(item.maxPoints) || 8);
-          const clampedPoints = Math.min(points, maxPoints * 1.2);
-
-          const capH = Math.max(2, (Math.min(maxPoints, scaleCeiling) / scaleCeiling) * chartHeight);
-          const actH =
-            points === 0
-              ? 2
-              : Math.max(4, (Math.min(clampedPoints, scaleCeiling) / scaleCeiling) * chartHeight);
-
-          const groupCenterX = padLeft + idx * colWidth + colWidth / 2;
-          const pairWidth = barWidth * 2 + barGap;
-          const leftX = groupCenterX - pairWidth / 2;
-          const rightX = leftX + barWidth + barGap;
+          const count = Math.max(0, Number(item.count) || 0);
+          const barH = count === 0 ? 4 : Math.max(12, (count / maxCount) * chartHeight);
+          const centerX = padLeft + idx * colWidth + colWidth / 2;
+          const barX = centerX - barWidth / 2;
           const firstName = String(item.name || '').trim().split(/\s+/)[0] || '-';
-          const isOverload = item.status === 'overload';
 
           return (
             <g key={item.id || `${firstName}-${idx}`}>
-              <title>{`${item.name}: ${points}/${maxPoints} poin`}</title>
+              <title>{`${item.name}: ${count} tugas aktif`}</title>
 
-              {/* Batang Kiri: Kapasitas (Arsir Diagonal) */}
               <rect
-                x={leftX}
-                y={baselineY - capH}
+                x={barX}
+                y={baselineY - barH}
                 width={barWidth}
-                height={capH}
-                rx="4"
-                fill="url(#selaras-hatch)"
-                strokeWidth="1"
-                style={{ animationDelay: `${idx * 40}ms` }}
-                className="animate-bar-grow stroke-[#C8C9BE] dark:stroke-[#4A4A44]"
-              />
-
-              {/* Batang Kanan: Beban Aktual */}
-              <rect
-                x={rightX}
-                y={baselineY - actH}
-                width={barWidth}
-                height={actH}
-                rx="4"
-                style={{ animationDelay: `${idx * 40 + 60}ms` }}
+                height={barH}
+                rx="5"
+                style={{ animationDelay: `${idx * 45}ms` }}
                 className={`animate-bar-grow ${
-                  isOverload
-                    ? 'fill-[#BE123C] dark:fill-rose-500'
+                  count === 0
+                    ? 'fill-neutral-300 dark:fill-neutral-700'
                     : 'fill-[#1F1F1F] dark:fill-[#F6F7ED]'
                 }`}
               />
 
-              {/* Label nilai aktual di atas batang kanan */}
               <text
-                x={rightX + barWidth / 2}
-                y={baselineY - actH - 5}
+                x={centerX}
+                y={baselineY - barH - 6}
                 textAnchor="middle"
-                className={`text-[11px] font-semibold tabular-nums ${
-                  isOverload
-                    ? 'fill-[#BE123C] dark:fill-rose-400'
-                    : 'fill-[#1F1F1F] dark:fill-[#F6F7ED]'
-                }`}
+                className="fill-[#1F1F1F] text-[11px] font-semibold tabular-nums dark:fill-[#F6F7ED]"
               >
-                {points}p
+                {count}
               </text>
 
               <text
-                x={groupCenterX}
+                x={centerX}
                 y={baselineY + 16}
                 textAnchor="middle"
                 className="fill-neutral-600 text-[11px] font-medium dark:fill-neutral-400"

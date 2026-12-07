@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button } from './Primitives.jsx';
 
-// Tumpukan modal aktif agar tombol Esc & kunci scroll hanya berlaku pada lapisan teratas
 const openModalStack = [];
 
 export function Modal({

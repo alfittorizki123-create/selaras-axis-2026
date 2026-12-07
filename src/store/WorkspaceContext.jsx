@@ -1,30 +1,16 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useReducer,
-  useState,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { createSeedData } from '../data/seedData.js';
 import { generateId } from '../utils/format.js';
-import { getSmartRebalanceSuggestion, STATUS_META } from '../utils/workload.js';
 
-const STORAGE_KEY = 'selaras_workspace_v1';
+const STORAGE_KEY = 'selaras_v2_workspace';
 
-const DEFAULT_WALKTHROUGH = {
-  workloadTested: false,
-  memberFlowTested: false,
-  reviewTested: false,
-  reportTested: false,
-};
+const WorkspaceContext = createContext(null);
 
-function buildInitialState() {
+function loadInitialState() {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
       if (
         parsed &&
         Array.isArray(parsed.members) &&
@@ -33,20 +19,25 @@ function buildInitialState() {
         Array.isArray(parsed.tasks) &&
         Array.isArray(parsed.activities)
       ) {
-        const hasActiveUser = parsed.members.some((m) => m.id === parsed.activeUserId);
         return {
-          members: parsed.members,
-          projects: parsed.projects,
-          tasks: parsed.tasks,
-          activities: parsed.activities,
-          activeUserId: hasActiveUser ? parsed.activeUserId : parsed.members[0].id,
+          ...parsed,
+          tasks: parsed.tasks.map((t) => ({
+            ...t,
+            comments: Array.isArray(t.comments) ? t.comments : [],
+            subtasks: Array.isArray(t.subtasks) ? t.subtasks : [],
+          })),
+          invitations: Array.isArray(parsed.invitations) ? parsed.invitations : [],
+          readNotifKeysByUser:
+            parsed.readNotifKeysByUser && typeof parsed.readNotifKeysByUser === 'object'
+              ? parsed.readNotifKeysByUser
+              : {},
+          activeUserId: parsed.activeUserId || parsed.members[0].id,
           theme: parsed.theme === 'dark' ? 'dark' : 'light',
-          walkthrough: { ...DEFAULT_WALKTHROUGH, ...(parsed.walkthrough || {}) },
         };
       }
     }
   } catch {
-    // Jika storage rusak atau diblokir, lanjut muat data demo awal
+    // Fallback bersih ke seedData jika penyimpanan lokal tidak terbaca
   }
 
   const seed = createSeedData();
@@ -54,18 +45,17 @@ function buildInitialState() {
     ...seed,
     activeUserId: seed.members[0].id,
     theme: 'light',
-    walkthrough: { ...DEFAULT_WALKTHROUGH },
   };
 }
 
-function createActivity({ actorId, projectId = null, taskId = null, type, message }) {
+function createActivity({ actorId, projectId = null, taskId = null, targetMemberId = null, message }) {
   return {
     id: generateId('act'),
     timestamp: new Date().toISOString(),
     actorId,
     projectId,
     taskId,
-    type,
+    targetMemberId,
     message,
   };
 }
@@ -84,6 +74,15 @@ function workspaceReducer(state, action) {
         ...state,
         projects: [project, ...state.projects],
         activities: [activity, ...state.activities],
+      };
+    }
+
+    case 'UPDATE_PROJECT': {
+      const { projectId, updates, activity } = action.payload;
+      return {
+        ...state,
+        projects: state.projects.map((p) => (p.id === projectId ? { ...p, ...updates } : p)),
+        activities: activity ? [activity, ...state.activities] : state.activities,
       };
     }
 
@@ -106,27 +105,90 @@ function workspaceReducer(state, action) {
       };
     }
 
+    case 'UPDATE_MEMBER': {
+      const { memberId, updates, activity } = action.payload;
+      return {
+        ...state,
+        members: state.members.map((m) => (m.id === memberId ? { ...m, ...updates } : m)),
+        activities: activity ? [activity, ...state.activities] : state.activities,
+      };
+    }
+
+    case 'DELETE_MEMBER': {
+      const { memberId, fallbackAssigneeId, activity } = action.payload;
+      const nextReadMap = { ...(state.readNotifKeysByUser || {}) };
+      delete nextReadMap[memberId];
+      return {
+        ...state,
+        members: state.members.filter((m) => m.id !== memberId),
+        tasks: state.tasks.map((t) =>
+          t.assigneeId === memberId ? { ...t, assigneeId: fallbackAssigneeId } : t
+        ),
+        activeUserId: state.activeUserId === memberId ? fallbackAssigneeId : state.activeUserId,
+        readNotifKeysByUser: nextReadMap,
+        activities: activity ? [activity, ...state.activities] : state.activities,
+      };
+    }
+
+    case 'INVITE_MEMBER': {
+      const { invitation, activity } = action.payload;
+      return {
+        ...state,
+        invitations: [invitation, ...(state.invitations || [])],
+        activities: [activity, ...state.activities],
+      };
+    }
+
+    case 'ACCEPT_INVITATION': {
+      const { invitationId, member, activity, switchToMember } = action.payload;
+      return {
+        ...state,
+        members: [...state.members, member],
+        invitations: (state.invitations || []).filter((inv) => inv.id !== invitationId),
+        activeUserId: switchToMember ? member.id : state.activeUserId,
+        activities: [activity, ...state.activities],
+      };
+    }
+
+    case 'CANCEL_INVITATION': {
+      const { invitationId, activity } = action.payload;
+      return {
+        ...state,
+        invitations: (state.invitations || []).filter((inv) => inv.id !== invitationId),
+        activities: activity ? [activity, ...state.activities] : state.activities,
+      };
+    }
+
+    case 'MARK_NOTIFS_READ': {
+      const { userId, keys } = action.payload;
+      const existing = state.readNotifKeysByUser?.[userId] || [];
+      const merged = Array.from(new Set([...existing, ...keys])).slice(-120);
+      return {
+        ...state,
+        readNotifKeysByUser: {
+          ...(state.readNotifKeysByUser || {}),
+          [userId]: merged,
+        },
+      };
+    }
+
     case 'CREATE_TASK': {
       const { task, activity } = action.payload;
       return {
         ...state,
         tasks: [task, ...state.tasks],
         activities: [activity, ...state.activities],
-        walkthrough: { ...state.walkthrough, workloadTested: true },
       };
     }
 
     case 'UPDATE_TASK': {
-      const { taskId, updates, activity, walkthroughPatch } = action.payload;
+      const { taskId, updates, activity } = action.payload;
       return {
         ...state,
         tasks: state.tasks.map((t) =>
           t.id === taskId ? { ...t, ...updates, updatedAt: new Date().toISOString() } : t
         ),
         activities: activity ? [activity, ...state.activities] : state.activities,
-        walkthrough: walkthroughPatch
-          ? { ...state.walkthrough, ...walkthroughPatch }
-          : state.walkthrough,
       };
     }
 
@@ -139,32 +201,12 @@ function workspaceReducer(state, action) {
       };
     }
 
-    case 'MARK_WALKTHROUGH':
-      return {
-        ...state,
-        walkthrough: { ...state.walkthrough, ...action.patch },
-      };
-
     case 'RESET_DEMO': {
       const seed = createSeedData();
       return {
         ...seed,
         activeUserId: seed.members[0].id,
         theme: state.theme,
-        walkthrough: { ...DEFAULT_WALKTHROUGH },
-      };
-    }
-
-    case 'IMPORT_WORKSPACE': {
-      const { members, projects, tasks, activities } = action.payload;
-      const defaultLead = members.find((m) => m.role === 'lead') || members[0];
-      return {
-        ...state,
-        members,
-        projects,
-        tasks,
-        activities,
-        activeUserId: defaultLead.id,
       };
     }
 
@@ -173,69 +215,59 @@ function workspaceReducer(state, action) {
   }
 }
 
-const WorkspaceContext = createContext(null);
-
 export function WorkspaceProvider({ children }) {
-  const [state, dispatch] = useReducer(workspaceReducer, undefined, buildInitialState);
-  const [toasts, setToasts] = useState([]);
+  const [state, dispatch] = useReducer(workspaceReducer, undefined, loadInitialState);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [toasts, setToasts] = useState([]);
 
-  // Sinkronkan tema Light/Dark ke <html>
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', state.theme === 'dark');
-  }, [state.theme]);
-
-  // Simpan otomatis ke localStorage setiap ada perubahan
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Abaikan jika kuota storage penuh
+      // Abaikan jika penyimpanan penuh/private
     }
   }, [state]);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    if (state.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [state.theme]);
+
   const dismissToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const notify = useCallback(
-    (message, tone = 'info') => {
-      const id = generateId('toast');
-      setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
-      window.setTimeout(() => {
-        dismissToast(id);
-      }, 3600);
-    },
-    [dismissToast]
-  );
+  const notify = useCallback((message, tone = 'info') => {
+    const id = generateId('toast');
+    setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3400);
+  }, []);
 
   const activeUser = useMemo(
     () => state.members.find((m) => m.id === state.activeUserId) || state.members[0],
     [state.members, state.activeUserId]
   );
 
-  const isLead = activeUser?.role === 'lead';
-
-  const canEditTask = useCallback(
-    (task) => {
-      if (!task || !activeUser) return false;
-      return activeUser.role === 'lead' || task.assigneeId === activeUser.id;
-    },
-    [activeUser]
-  );
-
   const getMemberName = useCallback(
-    (id) => state.members.find((m) => m.id === id)?.name || 'Anggota',
+    (memberId) => state.members.find((m) => m.id === memberId)?.name || 'Anggota',
     [state.members]
   );
+
+  const openTaskDetail = useCallback((taskId) => setSelectedTaskId(taskId), []);
+  const closeTaskDetail = useCallback(() => setSelectedTaskId(null), []);
 
   const switchUser = useCallback(
     (memberId) => {
       const target = state.members.find((m) => m.id === memberId);
       if (!target) return;
       dispatch({ type: 'SWITCH_USER', memberId });
-      const roleLabel = target.role === 'lead' ? 'Team Lead' : 'Anggota Tim';
-      notify(`Beralih ke ${target.name} (${roleLabel})`, 'info');
+      notify(`Aktif sebagai ${target.name}`, 'info');
     },
     [state.members, notify]
   );
@@ -244,15 +276,8 @@ export function WorkspaceProvider({ children }) {
     dispatch({ type: 'TOGGLE_THEME' });
   }, []);
 
-  const openTaskDetail = useCallback((taskId) => setSelectedTaskId(taskId), []);
-  const closeTaskDetail = useCallback(() => setSelectedTaskId(null), []);
-
   const createProject = useCallback(
     ({ name, categoryTag, description, deadline }) => {
-      if (!isLead) {
-        notify('Khusus Team Lead — ganti peran di header untuk membuat proyek.', 'warning');
-        return { ok: false };
-      }
       const project = {
         id: generateId('p'),
         name: name.trim(),
@@ -264,112 +289,305 @@ export function WorkspaceProvider({ children }) {
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: project.id,
-        type: 'project',
         message: `${activeUser.name} membuat proyek baru "${project.name}".`,
       });
       dispatch({ type: 'CREATE_PROJECT', payload: { project, activity } });
       notify(`Proyek "${project.name}" berhasil dibuat.`, 'success');
       return { ok: true, project };
     },
-    [isLead, activeUser, notify]
+    [activeUser, notify]
+  );
+
+  const updateProject = useCallback(
+    (projectId, { name, categoryTag, description, deadline }) => {
+      const proj = state.projects.find((p) => p.id === projectId);
+      if (!proj) return { ok: false };
+      const updates = {
+        name: name.trim(),
+        categoryTag: (categoryTag || 'Umum').trim(),
+        description: (description || '').trim(),
+        deadline,
+      };
+      const activity = createActivity({
+        actorId: activeUser.id,
+        projectId,
+        message: `${activeUser.name} memperbarui proyek "${updates.name}".`,
+      });
+      dispatch({ type: 'UPDATE_PROJECT', payload: { projectId, updates, activity } });
+      notify(`Proyek "${updates.name}" berhasil diperbarui.`, 'success');
+      return { ok: true };
+    },
+    [state.projects, activeUser, notify]
   );
 
   const deleteProject = useCallback(
     (projectId) => {
-      if (!isLead) {
-        notify('Khusus Team Lead untuk menghapus proyek.', 'warning');
-        return;
-      }
-      const target = state.projects.find((p) => p.id === projectId);
-      if (!target) return;
-      const selectedTask = state.tasks.find((t) => t.id === selectedTaskId);
-      if (selectedTask?.projectId === projectId) {
-        setSelectedTaskId(null);
+      const proj = state.projects.find((p) => p.id === projectId);
+      if (!proj) return;
+      if (selectedTaskId) {
+        const selectedTask = state.tasks.find((t) => t.id === selectedTaskId);
+        if (selectedTask?.projectId === projectId) setSelectedTaskId(null);
       }
       const activity = createActivity({
         actorId: activeUser.id,
-        projectId,
-        type: 'project',
-        message: `${activeUser.name} menghapus proyek "${target.name}".`,
+        message: `${activeUser.name} menghapus proyek "${proj.name}".`,
       });
       dispatch({ type: 'DELETE_PROJECT', payload: { projectId, activity } });
-      notify(`Proyek "${target.name}" dihapus.`, 'info');
+      notify(`Proyek "${proj.name}" dihapus.`, 'info');
     },
-    [isLead, state.projects, state.tasks, selectedTaskId, activeUser, notify]
+    [state.projects, state.tasks, selectedTaskId, activeUser, notify]
   );
 
   const addMember = useCallback(
-    ({ name, title, role = 'member', capacityPoints = 8 }) => {
-      if (!isLead) {
-        notify('Khusus Team Lead untuk menambah anggota tim.', 'warning');
-        return { ok: false };
-      }
+    ({ name, title }) => {
       const member = {
         id: generateId('m'),
         name: name.trim(),
-        role: role === 'lead' ? 'lead' : 'member',
-        title: (title || 'Anggota Tim').trim(),
-        capacityPoints: Math.min(16, Math.max(4, Number(capacityPoints) || 8)),
+        title: title.trim(),
       };
       const activity = createActivity({
         actorId: activeUser.id,
-        type: 'member',
-        message: `${activeUser.name} menambahkan anggota baru: ${member.name} (${member.title}).`,
+        message: `${activeUser.name} menambahkan ${member.name} (${member.title}) ke tim.`,
       });
       dispatch({ type: 'ADD_MEMBER', payload: { member, activity } });
-      notify(`${member.name} ditambahkan ke tim & tersedia di Role Switcher.`, 'success');
+      notify(`${member.name} berhasil ditambahkan ke tim.`, 'success');
       return { ok: true, member };
     },
-    [isLead, activeUser, notify]
+    [activeUser, notify]
+  );
+
+  const updateMember = useCallback(
+    (memberId, { name, title, email }) => {
+      const target = state.members.find((m) => m.id === memberId);
+      if (!target) return { ok: false, error: 'Anggota tidak ditemukan.' };
+      const cleanEmail = (email || '').trim().toLowerCase();
+      if (cleanEmail) {
+        const dupMember = state.members.some(
+          (m) => m.id !== memberId && (m.email || '').trim().toLowerCase() === cleanEmail
+        );
+        if (dupMember) {
+          return { ok: false, error: 'Email tersebut sudah digunakan oleh anggota lain.' };
+        }
+        const dupInvite = (state.invitations || []).some(
+          (inv) => (inv.email || '').trim().toLowerCase() === cleanEmail
+        );
+        if (dupInvite) {
+          return { ok: false, error: 'Email tersebut sedang menunggu di daftar undangan.' };
+        }
+      }
+
+      const updates = {
+        name: name.trim(),
+        title: title.trim(),
+        email: cleanEmail,
+      };
+      const activity = createActivity({
+        actorId: activeUser.id,
+        targetMemberId: memberId,
+        message: `${activeUser.name} memperbarui profil anggota ${updates.name} (${updates.title}).`,
+      });
+      dispatch({ type: 'UPDATE_MEMBER', payload: { memberId, updates, activity } });
+      notify(`Profil ${updates.name} diperbarui.`, 'success');
+      return { ok: true };
+    },
+    [state.members, state.invitations, activeUser, notify]
+  );
+
+  const deleteMember = useCallback(
+    (memberId, fallbackAssigneeId) => {
+      if (state.members.length <= 1) {
+        notify('Minimal harus ada 1 anggota aktif di ruang kerja.', 'info');
+        return { ok: false };
+      }
+      const target = state.members.find((m) => m.id === memberId);
+      if (!target) return { ok: false };
+      const fallback =
+        state.members.find((m) => m.id === fallbackAssigneeId && m.id !== memberId) ||
+        state.members.find((m) => m.id !== memberId);
+      if (!fallback) return { ok: false };
+
+      const reassignedCount = state.tasks.filter((t) => t.assigneeId === memberId).length;
+      const actorId = activeUser.id === memberId ? fallback.id : activeUser.id;
+      const actorName = activeUser.id === memberId ? fallback.name : activeUser.name;
+      const activity = createActivity({
+        actorId,
+        targetMemberId: fallback.id,
+        message:
+          reassignedCount > 0
+            ? `${actorName} menghapus ${target.name} dari tim (${reassignedCount} tugas dialihkan ke ${fallback.name}).`
+            : `${actorName} menghapus ${target.name} dari tim.`,
+      });
+      dispatch({
+        type: 'DELETE_MEMBER',
+        payload: { memberId, fallbackAssigneeId: fallback.id, activity },
+      });
+      notify(
+        reassignedCount > 0
+          ? `${target.name} dihapus & ${reassignedCount} tugas dialihkan ke ${fallback.name}.`
+          : `${target.name} dihapus dari tim.`,
+        'info'
+      );
+      return { ok: true };
+    },
+    [state.members, state.tasks, activeUser, notify]
+  );
+
+  const inviteMember = useCallback(
+    ({ name, title, email }) => {
+      const cleanEmail = email.trim().toLowerCase();
+      const emailTakenByMember = state.members.some(
+        (m) => (m.email || '').trim().toLowerCase() === cleanEmail
+      );
+      if (emailTakenByMember) {
+        return { ok: false, error: 'Email tersebut sudah terdaftar sebagai anggota aktif.' };
+      }
+      const emailTakenByInvite = (state.invitations || []).some(
+        (inv) => (inv.email || '').trim().toLowerCase() === cleanEmail
+      );
+      if (emailTakenByInvite) {
+        return { ok: false, error: 'Undangan untuk email ini sudah terkirim dan menunggu.' };
+      }
+
+      const invitation = {
+        id: generateId('inv'),
+        token: `gabung-${Math.random().toString(36).slice(2, 8)}`,
+        name: name.trim(),
+        title: title.trim(),
+        email: cleanEmail,
+        invitedById: activeUser.id,
+        createdAt: new Date().toISOString(),
+      };
+      const activity = createActivity({
+        actorId: activeUser.id,
+        message: `${activeUser.name} mengundang ${invitation.name} (${invitation.email}) bergabung ke tim.`,
+      });
+      dispatch({ type: 'INVITE_MEMBER', payload: { invitation, activity } });
+      notify(`Undangan bergabung dibuat untuk ${invitation.name}.`, 'success');
+      return { ok: true, invitation };
+    },
+    [state.members, state.invitations, activeUser, notify]
+  );
+
+  const acceptInvitation = useCallback(
+    (inviteIdOrToken, { switchToMember = false } = {}) => {
+      const invitation = (state.invitations || []).find(
+        (inv) => inv.id === inviteIdOrToken || inv.token === inviteIdOrToken
+      );
+      if (!invitation) {
+        return { ok: false, error: 'Undangan tidak ditemukan atau sudah diterima sebelumnya.' };
+      }
+      const member = {
+        id: generateId('m'),
+        name: invitation.name,
+        title: invitation.title,
+        email: invitation.email,
+      };
+      const activity = createActivity({
+        actorId: switchToMember ? member.id : activeUser.id,
+        targetMemberId: member.id,
+        message: `${member.name} (${member.title}) menerima undangan dan bergabung ke tim.`,
+      });
+      dispatch({
+        type: 'ACCEPT_INVITATION',
+        payload: {
+          invitationId: invitation.id,
+          member,
+          activity,
+          switchToMember,
+        },
+      });
+      notify(
+        switchToMember
+          ? `Selamat datang, ${member.name}! Anda telah bergabung ke tim.`
+          : `${member.name} bergabung ke daftar anggota aktif.`,
+        'success'
+      );
+      return { ok: true, member };
+    },
+    [state.invitations, activeUser, notify]
+  );
+
+  const cancelInvitation = useCallback(
+    (invitationId) => {
+      const invitation = (state.invitations || []).find((inv) => inv.id === invitationId);
+      if (!invitation) return;
+      const activity = createActivity({
+        actorId: activeUser.id,
+        message: `${activeUser.name} membatalkan undangan untuk ${invitation.name}.`,
+      });
+      dispatch({
+        type: 'CANCEL_INVITATION',
+        payload: { invitationId, activity },
+      });
+      notify(`Undangan untuk ${invitation.name} dibatalkan.`, 'info');
+    },
+    [state.invitations, activeUser, notify]
   );
 
   const createTask = useCallback(
-    ({ projectId, title, description, weight, assigneeId, dueDate, subtasks = [], forcedOverload = false }) => {
-      if (!isLead) {
-        notify('Khusus Team Lead — ganti peran di header untuk membuat tugas.', 'warning');
-        return { ok: false };
-      }
-      const now = new Date().toISOString();
+    ({ projectId, title, description, assigneeId, dueDate }) => {
       const task = {
         id: generateId('t'),
         projectId,
         title: title.trim(),
         description: (description || '').trim(),
-        status: 'todo',
-        weight: Number(weight) || 2,
+        status: 'active',
         assigneeId,
         dueDate,
-        isBlocked: false,
-        blockerReason: '',
-        subtasks: subtasks
-          .filter((s) => s.trim())
-          .map((s) => ({ id: generateId('st'), title: s.trim(), done: false })),
+        subtasks: [],
         comments: [],
-        createdAt: now,
-        updatedAt: now,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       };
       const assigneeName = getMemberName(assigneeId);
-      const overloadNote = forcedOverload ? ' (dilanjutkan meski berstatus Overload)' : '';
       const activity = createActivity({
         actorId: activeUser.id,
         projectId,
         taskId: task.id,
-        type: 'assign',
-        message: `${activeUser.name} menugaskan "${task.title}" kepada ${assigneeName}${overloadNote}.`,
+        targetMemberId: assigneeId,
+        message: `${activeUser.name} menambahkan tugas "${task.title}" untuk ${assigneeName}.`,
       });
       dispatch({ type: 'CREATE_TASK', payload: { task, activity } });
       notify(`Tugas "${task.title}" ditugaskan ke ${assigneeName}.`, 'success');
       return { ok: true, task };
     },
-    [isLead, activeUser, getMemberName, notify]
+    [activeUser, getMemberName, notify]
+  );
+
+  const updateTaskInfo = useCallback(
+    (taskId, { projectId, title, description, assigneeId, dueDate }) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return { ok: false };
+
+      const activity = createActivity({
+        actorId: activeUser.id,
+        projectId: projectId || task.projectId,
+        taskId: task.id,
+        message: `${activeUser.name} memperbarui detail tugas "${title.trim()}".`,
+      });
+
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: {
+            projectId,
+            title: title.trim(),
+            description: (description || '').trim(),
+            assigneeId,
+            dueDate,
+          },
+          activity,
+        },
+      });
+      notify('Detail tugas diperbarui.', 'success');
+      return { ok: true };
+    },
+    [state.tasks, activeUser, notify]
   );
 
   const deleteTask = useCallback(
     (taskId) => {
-      if (!isLead) {
-        notify('Khusus Team Lead untuk menghapus tugas.', 'warning');
-        return;
-      }
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return;
       if (selectedTaskId === taskId) setSelectedTaskId(null);
@@ -377,323 +595,113 @@ export function WorkspaceProvider({ children }) {
         actorId: activeUser.id,
         projectId: task.projectId,
         taskId,
-        type: 'status',
         message: `${activeUser.name} menghapus tugas "${task.title}".`,
       });
       dispatch({ type: 'DELETE_TASK', payload: { taskId, activity } });
       notify(`Tugas "${task.title}" dihapus.`, 'info');
     },
-    [isLead, state.tasks, selectedTaskId, activeUser, notify]
+    [state.tasks, selectedTaskId, activeUser, notify]
   );
 
-  const reassignTask = useCallback(
-    (taskId, newAssigneeId, isSmartRebalance = false) => {
-      if (!isLead) {
-        notify('Khusus Team Lead — ganti peran di header untuk mengalihkan tugas.', 'warning');
-        return { ok: false };
-      }
+  const setTaskStatus = useCallback(
+    (taskId, nextStatus) => {
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task || task.assigneeId === newAssigneeId) return { ok: false };
-
-      const oldName = getMemberName(task.assigneeId);
-      const newName = getMemberName(newAssigneeId);
+      if (!task || task.status === nextStatus) return;
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: task.projectId,
         taskId: task.id,
-        type: isSmartRebalance ? 'rebalance' : 'assign',
-        message: isSmartRebalance
-          ? `${activeUser.name} menerapkan Smart Rebalance: mengalihkan "${task.title}" dari ${oldName} ke ${newName}.`
-          : `${activeUser.name} mengalihkan tugas "${task.title}" dari ${oldName} ke ${newName}.`,
+        message:
+          nextStatus === 'done'
+            ? `${activeUser.name} menyelesaikan tugas "${task.title}".`
+            : `${activeUser.name} mengaktifkan kembali tugas "${task.title}".`,
       });
-
       dispatch({
         type: 'UPDATE_TASK',
         payload: {
           taskId,
-          updates: { assigneeId: newAssigneeId },
+          updates: { status: nextStatus },
           activity,
-          walkthroughPatch: { workloadTested: true },
         },
       });
       notify(
-        isSmartRebalance
-          ? `Smart Rebalance diterapkan! "${task.title}" dialihkan ke ${newName}.`
-          : `Tugas dialihkan dari ${oldName} ke ${newName}.`,
-        'success'
+        nextStatus === 'done'
+          ? `Tugas "${task.title}" ditandai Selesai.`
+          : `Tugas "${task.title}" kembali Aktif.`,
+        nextStatus === 'done' ? 'success' : 'info'
       );
-      return { ok: true };
     },
-    [isLead, state.tasks, activeUser, getMemberName, notify]
+    [state.tasks, activeUser, notify]
   );
 
-  const applySmartRebalance = useCallback(() => {
-    if (!isLead) {
-      notify('Khusus Team Lead — ganti peran ke Nadia Pratama untuk menerapkan saran.', 'warning');
-      return { ok: false };
-    }
-    const suggestion = getSmartRebalanceSuggestion(state.members, state.tasks);
-    if (!suggestion) {
-      notify('Beban kerja seluruh tim sudah seimbang.', 'info');
-      return { ok: false };
-    }
-    return reassignTask(suggestion.task.id, suggestion.toMember.id, true);
-  }, [isLead, state.members, state.tasks, reassignTask, notify]);
-
-  const moveTaskStatus = useCallback(
-    (taskId, newStatus) => {
+  const reassignTask = useCallback(
+    (taskId, newAssigneeId, reason = '') => {
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task || task.status === newStatus) return { ok: false };
+      if (!task || task.assigneeId === newAssigneeId) return { ok: false };
+      const oldName = getMemberName(task.assigneeId);
+      const newName = getMemberName(newAssigneeId);
+      const cleanReason = reason.trim();
 
-      if (!canEditTask(task)) {
-        const owner = getMemberName(task.assigneeId);
-        notify(
-          `Tugas ini milik ${owner}. Beralih ke akun ${owner} atau Team Lead untuk mengubah status.`,
-          'warning'
-        );
-        return { ok: false };
-      }
+      const nextComments = cleanReason
+        ? [
+            ...(Array.isArray(task.comments) ? task.comments : []),
+            {
+              id: generateId('cmt'),
+              authorId: activeUser.id,
+              text: `[Pengalihan dari ${oldName} ke ${newName}] ${cleanReason}`,
+              createdAt: new Date().toISOString(),
+            },
+          ]
+        : Array.isArray(task.comments)
+          ? task.comments
+          : [];
 
-      if (!isLead && newStatus === 'done') {
-        notify(
-          'Hanya Team Lead yang dapat menyetujui tugas ke Selesai — ajukan ke Perlu Review atau ganti peran di header.',
-          'warning'
-        );
-        return { ok: false };
-      }
-
-      const updates = { status: newStatus };
-      if (newStatus === 'done') {
-        updates.isBlocked = false;
-        updates.blockerReason = '';
-      }
-
-      const type =
-        newStatus === 'in_review'
-          ? 'review_submit'
-          : newStatus === 'done'
-            ? 'approve'
-            : 'status';
-
-      const statusLabel = STATUS_META[newStatus]?.label || newStatus;
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: task.projectId,
         taskId: task.id,
-        type,
-        message:
-          newStatus === 'in_review'
-            ? `${activeUser.name} mengajukan tugas "${task.title}" ke tahap Perlu Review.`
-            : newStatus === 'done'
-              ? `${activeUser.name} menyetujui tugas "${task.title}" menjadi Selesai.`
-              : `${activeUser.name} memindahkan "${task.title}" ke status ${statusLabel}.`,
-      });
-
-      const walkthroughPatch =
-        newStatus === 'in_review' && !isLead
-          ? { memberFlowTested: true }
-          : newStatus === 'done' && isLead
-            ? { reviewTested: true }
-            : null;
-
-      dispatch({
-        type: 'UPDATE_TASK',
-        payload: { taskId, updates, activity, walkthroughPatch },
-      });
-      notify(`Status "${task.title}" diperbarui ke ${statusLabel}.`, 'success');
-      return { ok: true };
-    },
-    [state.tasks, canEditTask, isLead, activeUser, getMemberName, notify]
-  );
-
-  const approveTask = useCallback(
-    (taskId) => {
-      if (!isLead) {
-        notify('Hanya Team Lead yang dapat menyetujui tugas.', 'warning');
-        return { ok: false };
-      }
-      return moveTaskStatus(taskId, 'done');
-    },
-    [isLead, moveTaskStatus, notify]
-  );
-
-  const requestRevision = useCallback(
-    (taskId, note) => {
-      if (!isLead) {
-        notify('Hanya Team Lead yang dapat meminta revisi.', 'warning');
-        return { ok: false };
-      }
-      const cleanNote = (note || '').trim();
-      if (cleanNote.length < 5) {
-        return { ok: false, error: 'Catatan revisi wajib diisi minimal 5 karakter.' };
-      }
-      const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return { ok: false };
-
-      const comment = {
-        id: generateId('c'),
-        authorId: activeUser.id,
-        text: `Permintaan Revisi: ${cleanNote}`,
-        type: 'revision',
-        createdAt: new Date().toISOString(),
-      };
-      const activity = createActivity({
-        actorId: activeUser.id,
-        projectId: task.projectId,
-        taskId: task.id,
-        type: 'revision',
-        message: `${activeUser.name} meminta revisi pada "${task.title}" (${cleanNote}).`,
-      });
-
-      dispatch({
-        type: 'UPDATE_TASK',
-        payload: {
-          taskId,
-          updates: {
-            status: 'in_progress',
-            comments: [...task.comments, comment],
-          },
-          activity,
-          walkthroughPatch: { reviewTested: true },
-        },
-      });
-      notify(`Revisi dikirim untuk "${task.title}". Status kembali ke Dikerjakan.`, 'warning');
-      return { ok: true };
-    },
-    [isLead, state.tasks, activeUser, notify]
-  );
-
-  const setBlocker = useCallback(
-    (taskId, reason) => {
-      const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return { ok: false };
-      if (!canEditTask(task)) {
-        notify('Hanya pemilik tugas atau Team Lead yang dapat menandai Blocker.', 'warning');
-        return { ok: false };
-      }
-      const cleanReason = (reason || '').trim();
-      if (cleanReason.length < 5) {
-        return { ok: false, error: 'Alasan kendala (Blocker) wajib diisi minimal 5 karakter.' };
-      }
-
-      const comment = {
-        id: generateId('c'),
-        authorId: activeUser.id,
-        text: `Ditandai Blocker: ${cleanReason}`,
-        type: 'blocker',
-        createdAt: new Date().toISOString(),
-      };
-      const activity = createActivity({
-        actorId: activeUser.id,
-        projectId: task.projectId,
-        taskId: task.id,
-        type: 'blocker',
-        message: `${activeUser.name} menandai Blocker pada "${task.title}" (${cleanReason}).`,
-      });
-
-      dispatch({
-        type: 'UPDATE_TASK',
-        payload: {
-          taskId,
-          updates: {
-            isBlocked: true,
-            blockerReason: cleanReason,
-            comments: [...task.comments, comment],
-          },
-          activity,
-          walkthroughPatch: !isLead ? { memberFlowTested: true } : null,
-        },
-      });
-      notify(`Blocker dicatat dan langsung tampil di Radar Dashboard.`, 'warning');
-      return { ok: true };
-    },
-    [state.tasks, canEditTask, activeUser, isLead, notify]
-  );
-
-  const resolveBlocker = useCallback(
-    (taskId) => {
-      const task = state.tasks.find((t) => t.id === taskId);
-      if (!task || !canEditTask(task)) {
-        notify('Hanya pemilik tugas atau Team Lead yang dapat menyelesaikan Blocker.', 'warning');
-        return { ok: false };
-      }
-      const activity = createActivity({
-        actorId: activeUser.id,
-        projectId: task.projectId,
-        taskId: task.id,
-        type: 'blocker',
-        message: `${activeUser.name} menyatakan kendala (Blocker) pada "${task.title}" telah teratasi.`,
+        targetMemberId: newAssigneeId,
+        message: cleanReason
+          ? `${activeUser.name} mengalihkan "${task.title}" dari ${oldName} ke ${newName} — Alasan: ${cleanReason}.`
+          : `${activeUser.name} mengalihkan "${task.title}" dari ${oldName} ke ${newName}.`,
       });
       dispatch({
         type: 'UPDATE_TASK',
         payload: {
           taskId,
-          updates: { isBlocked: false, blockerReason: '' },
+          updates: { assigneeId: newAssigneeId, comments: nextComments },
           activity,
         },
       });
-      notify(`Blocker pada "${task.title}" ditandai teratasi.`, 'success');
+      notify(`Tugas dialihkan dari ${oldName} ke ${newName}.`, 'info');
       return { ok: true };
     },
-    [state.tasks, canEditTask, activeUser, notify]
-  );
-
-  const toggleSubtask = useCallback(
-    (taskId, subtaskId) => {
-      const task = state.tasks.find((t) => t.id === taskId);
-      if (!task) return;
-      if (!canEditTask(task)) {
-        notify('Hanya pemilik tugas atau Team Lead yang dapat mencentang subtask.', 'warning');
-        return;
-      }
-      const updated = task.subtasks.map((st) =>
-        st.id === subtaskId ? { ...st, done: !st.done } : st
-      );
-      dispatch({
-        type: 'UPDATE_TASK',
-        payload: { taskId, updates: { subtasks: updated }, activity: null },
-      });
-    },
-    [state.tasks, canEditTask, notify]
-  );
-
-  const addSubtask = useCallback(
-    (taskId, title) => {
-      const task = state.tasks.find((t) => t.id === taskId);
-      if (!task || !canEditTask(task)) return { ok: false };
-      const clean = (title || '').trim();
-      if (clean.length < 2) return { ok: false };
-      const next = [...task.subtasks, { id: generateId('st'), title: clean, done: false }];
-      dispatch({
-        type: 'UPDATE_TASK',
-        payload: { taskId, updates: { subtasks: next }, activity: null },
-      });
-      return { ok: true };
-    },
-    [state.tasks, canEditTask]
+    [state.tasks, activeUser, getMemberName, notify]
   );
 
   const addComment = useCallback(
     (taskId, text) => {
-      const task = state.tasks.find((t) => t.id === taskId);
-      const clean = (text || '').trim();
-      if (!task || clean.length < 2) {
+      const cleaned = text.trim();
+      if (cleaned.length < 2) {
         return { ok: false, error: 'Komentar minimal 2 karakter.' };
       }
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return { ok: false };
+
       const comment = {
-        id: generateId('c'),
+        id: generateId('cmt'),
         authorId: activeUser.id,
-        text: clean,
-        type: 'comment',
+        text: cleaned,
         createdAt: new Date().toISOString(),
       };
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: task.projectId,
         taskId: task.id,
-        type: 'status',
-        message: `${activeUser.name} mengomentari tugas "${task.title}".`,
+        targetMemberId: task.assigneeId,
+        message: `${activeUser.name} menulis komentar pada "${task.title}".`,
       });
+
       dispatch({
         type: 'UPDATE_TASK',
         payload: {
@@ -702,91 +710,126 @@ export function WorkspaceProvider({ children }) {
           activity,
         },
       });
-      notify('Komentar berhasil ditambahkan.', 'success');
+      notify('Komentar terkirim.', 'success');
       return { ok: true };
     },
     [state.tasks, activeUser, notify]
   );
 
-  const markReportTested = useCallback(() => {
-    dispatch({ type: 'MARK_WALKTHROUGH', patch: { reportTested: true } });
-  }, []);
+  const addSubtask = useCallback(
+    (taskId, text) => {
+      const cleaned = text.trim();
+      if (cleaned.length < 2) {
+        return { ok: false, error: 'Langkah sub-tugas minimal 2 karakter.' };
+      }
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return { ok: false };
+
+      const currentSubtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+      const nextSubtask = {
+        id: generateId('sub'),
+        text: cleaned,
+        done: false,
+      };
+      const activity = createActivity({
+        actorId: activeUser.id,
+        projectId: task.projectId,
+        taskId: task.id,
+        targetMemberId: task.assigneeId,
+        message: `${activeUser.name} menambahkan sub-tugas "${cleaned}" pada "${task.title}".`,
+      });
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: { subtasks: [...currentSubtasks, nextSubtask] },
+          activity,
+        },
+      });
+      notify('Sub-tugas ditambahkan.', 'success');
+      return { ok: true };
+    },
+    [state.tasks, activeUser, notify]
+  );
+
+  const toggleSubtask = useCallback(
+    (taskId, subtaskId) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      const currentSubtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+      const target = currentSubtasks.find((s) => s.id === subtaskId);
+      if (!target) return;
+
+      const updatedSubtasks = currentSubtasks.map((s) =>
+        s.id === subtaskId ? { ...s, done: !s.done } : s
+      );
+      const doneCount = updatedSubtasks.filter((s) => s.done).length;
+      const activity =
+        !target.done && doneCount === updatedSubtasks.length
+          ? createActivity({
+              actorId: activeUser.id,
+              projectId: task.projectId,
+              taskId: task.id,
+              targetMemberId: task.assigneeId,
+              message: `${activeUser.name} menuntaskan seluruh sub-tugas (${doneCount}/${updatedSubtasks.length}) pada "${task.title}".`,
+            })
+          : null;
+
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: { subtasks: updatedSubtasks },
+          activity,
+        },
+      });
+    },
+    [state.tasks, activeUser]
+  );
+
+  const deleteSubtask = useCallback(
+    (taskId, subtaskId) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      const currentSubtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: { subtasks: currentSubtasks.filter((s) => s.id !== subtaskId) },
+          activity: null,
+        },
+      });
+    },
+    [state.tasks]
+  );
+
+  const markNotificationRead = useCallback(
+    (key) => {
+      if (!key || !activeUser?.id) return;
+      dispatch({ type: 'MARK_NOTIFS_READ', payload: { userId: activeUser.id, keys: [key] } });
+    },
+    [activeUser?.id]
+  );
+
+  const markAllNotificationsRead = useCallback(
+    (keys) => {
+      if (!Array.isArray(keys) || keys.length === 0 || !activeUser?.id) return;
+      dispatch({ type: 'MARK_NOTIFS_READ', payload: { userId: activeUser.id, keys } });
+    },
+    [activeUser?.id]
+  );
 
   const resetDemoData = useCallback(() => {
     setSelectedTaskId(null);
     dispatch({ type: 'RESET_DEMO' });
-    notify('Data demo berhasil dikembalikan ke kondisi awal.', 'success');
+    notify('Data demo dikembalikan ke kondisi awal.', 'success');
   }, [notify]);
-
-  const exportWorkspaceJSON = useCallback(() => {
-    return JSON.stringify(
-      {
-        app: 'SELARAS',
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        data: {
-          members: state.members,
-          projects: state.projects,
-          tasks: state.tasks,
-          activities: state.activities,
-        },
-      },
-      null,
-      2
-    );
-  }, [state.members, state.projects, state.tasks, state.activities]);
-
-  const importWorkspaceJSON = useCallback(
-    (rawText) => {
-      try {
-        const parsed = JSON.parse(rawText);
-        const source = parsed?.data || parsed;
-        if (
-          !source ||
-          !Array.isArray(source.members) ||
-          source.members.length === 0 ||
-          !Array.isArray(source.projects) ||
-          !Array.isArray(source.tasks) ||
-          !Array.isArray(source.activities)
-        ) {
-          return {
-            ok: false,
-            error: 'Format JSON tidak valid. Pastikan file berasal dari ekspor SELARAS.',
-          };
-        }
-        const validMembers = source.members.every((m) => m.id && m.name && m.role);
-        const validTasks = source.tasks.every((t) => t.id && t.title && t.status);
-        if (!validMembers || !validTasks) {
-          return {
-            ok: false,
-            error: 'Isi data anggota atau tugas tidak lengkap. Restore dibatalkan agar data aman.',
-          };
-        }
-        setSelectedTaskId(null);
-        dispatch({ type: 'IMPORT_WORKSPACE', payload: source });
-        notify('Backup data JSON berhasil dipulihkan!', 'success');
-        return { ok: true };
-      } catch {
-        return {
-          ok: false,
-          error: 'File gagal dibaca sebagai JSON. Periksa kembali file backup Anda.',
-        };
-      }
-    },
-    [notify]
-  );
-
-  const walkthroughCount = useMemo(
-    () => Object.values(state.walkthrough).filter(Boolean).length,
-    [state.walkthrough]
-  );
 
   const value = useMemo(
     () => ({
       ...state,
       activeUser,
-      isLead,
-      canEditTask,
       getMemberName,
       toasts,
       dismissToast,
@@ -794,34 +837,33 @@ export function WorkspaceProvider({ children }) {
       selectedTaskId,
       openTaskDetail,
       closeTaskDetail,
-      walkthroughCount,
       switchUser,
       toggleTheme,
       createProject,
+      updateProject,
       deleteProject,
       addMember,
+      updateMember,
+      deleteMember,
+      inviteMember,
+      acceptInvitation,
+      cancelInvitation,
       createTask,
+      updateTaskInfo,
       deleteTask,
+      setTaskStatus,
       reassignTask,
-      applySmartRebalance,
-      moveTaskStatus,
-      approveTask,
-      requestRevision,
-      setBlocker,
-      resolveBlocker,
-      toggleSubtask,
-      addSubtask,
       addComment,
-      markReportTested,
+      addSubtask,
+      toggleSubtask,
+      deleteSubtask,
+      markNotificationRead,
+      markAllNotificationsRead,
       resetDemoData,
-      exportWorkspaceJSON,
-      importWorkspaceJSON,
     }),
     [
       state,
       activeUser,
-      isLead,
-      canEditTask,
       getMemberName,
       toasts,
       dismissToast,
@@ -829,28 +871,29 @@ export function WorkspaceProvider({ children }) {
       selectedTaskId,
       openTaskDetail,
       closeTaskDetail,
-      walkthroughCount,
       switchUser,
       toggleTheme,
       createProject,
+      updateProject,
       deleteProject,
       addMember,
+      updateMember,
+      deleteMember,
+      inviteMember,
+      acceptInvitation,
+      cancelInvitation,
       createTask,
+      updateTaskInfo,
       deleteTask,
+      setTaskStatus,
       reassignTask,
-      applySmartRebalance,
-      moveTaskStatus,
-      approveTask,
-      requestRevision,
-      setBlocker,
-      resolveBlocker,
-      toggleSubtask,
-      addSubtask,
       addComment,
-      markReportTested,
+      addSubtask,
+      toggleSubtask,
+      deleteSubtask,
+      markNotificationRead,
+      markAllNotificationsRead,
       resetDemoData,
-      exportWorkspaceJSON,
-      importWorkspaceJSON,
     ]
   );
 

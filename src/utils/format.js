@@ -1,39 +1,44 @@
-export function offsetDate(days = 0) {
+const MONTHS_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+const MONTHS_FULL_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+export function offsetDate(daysFromToday = 0) {
   const d = new Date();
-  d.setDate(d.getDate() + days);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
+  d.setDate(d.getDate() + daysFromToday);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+  return `${y}-${m}-${day}`;
 }
 
 export function offsetTimestamp(hoursAgo = 0) {
-  const d = new Date(Date.now() - hoursAgo * 60 * 60 * 1000);
-  return d.toISOString();
-}
-
-export function formatDateID(dateStr) {
-  if (!dateStr) return '-';
-  const [y, m, d] = dateStr.split('-').map(Number);
-  if (!y || !m || !d) return dateStr;
-  const date = new Date(y, m - 1, d);
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date);
-}
-
-export function formatDateTimeID(isoStr) {
-  if (!isoStr) return '-';
-  const date = new Date(isoStr);
-  if (Number.isNaN(date.getTime())) return isoStr;
-  return new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(date);
+  return new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
 }
 
 export function isOverdue(dueDate, status) {
@@ -41,18 +46,42 @@ export function isOverdue(dueDate, status) {
   return dueDate < offsetDate(0);
 }
 
-export function isDueSoon(dueDate, status) {
+export function isDueSoon(dueDate, status, withinDays = 3) {
   if (!dueDate || status === 'done') return false;
   const today = offsetDate(0);
-  const soon = offsetDate(2);
-  return dueDate >= today && dueDate <= soon;
+  const limit = offsetDate(withinDays);
+  return dueDate >= today && dueDate <= limit;
+}
+
+export function formatMonthYearID(year, monthIndex) {
+  return `${MONTHS_FULL_ID[monthIndex] || ''} ${year}`.trim();
+}
+
+export function formatDateID(isoDate) {
+  if (!isoDate) return '-';
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  const [y, m, d] = parts;
+  const monthIdx = Number(m) - 1;
+  return `${Number(d)} ${MONTHS_ID[monthIdx] || m} ${y}`;
+}
+
+export function formatDateTimeID(isoTimestamp) {
+  if (!isoTimestamp) return '-';
+  const d = new Date(isoTimestamp);
+  if (Number.isNaN(d.getTime())) return isoTimestamp;
+  const day = d.getDate();
+  const month = MONTHS_ID[d.getMonth()];
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${day} ${month}, ${hh}.${mm}`;
 }
 
 export function getInitials(name = '') {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'TM';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
 export function generateId(prefix = 'id') {

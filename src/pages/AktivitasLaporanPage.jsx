@@ -1,0 +1,594 @@
+import { useMemo, useState } from 'react';
+import {
+  Activity,
+  Check,
+  Clock,
+  Copy,
+  Download,
+  FileText,
+  FolderKanban,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
+import { useWorkspace } from '../store/WorkspaceContext.jsx';
+import { formatDateID, formatDateTimeID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
+import { buildTeamSummary } from '../utils/summary.js';
+import { buildLaporanXlsxBytes } from '../utils/xlsxExport.js';
+import {
+  Avatar,
+  Button,
+  Card,
+  EmptyState,
+  OverdueBadge,
+  ProgressBar,
+  StatusBadge,
+} from '../components/ui/Primitives.jsx';
+
+export function AktivitasLaporanPage() {
+  const { projects, members, tasks, activities, openTaskDetail, notify } = useWorkspace();
+
+  const [activeTab, setActiveTab] = useState('laporan'); // 'laporan' | 'linimasa'
+  const [reportScope, setReportScope] = useState('all');
+  const [copied, setCopied] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [projectFilter, setProjectFilter] = useState('all');
+  const [actorFilter, setActorFilter] = useState('all');
+
+  const validReportScope =
+    reportScope === 'all' || projects.some((p) => p.id === reportScope) ? reportScope : 'all';
+
+  const summary = useMemo(
+    () =>
+      buildTeamSummary({
+        projects,
+        members,
+        tasks,
+        selectedProjectId: validReportScope,
+      }),
+    [projects, members, tasks, validReportScope]
+  );
+
+  const memberMap = useMemo(() => {
+    const map = new Map();
+    members.forEach((m) => map.set(m.id, m));
+    return map;
+  }, [members]);
+
+  const projectMap = useMemo(() => {
+    const map = new Map();
+    projects.forEach((p) => map.set(p.id, p));
+    return map;
+  }, [projects]);
+
+  const taskIdSet = useMemo(() => new Set(tasks.map((t) => t.id)), [tasks]);
+
+  const scopedTasks = useMemo(
+    () =>
+      validReportScope === 'all'
+        ? tasks
+        : tasks.filter((t) => t.projectId === validReportScope),
+    [tasks, validReportScope]
+  );
+
+  const filteredActivities = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return activities.filter((act) => {
+      if (projectFilter !== 'all' && act.projectId !== projectFilter) return false;
+      if (actorFilter !== 'all' && act.actorId !== actorFilter) return false;
+      if (q && !act.message.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [activities, projectFilter, actorFilter, searchQuery]);
+
+  const hasActiveFilter =
+    searchQuery.trim() !== '' || projectFilter !== 'all' || actorFilter !== 'all';
+
+  const resetFilters = () => {
+    setSearchQuery('');
+    setProjectFilter('all');
+    setActorFilter('all');
+  };
+
+  const handleCopySummary = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(summary.plainText);
+      } else {
+        throw new Error('Clipboard API tidak tersedia');
+      }
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = summary.plainText;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+
+    setCopied(true);
+    notify('Ringkasan tim disalin ke clipboard.', 'success');
+    window.setTimeout(() => setCopied(false), 2400);
+  };
+
+  const handleDownloadExcel = () => {
+    const xlsxBytes = buildLaporanXlsxBytes({
+      projects,
+      members,
+      tasks,
+      selectedProjectId: validReportScope,
+    });
+    const scopeSlug =
+      validReportScope === 'all'
+        ? 'semua-proyek'
+        : (projectMap.get(validReportScope)?.name || 'proyek')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '') || 'proyek';
+
+    const blob = new Blob([xlsxBytes], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `selaras-laporan-${scopeSlug}-${offsetDate(0)}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    notify('File Excel (.xlsx) bertabel rapi berhasil diunduh.', 'success');
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header Halaman + Tab Switcher */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+            Aktivitas &amp; Laporan
+          </h2>
+          <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
+            Rekap progres otomatis siap bagikan serta catatan seluruh aktivitas tim.
+          </p>
+        </div>
+
+        <div
+          className="inline-flex self-start rounded-xl border border-neutral-200 bg-white p-1 sm:self-auto dark:border-neutral-800 dark:bg-[#191918]"
+          role="tablist"
+          aria-label="Pilih tampilan Aktivitas dan Laporan"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'laporan'}
+            onClick={() => setActiveTab('laporan')}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs transition cursor-pointer ${
+              activeTab === 'laporan'
+                ? 'bg-[#1F1F1F] font-semibold text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
+                : 'font-medium text-neutral-600 hover:text-[#1F1F1F] dark:text-neutral-300'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Laporan Progres</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'linimasa'}
+            onClick={() => setActiveTab('linimasa')}
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs transition cursor-pointer ${
+              activeTab === 'linimasa'
+                ? 'bg-[#1F1F1F] font-semibold text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
+                : 'font-medium text-neutral-600 hover:text-[#1F1F1F] dark:text-neutral-300'
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Linimasa Aktivitas ({activities.length})</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tab 1: Laporan Progres */}
+      {activeTab === 'laporan' && (
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="min-w-0 flex-1">
+              <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                Ringkasan Progres Tim
+              </h3>
+              <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
+                Pilih proyek lalu salin ringkasan ke grup rapat atau unduh laporan bertabel sebagai file Excel (.xlsx).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap xl:shrink-0">
+              <label htmlFor="v2-report-scope" className="sr-only">
+                Pilih cakupan proyek laporan
+              </label>
+              <select
+                id="v2-report-scope"
+                value={validReportScope}
+                onChange={(e) => setReportScope(e.target.value)}
+                className="min-h-11 w-full truncate rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-[#1F1F1F] sm:w-[195px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              >
+                <option value="all">Semua Proyek ({projects.length})</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+
+              <Button
+                variant="secondary"
+                onClick={handleCopySummary}
+                className="flex-1 whitespace-nowrap sm:flex-none"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-[#15803D] dark:text-emerald-400" aria-hidden="true" />
+                    <span>Tersalin!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                    <span>Salin Ringkasan</span>
+                  </>
+                )}
+              </Button>
+
+              <Button
+                onClick={handleDownloadExcel}
+                className="flex-1 whitespace-nowrap sm:flex-none"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>Unduh Excel (.xlsx)</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 border-y border-neutral-200/90 dark:border-neutral-800 lg:grid-cols-4 lg:divide-x lg:divide-neutral-200/90 dark:lg:divide-neutral-800">
+            <div className="border-r border-b border-neutral-200/90 py-3.5 pr-3 dark:border-neutral-800 lg:border-r-0 lg:border-b-0 lg:pr-4">
+              <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Tugas Selesai</p>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="text-xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  {summary.stats.percent}%
+                </span>
+                <span className="text-xs font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                  ({summary.stats.done}/{summary.stats.total})
+                </span>
+              </div>
+              <div className="mt-2">
+                <ProgressBar percent={summary.stats.percent} label="Persentase selesai" />
+              </div>
+            </div>
+
+            <div className="border-b border-neutral-200/90 py-3.5 pl-3 dark:border-neutral-800 lg:border-b-0 lg:px-4">
+              <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Tugas Aktif</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                {summary.stats.active}
+              </p>
+              <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">Sedang berjalan</p>
+            </div>
+
+            <div className="border-r border-neutral-200/90 py-3.5 pr-3 dark:border-neutral-800 lg:border-r-0 lg:px-4">
+              <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Lewat Tenggat</p>
+              <p
+                className={`mt-1 text-xl font-bold tabular-nums ${
+                  summary.stats.overdueCount > 0
+                    ? 'text-[#BE123C] dark:text-rose-400'
+                    : 'text-[#15803D] dark:text-emerald-400'
+                }`}
+              >
+                {summary.stats.overdueCount}
+              </p>
+              <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                {summary.stats.overdueCount > 0 ? 'Perlu perhatian' : 'Semua tepat waktu'}
+              </p>
+            </div>
+
+            <div className="py-3.5 pl-3 lg:pl-4">
+              <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Cakupan Proyek</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                {summary.stats.projectCount}
+              </p>
+              <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                Proyek dalam laporan
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-neutral-200/90 bg-[#F6F7ED] p-4 dark:border-neutral-800 dark:bg-[#22221E]">
+            <div className="whitespace-pre-line text-sm leading-relaxed text-[#1F1F1F] dark:text-[#F4F4F0]">
+              {summary.plainText}
+            </div>
+          </div>
+
+          {/* Tabel Detail Tugas & Progres Sub-tugas */}
+          <div className="mt-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  Tabel Detail Tugas ({scopedTasks.length})
+                </h4>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Struktur kolom yang sama juga tersusun rapi saat Anda mengunduh file Excel (.xlsx).
+                </p>
+              </div>
+            </div>
+
+            {scopedTasks.length === 0 ? (
+              <EmptyState
+                title="Belum ada tugas pada cakupan ini"
+                description="Pilih Semua Proyek atau tambahkan tugas baru di menu Semua Tugas."
+              />
+            ) : (
+              <>
+                <div className="hidden overflow-x-auto rounded-xl border border-neutral-200/90 md:block dark:border-neutral-800">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-neutral-200 bg-[#F4F4F4] text-[11px] uppercase tracking-wide text-neutral-600 dark:border-neutral-800 dark:bg-[#141413] dark:text-neutral-400">
+                      <tr>
+                        <th className="w-10 px-3 py-2.5 text-center font-semibold">No</th>
+                        <th className="px-3 py-2.5 font-semibold">Judul Tugas</th>
+                        <th className="px-3 py-2.5 font-semibold">Proyek</th>
+                        <th className="px-3 py-2.5 font-semibold">Penanggung Jawab</th>
+                        <th className="px-3 py-2.5 text-center font-semibold">Status</th>
+                        <th className="px-3 py-2.5 text-center font-semibold">Sub-tugas</th>
+                        <th className="px-3 py-2.5 font-semibold">Tenggat</th>
+                        <th className="px-3 py-2.5 text-center font-semibold">Komentar</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-200/80 bg-white dark:divide-neutral-800 dark:bg-[#191918]">
+                      {scopedTasks.map((task, idx) => {
+                        const proj = projectMap.get(task.projectId);
+                        const owner = memberMap.get(task.assigneeId);
+                        const subs = Array.isArray(task.subtasks) ? task.subtasks : [];
+                        const subDone = subs.filter((s) => s.done).length;
+                        const overdue = isOverdue(task.dueDate, task.status);
+                        const soon = isDueSoon(task.dueDate, task.status, 3);
+                        const commentCount = Array.isArray(task.comments) ? task.comments.length : 0;
+
+                        return (
+                          <tr
+                            key={task.id}
+                            className="transition-colors hover:bg-[#F6F7ED]/70 dark:hover:bg-[#242422]"
+                          >
+                            <td className="px-3 py-2.5 text-center tabular-nums text-neutral-500 dark:text-neutral-400">
+                              {idx + 1}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <button
+                                type="button"
+                                onClick={() => openTaskDetail(task.id)}
+                                className="text-left font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                              >
+                                {task.title}
+                              </button>
+                            </td>
+                            <td className="px-3 py-2.5 text-neutral-600 dark:text-neutral-300">
+                              {proj?.name || '-'}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <span className="font-medium text-[#1F1F1F] dark:text-[#F4F4F0]">
+                                {owner?.name || '-'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-center">
+                              <StatusBadge status={task.status} />
+                            </td>
+                            <td className="px-3 py-2.5 text-center tabular-nums text-neutral-600 dark:text-neutral-300">
+                              {subs.length > 0 ? `${subDone}/${subs.length}` : '-'}
+                            </td>
+                            <td className="px-3 py-2.5 tabular-nums">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={
+                                    overdue
+                                      ? 'font-semibold text-[#BE123C] dark:text-rose-400'
+                                      : soon
+                                        ? 'font-medium text-amber-700 dark:text-amber-400'
+                                        : 'text-neutral-600 dark:text-neutral-300'
+                                  }
+                                >
+                                  {formatDateID(task.dueDate)}
+                                </span>
+                                {overdue && <OverdueBadge />}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5 text-center tabular-nums text-neutral-600 dark:text-neutral-300">
+                              {commentCount}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Tampilan kartu ringkas untuk layar kecil */}
+                <div className="space-y-2.5 md:hidden">
+                  {scopedTasks.map((task, idx) => {
+                    const proj = projectMap.get(task.projectId);
+                    const owner = memberMap.get(task.assigneeId);
+                    const subs = Array.isArray(task.subtasks) ? task.subtasks : [];
+                    const subDone = subs.filter((s) => s.done).length;
+                    const overdue = isOverdue(task.dueDate, task.status);
+
+                    return (
+                      <div
+                        key={task.id}
+                        className="rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/50 p-3 text-xs dark:border-neutral-800 dark:bg-[#141413]"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openTaskDetail(task.id)}
+                            className="text-left font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                          >
+                            {idx + 1}. {task.title}
+                          </button>
+                          <StatusBadge status={task.status} />
+                        </div>
+                        <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                          {proj?.name || '-'} · {owner?.name || '-'}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+                          <span
+                            className={
+                              overdue
+                                ? 'font-semibold text-[#BE123C] dark:text-rose-400'
+                                : 'text-neutral-600 dark:text-neutral-300'
+                            }
+                          >
+                            Tenggat: {formatDateID(task.dueDate)}
+                          </span>
+                          <span className="text-neutral-500 dark:text-neutral-400">
+                            Sub-tugas: {subs.length > 0 ? `${subDone}/${subs.length}` : '-'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* Tab 2: Linimasa Aktivitas */}
+      {activeTab === 'linimasa' && (
+        <Card className="p-5 sm:p-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <Activity className="h-5 w-5 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
+              <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                Linimasa Aktivitas Tim
+              </h3>
+              <span className="rounded-full bg-[#F4F4F4] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
+                {filteredActivities.length}
+              </span>
+            </div>
+
+            {hasActiveFilter && (
+              <Button variant="ghost" size="sm" onClick={resetFilters} className="self-start">
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reset Filter</span>
+              </Button>
+            )}
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div className="relative">
+              <label htmlFor="v2-act-search" className="sr-only">
+                Cari aktivitas
+              </label>
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                aria-hidden="true"
+              />
+              <input
+                id="v2-act-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari aktivitas atau tugas..."
+                className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 pr-3 pl-9 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              />
+            </div>
+
+            <select
+              aria-label="Filter proyek aktivitas"
+              value={projectFilter}
+              onChange={(e) => setProjectFilter(e.target.value)}
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            >
+              <option value="all">Semua Proyek</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter anggota aktivitas"
+              value={actorFilter}
+              onChange={(e) => setActorFilter(e.target.value)}
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            >
+              <option value="all">Semua Anggota</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="mt-5">
+            {filteredActivities.length === 0 ? (
+              <EmptyState
+                title="Belum ada aktivitas yang cocok"
+                description="Coba ubah atau reset filter di atas."
+                action={
+                  hasActiveFilter ? (
+                    <Button variant="secondary" size="sm" onClick={resetFilters}>
+                      Reset Filter
+                    </Button>
+                  ) : null
+                }
+              />
+            ) : (
+              <ol className="divide-y divide-neutral-200/80 dark:divide-neutral-800">
+                {filteredActivities.map((act) => {
+                  const actor = memberMap.get(act.actorId);
+                  const project = act.projectId ? projectMap.get(act.projectId) : null;
+                  const canOpenTask = act.taskId && taskIdSet.has(act.taskId);
+
+                  return (
+                    <li key={act.id} className="flex items-start gap-3 py-3.5 first:pt-1 last:pb-1">
+                      <Avatar name={actor?.name || 'Anggota'} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {project && (
+                            <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-[#F4F4F4] px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 dark:bg-[#242422] dark:text-neutral-300">
+                              <FolderKanban className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{project.name}</span>
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <span>{formatDateTimeID(act.timestamp)}</span>
+                          </span>
+                        </div>
+
+                        <p className="mt-1.5 text-sm leading-relaxed text-neutral-800 dark:text-neutral-200">
+                          {act.message}
+                        </p>
+
+                        {canOpenTask && (
+                          <button
+                            type="button"
+                            onClick={() => openTaskDetail(act.taskId)}
+                            className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                          >
+                            <span>Buka detail tugas →</span>
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
