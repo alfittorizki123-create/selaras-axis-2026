@@ -3,6 +3,19 @@
 
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, Cambria, serif;
+  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --shadow-editorial: 0 1px 2px rgba(31, 31, 31, 0.04), 0 10px 24px -14px rgba(31, 31, 31, 0.08);
+}
+
+.dark {
+  --shadow-editorial: inset 0 1px 0 rgba(246, 247, 237, 0.065), 0 12px 28px -16px rgba(0, 0, 0, 0.65);
 }
 
 @layer base {
@@ -10,6 +23,19 @@
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     scroll-behavior: smooth;
+    view-transition-name: none;
+  }
+
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 45;
+    opacity: 0.024;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 180px 180px;
   }
 
   :focus-visible {
@@ -21,6 +47,398 @@
     outline: 2px solid #F6F7ED;
     outline-offset: 2px;
   }
+}
+
+/* Custom Editorial Select: cegah teks menempel ke atas pada macOS/WebKit & seragamkan chevron */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23525252' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 0.9rem 0.9rem;
+  padding-right: 2.15rem;
+  line-height: 1.35;
+}
+
+.dark select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a3a3a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+@layer components {
+  .editorial-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .font-editorial-serif {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+  }
+
+  .card-spotlight {
+    position: relative;
+  }
+}
+
+/* Cursor Spotlight Card (fine pointer devices only) */
+@media (hover: hover) and (pointer: fine) {
+  .card-spotlight {
+    transition:
+      border-color 220ms var(--ease-out),
+      box-shadow 220ms var(--ease-out);
+  }
+
+  .card-spotlight:hover {
+    border-color: rgba(31, 31, 31, 0.17);
+  }
+
+  .dark .card-spotlight:hover {
+    border-color: rgba(246, 247, 237, 0.16);
+  }
+
+  .card-spotlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 240ms var(--ease-out);
+    background: radial-gradient(
+      360px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(31, 31, 31, 0.036),
+      transparent 65%
+    );
+  }
+
+  .dark .card-spotlight::before {
+    background: radial-gradient(
+      380px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(246, 247, 237, 0.052),
+      transparent 65%
+    );
+  }
+
+  .card-spotlight:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Scroll-Driven Topbar Progressive Enhancement */
+@keyframes selarasTopbarElevateLight {
+  from {
+    box-shadow: 0 1px 0 rgba(31, 31, 31, 0), 0 8px 20px -16px rgba(31, 31, 31, 0);
+  }
+  to {
+    box-shadow: 0 1px 2px rgba(31, 31, 31, 0.05), 0 10px 24px -14px rgba(31, 31, 31, 0.09);
+  }
+}
+
+@keyframes selarasTopbarElevateDark {
+  from {
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0), 0 10px 24px -16px rgba(0, 0, 0, 0);
+  }
+  to {
+    box-shadow: 0 1px 0 rgba(246, 247, 237, 0.05), 0 12px 28px -14px rgba(0, 0, 0, 0.65);
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .topbar-scroll-elevate {
+    animation: selarasTopbarElevateLight linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 48px;
+  }
+
+  .dark .topbar-scroll-elevate {
+    animation-name: selarasTopbarElevateDark;
+  }
+}
+
+/* Native View Transitions API: Theme Ripple + Spatial Blur + Depth Zoom + Sidebar Rail */
+html[data-vt="theme"] {
+  view-transition-name: root;
+}
+
+html[data-vt="theme"] .page-transition-stage,
+html[data-vt="theme"] .sidebar-active-rail {
+  view-transition-name: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-vt="theme"]::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-vt="theme"]::view-transition-new(root) {
+  z-index: 9999;
+  animation: selarasThemeRipple 520ms var(--ease-out) both;
+}
+
+@keyframes selarasThemeRipple {
+  from {
+    clip-path: circle(0px at var(--tx, 90%) var(--ty, 32px));
+  }
+  to {
+    clip-path: circle(155vmax at var(--tx, 90%) var(--ty, 32px));
+  }
+}
+
+.page-transition-stage {
+  view-transition-name: page-content;
+}
+
+.sidebar-active-rail {
+  view-transition-name: sidebar-active-rail;
+}
+
+::view-transition-group(sidebar-active-rail) {
+  animation-duration: 220ms;
+  animation-timing-function: var(--ease-in-out);
+}
+
+@keyframes selarasVtNavDownOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.992);
+    filter: blur(2.5px);
+  }
+}
+
+@keyframes selarasVtNavDownIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes selarasVtNavUpOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+    filter: blur(2.5px);
+  }
+}
+
+@keyframes selarasVtNavUpIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.992);
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes selarasVtDrillOut {
+  from {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.018);
+    filter: blur(2.5px);
+  }
+}
+
+@keyframes selarasVtDrillIn {
+  from {
+    opacity: 0;
+    transform: scale(0.984);
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+::view-transition-group(page-content) {
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(page-content),
+::view-transition-new(page-content) {
+  height: 100%;
+  object-fit: none;
+  object-position: top center;
+  overflow: clip;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+  animation-fill-mode: both;
+}
+
+::view-transition-old(page-content) {
+  animation-name: selarasVtNavDownOut;
+}
+
+::view-transition-new(page-content) {
+  animation-name: selarasVtNavDownIn;
+}
+
+/* Attribute selectors (VT Level 1 + 2 universal support) */
+html[data-vt-type="nav-down"]::view-transition-old(page-content) {
+  animation-name: selarasVtNavDownOut;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html[data-vt-type="nav-down"]::view-transition-new(page-content) {
+  animation-name: selarasVtNavDownIn;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html[data-vt-type="nav-up"]::view-transition-old(page-content) {
+  animation-name: selarasVtNavUpOut;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html[data-vt-type="nav-up"]::view-transition-new(page-content) {
+  animation-name: selarasVtNavUpIn;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html[data-vt-type="drill-in"]::view-transition-group(page-content) {
+  animation-duration: 210ms;
+}
+
+html[data-vt-type="drill-in"]::view-transition-old(page-content) {
+  animation-name: selarasVtDrillOut;
+  animation-duration: 210ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html[data-vt-type="drill-in"]::view-transition-new(page-content) {
+  animation-name: selarasVtDrillIn;
+  animation-duration: 210ms;
+  animation-timing-function: var(--ease-out);
+}
+
+/* Native VT Level 2 :active-view-transition-type() selectors */
+html:active-view-transition-type(nav-down)::view-transition-old(page-content) {
+  animation-name: selarasVtNavDownOut;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html:active-view-transition-type(nav-down)::view-transition-new(page-content) {
+  animation-name: selarasVtNavDownIn;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html:active-view-transition-type(nav-up)::view-transition-old(page-content) {
+  animation-name: selarasVtNavUpOut;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html:active-view-transition-type(nav-up)::view-transition-new(page-content) {
+  animation-name: selarasVtNavUpIn;
+  animation-duration: 190ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html:active-view-transition-type(drill-in)::view-transition-group(page-content) {
+  animation-duration: 210ms;
+}
+
+html:active-view-transition-type(drill-in)::view-transition-old(page-content) {
+  animation-name: selarasVtDrillOut;
+  animation-duration: 210ms;
+  animation-timing-function: var(--ease-out);
+}
+
+html:active-view-transition-type(drill-in)::view-transition-new(page-content) {
+  animation-name: selarasVtDrillIn;
+  animation-duration: 210ms;
+  animation-timing-function: var(--ease-out);
+}
+
+/* Popover @starting-style entrance & Toast auto-dismiss drain */
+.popover-enter {
+  transform-origin: top right;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+@starting-style {
+  .popover-enter {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+@keyframes selarasToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes selarasToastDrain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast-card {
+  animation: selarasToastEnter 210ms var(--ease-out) both;
+}
+
+.toast-progress-bar {
+  transform-origin: left center;
+  animation: selarasToastDrain 3400ms linear forwards;
+}
+
+.toast-card:hover .toast-progress-bar,
+.toast-card:focus-within .toast-progress-bar {
+  animation-play-state: paused;
 }
 
 @keyframes selarasFadeUp {
@@ -56,13 +474,13 @@
 }
 
 .animate-fade-up {
-  animation: selarasFadeUp 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: selarasFadeUp 260ms var(--ease-out) backwards;
 }
 
 .animate-bar-grow {
   transform-box: fill-box;
   transform-origin: bottom;
-  animation: selarasBarGrow 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: selarasBarGrow 420ms var(--ease-out) both;
 }
 
 .animate-pulse-dot {
@@ -72,8 +490,12 @@
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
-  *::after {
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
     animation-duration: 0.01ms !important;
+    animation-name: none !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
@@ -81,6 +503,10 @@
 }
 
 @media print {
+  body::after {
+    display: none !important;
+  }
+
   html,
   html.dark,
   body,

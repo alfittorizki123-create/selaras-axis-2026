@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Check,
@@ -6,7 +6,6 @@ import {
   Copy,
   Download,
   FileText,
-  FolderKanban,
   RotateCcw,
   Search,
 } from 'lucide-react';
@@ -20,6 +19,8 @@ import {
   EmptyState,
   OverdueBadge,
   ProgressBar,
+  ProjectDot,
+  SegmentedTabs,
   StatusBadge,
 } from '../components/ui/Primitives.jsx';
 
@@ -33,8 +34,6 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
   const [searchQuery, setSearchQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState('all');
   const [actorFilter, setActorFilter] = useState('all');
-
-  const tabRefs = useRef({});
 
   useEffect(() => {
     if (initialTab) {
@@ -103,13 +102,31 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
     setActorFilter('all');
   };
 
-  const handleTabKeyDown = (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    e.preventDefault();
-    const nextTab = activeTab === 'laporan' ? 'linimasa' : 'laporan';
-    setActiveTab(nextTab);
-    tabRefs.current[nextTab]?.focus();
-  };
+  const reportScopeLabel =
+    validReportScope === 'all'
+      ? `Semua Proyek (${projects.length})`
+      : projectMap.get(validReportScope)?.name || 'Proyek Terpilih';
+
+  const tabs = useMemo(
+    () => [
+      {
+        id: 'laporan',
+        tabId: 'aktivitas-tab-laporan',
+        controlsId: 'aktivitas-panel-laporan',
+        label: 'Laporan Progres',
+        Icon: FileText,
+      },
+      {
+        id: 'linimasa',
+        tabId: 'aktivitas-tab-linimasa',
+        controlsId: 'aktivitas-panel-linimasa',
+        label: 'Linimasa Aktivitas',
+        Icon: Activity,
+        count: activities.length,
+      },
+    ],
+    [activities.length]
+  );
 
   const handleCopySummary = async () => {
     try {
@@ -167,65 +184,94 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
 
   return (
     <div className="space-y-5">
+      {/* Executive Print Header (hanya tampil saat cetak / PDF) */}
+      <header className="hidden print:flex flex-col gap-4 border-b border-neutral-300 pb-4 text-[#1F1F1F]">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <svg
+              viewBox="0 0 28 28"
+              fill="none"
+              className="h-7 w-7 shrink-0 text-[#1F1F1F]"
+              aria-hidden="true"
+            >
+              <rect x="2" y="2" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="1.8" />
+              <circle cx="14" cy="14" r="5" stroke="currentColor" strokeWidth="1.8" />
+              <line x1="14" y1="2" x2="14" y2="9" stroke="currentColor" strokeWidth="1.6" />
+              <line x1="14" y1="19" x2="14" y2="26" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+            <div>
+              <p className="font-mono text-xs font-semibold tracking-[0.2em] uppercase text-[#1F1F1F]">
+                SELARAS
+              </p>
+              <p className="text-[11px] text-neutral-600">
+                Laporan Eksekutif Ruang Kerja · {reportScopeLabel}
+              </p>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-neutral-500">
+              Tanggal Cetak
+            </p>
+            <p className="font-mono text-xs font-semibold tabular-nums text-[#1F1F1F]">
+              {formatDateID(offsetDate(0))}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-lg border border-neutral-300 px-3 py-2">
+            <p className="text-[10px] font-medium uppercase tracking-wider text-neutral-500">
+              Progres Selesai
+            </p>
+            <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#1F1F1F]">
+              {summary.stats.percent}%{' '}
+              <span className="text-[11px] font-normal text-neutral-600">
+                ({summary.stats.done}/{summary.stats.total})
+              </span>
+            </p>
+          </div>
+          <div className="rounded-lg border border-neutral-300 px-3 py-2">
+            <p className="text-[10px] font-medium uppercase tracking-wider text-neutral-500">
+              Tugas Aktif
+            </p>
+            <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#1F1F1F]">
+              {summary.stats.active}
+            </p>
+          </div>
+          <div className="rounded-lg border border-neutral-300 px-3 py-2">
+            <p className="text-[10px] font-medium uppercase tracking-wider text-neutral-500">
+              Lewat Tenggat
+            </p>
+            <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[#1F1F1F]">
+              {summary.stats.overdueCount}
+            </p>
+          </div>
+        </div>
+      </header>
+
       {/* Header Halaman + Tab Switcher */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between print:hidden">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
-            Aktivitas &amp; Laporan
+          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+            Rekap &amp; Jejak Kerja
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1F1F1F] sm:text-[26px] dark:text-[#F6F7ED]">
+            Aktivitas &amp;{' '}
+            <span className="font-editorial-serif text-[1.08em] font-normal">Laporan</span>
           </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             Rekap progres otomatis siap bagikan serta catatan seluruh aktivitas tim.
           </p>
         </div>
 
-        <div
-          className="inline-flex self-start rounded-xl border border-neutral-200 bg-white p-1 sm:self-auto dark:border-neutral-800 dark:bg-[#191918]"
-          role="tablist"
-          aria-label="Pilih tampilan Aktivitas dan Laporan"
-        >
-          <button
-            ref={(el) => {
-              tabRefs.current.laporan = el;
-            }}
-            id="aktivitas-tab-laporan"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'laporan'}
-            aria-controls="aktivitas-panel-laporan"
-            tabIndex={activeTab === 'laporan' ? 0 : -1}
-            onClick={() => setActiveTab('laporan')}
-            onKeyDown={handleTabKeyDown}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs transition cursor-pointer ${
-              activeTab === 'laporan'
-                ? 'bg-[#1F1F1F] font-semibold text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
-                : 'font-medium text-neutral-600 hover:text-[#1F1F1F] dark:text-neutral-300'
-            }`}
-          >
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Laporan Progres</span>
-          </button>
-          <button
-            ref={(el) => {
-              tabRefs.current.linimasa = el;
-            }}
-            id="aktivitas-tab-linimasa"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'linimasa'}
-            aria-controls="aktivitas-panel-linimasa"
-            tabIndex={activeTab === 'linimasa' ? 0 : -1}
-            onClick={() => setActiveTab('linimasa')}
-            onKeyDown={handleTabKeyDown}
-            className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs transition cursor-pointer ${
-              activeTab === 'linimasa'
-                ? 'bg-[#1F1F1F] font-semibold text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
-                : 'font-medium text-neutral-600 hover:text-[#1F1F1F] dark:text-neutral-300'
-            }`}
-          >
-            <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Linimasa Aktivitas ({activities.length})</span>
-          </button>
-        </div>
+        <SegmentedTabs
+          tabs={tabs}
+          activeId={activeTab}
+          onChange={setActiveTab}
+          ariaLabel="Pilih tampilan Aktivitas dan Laporan"
+          className="self-start sm:self-auto"
+        />
       </div>
 
       {/* Tab 1: Laporan Progres */}
@@ -411,7 +457,10 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                               </button>
                             </td>
                             <td className="px-3 py-2.5 text-neutral-600 dark:text-neutral-300">
-                              {proj?.name || '-'}
+                              <span className="inline-flex items-center gap-1.5">
+                                {task.projectId && <ProjectDot projectId={task.projectId} />}
+                                <span>{proj?.name || '-'}</span>
+                              </span>
                             </td>
                             <td className="px-3 py-2.5">
                               <span className="font-medium text-[#1F1F1F] dark:text-[#F4F4F0]">
@@ -474,8 +523,11 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                           </button>
                           <StatusBadge status={task.status} />
                         </div>
-                        <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-                          {proj?.name || '-'} · {owner?.name || '-'}
+                        <p className="mt-1 flex items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                          {task.projectId && <ProjectDot projectId={task.projectId} />}
+                          <span>
+                            {proj?.name || '-'} · {owner?.name || '-'}
+                          </span>
                         </p>
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
                           <span
@@ -591,42 +643,54 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                 }
               />
             ) : (
-              <ol className="divide-y divide-neutral-200/80 dark:divide-neutral-800">
-                {filteredActivities.map((act) => {
+              <ol className="relative space-y-5 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-neutral-200 dark:before:bg-neutral-800">
+                {filteredActivities.map((act, idx) => {
                   const actor = memberMap.get(act.actorId);
                   const project = act.projectId ? projectMap.get(act.projectId) : null;
                   const canOpenTask = act.taskId && taskIdSet.has(act.taskId);
+                  const isLatest = idx === 0;
 
                   return (
-                    <li key={act.id} className="flex items-start gap-3 py-3.5 first:pt-1 last:pb-1">
-                      <Avatar name={actor?.name || 'Anggota'} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {project && (
-                            <span className="inline-flex max-w-full items-center gap-1 truncate rounded-full bg-[#F4F4F4] px-2.5 py-0.5 text-[11px] font-medium text-neutral-600 dark:bg-[#242422] dark:text-neutral-300">
-                              <FolderKanban className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              <span className="truncate">{project.name}</span>
+                    <li key={act.id} className="relative pl-6">
+                      <span
+                        aria-hidden="true"
+                        className={
+                          isLatest
+                            ? 'absolute top-2 left-0 h-[11px] w-[11px] rounded-full bg-[#1F1F1F] ring-[3px] ring-[#1F1F1F]/15 dark:bg-[#F6F7ED] dark:ring-[#F6F7ED]/20'
+                            : 'absolute top-2.5 left-[1px] h-[9px] w-[9px] rounded-full border border-neutral-400 bg-white dark:border-neutral-600 dark:bg-[#191918]'
+                        }
+                      />
+
+                      <div className="flex items-start gap-3">
+                        <Avatar name={actor?.name || 'Anggota'} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {project && (
+                              <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-[#F4F4F4] px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 dark:bg-[#242422] dark:text-neutral-300">
+                                <ProjectDot projectId={project.id} />
+                                <span className="truncate">{project.name}</span>
+                              </span>
+                            )}
+                            <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+                              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>{formatDateTimeID(act.timestamp)}</span>
                             </span>
+                          </div>
+
+                          <p className="mt-1.5 text-sm leading-relaxed text-neutral-800 dark:text-neutral-200">
+                            {act.message}
+                          </p>
+
+                          {canOpenTask && (
+                            <button
+                              type="button"
+                              onClick={() => openTaskDetail(act.taskId)}
+                              className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                            >
+                              <span>Buka detail tugas →</span>
+                            </button>
                           )}
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
-                            <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            <span>{formatDateTimeID(act.timestamp)}</span>
-                          </span>
                         </div>
-
-                        <p className="mt-1.5 text-sm leading-relaxed text-neutral-800 dark:text-neutral-200">
-                          {act.message}
-                        </p>
-
-                        {canOpenTask && (
-                          <button
-                            type="button"
-                            onClick={() => openTaskDetail(act.taskId)}
-                            className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
-                          >
-                            <span>Buka detail tugas →</span>
-                          </button>
-                        )}
                       </div>
                     </li>
                   );

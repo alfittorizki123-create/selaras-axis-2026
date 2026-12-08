@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { usePresence } from '../../hooks/usePresence.js';
 import { Button } from './Primitives.jsx';
 
 const openModalStack = [];
@@ -16,6 +17,8 @@ export function Modal({
   maxWidth = 'max-w-lg',
   children,
 }) {
+  const isDrawer = variant === 'drawer';
+  const { mounted, state } = usePresence(open, isDrawer ? 210 : 160);
   const titleId = useId();
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -94,17 +97,32 @@ export function Modal({
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
-  const isDrawer = variant === 'drawer';
+  const isOpenState = state === 'open';
+  const backdropMotionClass = isDrawer
+    ? `transition-opacity duration-[210ms] ease-[var(--ease-out)] ${isOpenState ? 'opacity-100' : 'opacity-0'}`
+    : `transition-opacity duration-[160ms] ease-[var(--ease-out)] ${isOpenState ? 'opacity-100' : 'opacity-0'}`;
+
+  const panelMotionClass = isDrawer
+    ? `transition-transform duration-[210ms] ease-[var(--ease-drawer)] ${
+        isOpenState
+          ? 'translate-y-0 sm:translate-x-0'
+          : 'translate-y-full sm:translate-y-0 sm:translate-x-full'
+      }`
+    : `transition-[transform,opacity] duration-[160ms] ease-[var(--ease-out)] ${
+        isOpenState
+          ? 'opacity-100 scale-100 translate-y-0'
+          : 'opacity-0 scale-[0.96] translate-y-1.5'
+      }`;
 
   const modalNode = (
     <div
       className={`fixed inset-0 z-50 flex bg-black/50 backdrop-blur-[2px] print:hidden ${
         isDrawer ? 'items-end justify-end sm:items-stretch' : 'items-end justify-center sm:items-center sm:p-4'
-      }`}
+      } ${backdropMotionClass} ${!open ? 'pointer-events-none' : ''}`}
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (open && e.target === e.currentTarget) onClose();
       }}
       role="dialog"
       aria-modal="true"
@@ -117,7 +135,7 @@ export function Modal({
           isDrawer
             ? 'max-h-[92dvh] rounded-t-2xl sm:h-full sm:max-h-full sm:max-w-xl sm:rounded-none sm:rounded-l-2xl'
             : `max-h-[90dvh] rounded-t-2xl sm:rounded-2xl ${maxWidth}`
-        }`}
+        } ${panelMotionClass}`}
       >
         <div className="flex items-start justify-between gap-3 border-b border-neutral-200/80 px-5 py-4 dark:border-neutral-800">
           <div className="min-w-0">
@@ -134,7 +152,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition-[background-color,color,transform] duration-150 hover:bg-[#F4F4F4] hover:text-[#1F1F1F] active:scale-[0.96] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
             aria-label="Tutup panel"
           >
             <X className="h-5 w-5" aria-hidden="true" />

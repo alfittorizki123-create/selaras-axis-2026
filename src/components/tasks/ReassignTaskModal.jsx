@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRightLeft } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
+import { playSfx } from '../../utils/soundFx.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
 import { Button } from '../ui/Primitives.jsx';
 import { Modal } from '../ui/Modal.jsx';
@@ -11,7 +12,12 @@ const REASON_PRESETS = [
   'Anggota sebelumnya sedang berhalangan',
 ];
 
-export function ReassignTaskModal({ task, onClose }) {
+export function ReassignTaskModal({
+  task,
+  onClose,
+  initialTargetMemberId = '',
+  initialReason = '',
+}) {
   const { members, tasks, projects, reassignTask } = useWorkspace();
 
   const candidates = useMemo(
@@ -37,15 +43,22 @@ export function ReassignTaskModal({ task, onClose }) {
 
   useEffect(() => {
     if (!taskId) return;
-    // Pilih default anggota lain dengan beban tugas aktif paling ringan
-    const sorted = [...candidates].sort(
-      (a, b) => getMemberTaskStats(a.id, tasks).activeCount - getMemberTaskStats(b.id, tasks).activeCount
-    );
-    setTargetMemberId(sorted[0]?.id || '');
-    setReason('');
+    const hasInitialTarget =
+      Boolean(initialTargetMemberId) && candidates.some((m) => m.id === initialTargetMemberId);
+    if (hasInitialTarget) {
+      setTargetMemberId(initialTargetMemberId);
+    } else {
+      // Pilih default anggota lain dengan beban tugas aktif paling ringan
+      const sorted = [...candidates].sort(
+        (a, b) =>
+          getMemberTaskStats(a.id, tasks).activeCount - getMemberTaskStats(b.id, tasks).activeCount
+      );
+      setTargetMemberId(sorted[0]?.id || '');
+    }
+    setReason(initialReason || '');
     setError('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [taskId]);
+  }, [taskId, initialTargetMemberId, initialReason]);
 
   if (!task) return null;
 
@@ -66,6 +79,7 @@ export function ReassignTaskModal({ task, onClose }) {
     }
     const res = reassignTask(task.id, targetMemberId, reason);
     if (res?.ok) {
+      playSfx('complete');
       onClose();
     }
   };
