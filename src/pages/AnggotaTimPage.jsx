@@ -4,7 +4,7 @@ import {
   Check,
   ChevronDown,
   Clock,
-  Link2,
+  Copy,
   Mail,
   Pencil,
   Trash2,
@@ -13,9 +13,18 @@ import {
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
-import { formatDateID, formatDateTimeID, isOverdue } from '../utils/format.js';
+import { formatDateID, formatDateTimeID, isOverdue, offsetDate } from '../utils/format.js';
+import { playSfx } from '../utils/soundFx.js';
 import { getMemberTaskStats } from '../utils/summary.js';
-import { Avatar, Button, Card, OverdueBadge, RoleBadge, RoleNoticeBanner } from '../components/ui/Primitives.jsx';
+import {
+  Avatar,
+  Button,
+  Card,
+  OverdueBadge,
+  ProjectDot,
+  RoleBadge,
+  RoleNoticeBanner,
+} from '../components/ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../components/ui/Modal.jsx';
 import { ActiveTaskBarChart } from '../components/ui/EditorialCharts.jsx';
 import { ReassignTaskModal } from '../components/tasks/ReassignTaskModal.jsx';
@@ -28,6 +37,7 @@ export function AnggotaTimPage() {
     invitations = [],
     projects,
     tasks,
+    activities = [],
     activeUser,
     isLead,
     getMemberName,
@@ -56,11 +66,23 @@ export function AnggotaTimPage() {
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [fallbackAssigneeId, setFallbackAssigneeId] = useState('');
-  const [reassignTarget, setReassignTarget] = useState(null);
   const [cancelInviteTarget, setCancelInviteTarget] = useState(null);
+  const [reassignState, setReassignState] = useState({
+    task: null,
+    initialTargetMemberId: '',
+    initialReason: '',
+  });
 
   const [copiedInviteId, setCopiedInviteId] = useState(null);
   const [toggledMembers, setToggledMembers] = useState({});
+
+  const openReassignModal = (task, initialTargetMemberId = '', initialReason = '') => {
+    setReassignState({ task, initialTargetMemberId, initialReason });
+  };
+
+  const closeReassignModal = () => {
+    setReassignState({ task: null, initialTargetMemberId: '', initialReason: '' });
+  };
 
   const memberStats = useMemo(
     () =>
@@ -70,6 +92,83 @@ export function AnggotaTimPage() {
       })),
     [members, tasks]
   );
+
+  const avgActiveCount = useMemo(() => {
+    if (memberStats.length === 0) return 0;
+    const sum = memberStats.reduce((acc, item) => acc + item.stat.activeCount, 0);
+    return sum / memberStats.length;
+  }, [memberStats]);
+
+  const rebalanceSuggestion = useMemo(() => {
+    if (memberStats.length < 2) return null;
+    const sorted = [...memberStats].sort((a, b) => {
+      if (b.stat.activeCount !== a.stat.activeCount) {
+        return b.stat.activeCount - a.stat.activeCount;
+      }
+      return b.stat.overdueCount - a.stat.overdueCount;
+    });
+    const heaviest = sorted[0];
+    const lightest = sorted[sorted.length - 1];
+    if (
+      heaviest.stat.activeCount < 1 ||
+      heaviest.stat.activeCount - lightest.stat.activeCount < 2
+    ) {
+      return null;
+    }
+
+    const candidateTask = [...heaviest.stat.activeTasks].sort((a, b) => {
+      const aOverdue = isOverdue(a.dueDate, a.status) ? 0 : 1;
+      const bOverdue = isOverdue(b.dueDate, b.status) ? 0 : 1;
+      if (aOverdue !== bOverdue) return aOverdue - bOverdue;
+      const aDate = a.dueDate || '9999-12-31';
+      const bDate = b.dueDate || '9999-12-31';
+      return aDate.localeCompare(bDate);
+    })[0];
+
+    if (!candidateTask) return null;
+    return {
+      heaviest,
+      lightest,
+      candidateTask,
+      gap: heaviest.stat.activeCount - lightest.stat.activeCount,
+    };
+  }, [memberStats]);
+
+  const last7Days = useMemo(
+    () => Array.from({ length: 7 }, (_, idx) => offsetDate(idx - 6)),
+    []
+  );
+
+  const memberActivityByDay = useMemo(() => {
+    const daySet = new Set(last7Days);
+    const map = new Map();
+    const bump = (memberId, iso) => {
+      if (!memberId || !iso || !daySet.has(iso)) return;
+      let counts = map.get(memberId);
+      if (!counts) {
+        counts = {};
+        map.set(memberId, counts);
+      }
+      counts[iso] = (counts[iso] || 0) + 1;
+    };
+
+    activities.forEach((act) => {
+      const iso = typeof act?.createdAt === 'string' ? act.createdAt.slice(0, 10) : '';
+      bump(act?.actorId, iso);
+    });
+
+    tasks.forEach((t) => {
+      bump(t.assigneeId, t.dueDate);
+      if (Array.isArray(t.comments)) {
+        t.comments.forEach((c) => {
+          const iso = typeof c?.createdAt === 'string' ? c.createdAt.slice(0, 10) : '';
+          bump(c?.authorId, iso);
+        });
+      }
+    });
+
+    return map;
+  }, [activities, tasks, last7Days]);
 
   const totalActive = useMemo(
     () => tasks.filter((t) => t.status === 'active').length,
@@ -210,22 +309,31 @@ export function AnggotaTimPage() {
     }
 
     setCopiedInviteId(inv.id);
+    playSfx('pop');
     notify(`Tautan undangan untuk ${inv.name} disalin.`, 'success');
     window.setTimeout(() => {
       setCopiedInviteId((prev) => (prev === inv.id ? null : prev));
-    }, 2400);
+    }, 1500);
   };
 
   return (
     <div className="space-y-6">
       {/* Header + 1 Primary CTA */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
-            Anggota Tim
+          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+            Kapasitas &amp; Distribusi Tim
+          </p>
+          <h1 className="mt-1 flex flex-wrap items-baseline gap-2 text-2xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+            <span>Anggota</span>
+            <span className="font-editorial-serif text-[1.7rem] leading-none font-normal">
+              Tim
+            </span>
           </h1>
-          <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
-            Lihat jumlah tugas aktif tiap anggota dan alihkan tugas bila perlu.
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+            {isLead
+              ? 'Lihat beban kerja tiap anggota, pantau intensitas 7 hari, dan seimbangkan tugas dalam satu klik.'
+              : 'Pantau beban kerja tiap anggota dan intensitas aktivitas tim selama 7 hari terakhir.'}
           </p>
         </div>
 
@@ -241,6 +349,52 @@ export function AnggotaTimPage() {
         <RoleNoticeBanner>
           <strong>Mode Anggota:</strong> Anda dapat memantau beban kerja seluruh tim. Mengundang, mengubah peran, menghapus anggota, dan mengalihkan tugas antar anggota hanya dapat dilakukan oleh <strong>Lead</strong>.
         </RoleNoticeBanner>
+      )}
+
+      {/* Smart Workload Rebalance Banner (1-Click, Khusus Lead) */}
+      {isLead && rebalanceSuggestion && (
+        <section
+          aria-label="Saran penyeimbangan beban kerja tim"
+          className="flex flex-col gap-3 rounded-2xl border border-neutral-200/90 border-l-[3px] border-l-[#1F1F1F] bg-[#F6F7ED] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-neutral-800 dark:border-l-[#F6F7ED] dark:bg-[#22221E]"
+        >
+          <div className="min-w-0">
+            <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
+              Saran Penyeimbangan Otomatis
+            </p>
+            <p className="mt-0.5 text-sm leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
+              <strong className="font-semibold">{rebalanceSuggestion.heaviest.member.name}</strong>{' '}
+              memegang{' '}
+              <span className="font-mono font-semibold tabular-nums">
+                {rebalanceSuggestion.heaviest.stat.activeCount}
+              </span>{' '}
+              tugas aktif, sementara{' '}
+              <strong className="font-semibold">{rebalanceSuggestion.lightest.member.name}</strong>{' '}
+              baru{' '}
+              <span className="font-mono font-semibold tabular-nums">
+                {rebalanceSuggestion.lightest.stat.activeCount}
+              </span>{' '}
+              tugas aktif.
+            </p>
+            <p className="mt-0.5 truncate text-xs text-neutral-600 dark:text-neutral-400">
+              Kandidat terbaik: &ldquo;{rebalanceSuggestion.candidateTask.title}&rdquo;
+            </p>
+          </div>
+
+          <Button
+            size="sm"
+            onClick={() => {
+              playSfx('tick');
+              openReassignModal(
+                rebalanceSuggestion.candidateTask,
+                rebalanceSuggestion.lightest.member.id,
+                'Penyeimbangan beban kerja tim otomatis'
+              );
+            }}
+            className="shrink-0 self-start sm:self-center"
+          >
+            <span>Seimbangkan Sekarang →</span>
+          </Button>
+        </section>
       )}
 
       {/* Pita Analitik (#F6F7ED): 3 Angka + Grafik Jumlah Tugas Aktif */}
@@ -363,7 +517,7 @@ export function AnggotaTimPage() {
                         </>
                       ) : (
                         <>
-                          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Salin Tautan</span>
                         </>
                       )}
@@ -399,11 +553,58 @@ export function AnggotaTimPage() {
       <section aria-label="Daftar anggota tim" className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {memberStats.map(({ member, stat }) => {
           const isExpanded = toggledMembers[member.id] ?? stat.activeTasks.length > 0;
+          const loadTone =
+            stat.overdueCount > 0 ||
+            stat.activeCount >= 4 ||
+            (avgActiveCount > 0 && stat.activeCount >= Math.ceil(avgActiveCount + 1))
+              ? 'heavy'
+              : stat.activeCount <= 1
+                ? 'light'
+                : 'balanced';
+
+          const loadMeta =
+            loadTone === 'heavy'
+              ? {
+                  label: 'Padat',
+                  badgeClass:
+                    'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300',
+                }
+              : loadTone === 'light'
+                ? {
+                    label: 'Ringan',
+                    badgeClass:
+                      'bg-[#F0FDF4] text-[#15803D] dark:bg-emerald-950/50 dark:text-emerald-300',
+                  }
+                : {
+                    label: 'Seimbang',
+                    badgeClass:
+                      'bg-[#F6F7ED] text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]',
+                  };
+
+          const totalMemberTasks = stat.activeCount + stat.doneCount;
+          const activeOnTrack = Math.max(0, stat.activeCount - stat.overdueCount);
+          const activePct = totalMemberTasks > 0 ? (activeOnTrack / totalMemberTasks) * 100 : 0;
+          const overduePct =
+            totalMemberTasks > 0 ? (stat.overdueCount / totalMemberTasks) * 100 : 0;
+          const donePct = totalMemberTasks > 0 ? (stat.doneCount / totalMemberTasks) * 100 : 0;
+
+          const dayCounts = memberActivityByDay.get(member.id) || {};
+          const stripCells = last7Days.map((iso) => ({
+            iso,
+            count: dayCounts[iso] || 0,
+          }));
+          const totalWeekActivity = stripCells.reduce((acc, item) => acc + item.count, 0);
+
           return (
-            <Card key={member.id} className="flex flex-col p-5">
+            <Card key={member.id} className="group flex flex-col p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <Avatar name={member.name} highlight={member.id === activeUser?.id} size="lg" />
+                  <Avatar
+                    name={member.name}
+                    highlight={member.id === activeUser?.id}
+                    size="lg"
+                    loadTone={loadTone}
+                  />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <h3 className="truncate text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
@@ -424,11 +625,11 @@ export function AnggotaTimPage() {
                 </div>
 
                 {isLead && (
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1 opacity-65 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                     <button
                       type="button"
                       onClick={() => openEditMemberModal(member)}
-                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] focus-visible:opacity-100 dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
                       aria-label={`Edit anggota ${member.name}`}
                       title="Edit Profil & Peran Anggota"
                     >
@@ -442,7 +643,7 @@ export function AnggotaTimPage() {
                         members.length <= 1 ||
                         (member.role === 'lead' && members.filter((m) => m.role === 'lead').length <= 1)
                       }
-                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] disabled:cursor-not-allowed disabled:opacity-35 dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-35 dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
                       aria-label={`Hapus anggota ${member.name}`}
                       title={
                         members.length <= 1
@@ -458,18 +659,79 @@ export function AnggotaTimPage() {
                 )}
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-neutral-600 dark:text-neutral-400">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-[#F6F7ED] px-2.5 py-0.5 text-xs font-semibold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
-                    {stat.activeCount} tugas aktif
-                  </span>
-                  <span>{stat.doneCount} selesai</span>
+              {/* Editorial Workload Meter */}
+              <div className="mt-3.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-neutral-600 dark:text-neutral-400">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${loadMeta.badgeClass}`}>
+                      {loadMeta.label}
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                      {stat.activeCount} aktif
+                    </span>
+                    <span className="font-mono text-[11px]">{stat.doneCount} selesai</span>
+                  </div>
+                  {stat.overdueCount > 0 && (
+                    <span className="font-mono text-[11px] font-semibold text-[#BE123C] dark:text-rose-400">
+                      {stat.overdueCount} lewat tenggat
+                    </span>
+                  )}
                 </div>
-                {stat.overdueCount > 0 && (
-                  <span className="font-medium text-[#BE123C] dark:text-rose-400">
-                    {stat.overdueCount} lewat tenggat
+
+                {/* Segmented Proportion Bar */}
+                <div
+                  className="flex h-1.5 w-full overflow-hidden rounded-full bg-neutral-200/75 dark:bg-neutral-800"
+                  role="img"
+                  aria-label={`Proporsi beban kerja ${member.name}: ${activeOnTrack} aktif lancar, ${stat.overdueCount} lewat tenggat, ${stat.doneCount} selesai`}
+                >
+                  {activePct > 0 && (
+                    <span
+                      className="h-full bg-[#1F1F1F] transition-all duration-300 dark:bg-[#F6F7ED]"
+                      style={{ width: `${activePct}%` }}
+                    />
+                  )}
+                  {overduePct > 0 && (
+                    <span
+                      className="h-full bg-[#BE123C] transition-all duration-300 dark:bg-rose-400"
+                      style={{ width: `${overduePct}%` }}
+                    />
+                  )}
+                  {donePct > 0 && (
+                    <span
+                      className="h-full bg-neutral-300 transition-all duration-300 dark:bg-neutral-600"
+                      style={{ width: `${donePct}%` }}
+                    />
+                  )}
+                </div>
+
+                {/* 7-Day Activity Intensity Strip */}
+                <div className="flex items-center justify-between gap-3 pt-0.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                    Intensitas 7H
                   </span>
-                )}
+                  <div className="flex flex-1 items-center gap-1" aria-label={`Intensitas aktivitas 7 hari terakhir: ${totalWeekActivity} catatan`}>
+                    {stripCells.map((cell) => {
+                      const intensityClass =
+                        cell.count === 0
+                          ? 'bg-neutral-200/70 dark:bg-neutral-800'
+                          : cell.count === 1
+                            ? 'bg-[#1F1F1F]/30 dark:bg-[#F6F7ED]/30'
+                            : cell.count === 2
+                              ? 'bg-[#1F1F1F]/65 dark:bg-[#F6F7ED]/65'
+                              : 'bg-[#1F1F1F] dark:bg-[#F6F7ED]';
+                      return (
+                        <span
+                          key={cell.iso}
+                          title={`${formatDateID(cell.iso)}: ${cell.count} aktivitas`}
+                          className={`h-2 flex-1 rounded-[3px] transition-colors ${intensityClass}`}
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className="font-mono text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                    {totalWeekActivity}
+                  </span>
+                </div>
               </div>
 
               <div className="mt-3 border-t border-neutral-200/80 pt-3 dark:border-neutral-800">
@@ -516,17 +778,30 @@ export function AnggotaTimPage() {
                               </div>
 
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="text-[11px] text-neutral-500 tabular-nums dark:text-neutral-400">
-                                  {getProjectName(task.projectId)} · {formatDateID(task.dueDate)}
-                                  {Array.isArray(task.subtasks) && task.subtasks.length > 0
-                                    ? ` · ${task.subtasks.filter((s) => s.done).length}/${task.subtasks.length} langkah`
-                                    : ''}
+                                <span className="inline-flex items-center gap-1.5 text-[11px] text-neutral-500 tabular-nums dark:text-neutral-400">
+                                  <ProjectDot projectId={task.projectId} className="h-1.5 w-1.5" />
+                                  <span>
+                                    {getProjectName(task.projectId)} ·{' '}
+                                    <span className="font-mono">{formatDateID(task.dueDate)}</span>
+                                    {Array.isArray(task.subtasks) && task.subtasks.length > 0 ? (
+                                      <>
+                                        {' · '}
+                                        <span className="font-mono">
+                                          {task.subtasks.filter((s) => s.done).length}/
+                                          {task.subtasks.length}
+                                        </span>{' '}
+                                        langkah
+                                      </>
+                                    ) : (
+                                      ''
+                                    )}
+                                  </span>
                                 </span>
 
                                 {isLead && (
                                   <button
                                     type="button"
-                                    onClick={() => setReassignTarget(task)}
+                                    onClick={() => openReassignModal(task)}
                                     disabled={members.length <= 1}
                                     className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] disabled:cursor-not-allowed disabled:opacity-45 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0] dark:hover:bg-[#242422] cursor-pointer"
                                     title="Alihkan tugas ke anggota lain disertai alasan serah terima"
@@ -861,8 +1136,10 @@ export function AnggotaTimPage() {
       />
 
       <ReassignTaskModal
-        task={reassignTarget}
-        onClose={() => setReassignTarget(null)}
+        task={reassignState.task}
+        initialTargetMemberId={reassignState.initialTargetMemberId}
+        initialReason={reassignState.initialReason}
+        onClose={closeReassignModal}
       />
     </div>
   );

@@ -1,29 +1,44 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
-  ArrowLeft,
-  ArrowRight,
   BookOpen,
   CalendarDays,
   ChevronDown,
   FolderKanban,
+  Keyboard,
   LayoutDashboard,
   ListTodo,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   RotateCcw,
+  Search,
   Sun,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { isOverdue } from '../../utils/format.js';
+import { isSoundEnabled, playSfx, toggleSoundEnabled } from '../../utils/soundFx.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
-import { Avatar, RoleBadge } from '../ui/Primitives.jsx';
+import { runThemeRippleTransition } from '../../utils/viewTransitions.js';
+import { Avatar, Kbd, RoleBadge } from '../ui/Primitives.jsx';
 import { ConfirmDialog } from '../ui/Modal.jsx';
 import { ToastContainer } from '../ui/ToastContainer.jsx';
+import { CommandPalette } from './CommandPalette.jsx';
 import { NotificationMenu } from './NotificationMenu.jsx';
+import { ShortcutHelpModal } from './ShortcutHelpModal.jsx';
 import selarasLogo from '../../assets/selaras-logo.png';
+
+function isEditableTarget(target) {
+  if (!target || !(target instanceof Element)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return target.isContentEditable || Boolean(target.closest('[contenteditable="true"]'));
+}
 
 export const NAV_ITEMS = [
   { id: 'ringkasan', label: 'Ringkasan', shortLabel: 'Ringkas', Icon: LayoutDashboard },
@@ -35,7 +50,14 @@ export const NAV_ITEMS = [
   { id: 'panduan', label: 'Panduan', shortLabel: 'Panduan', Icon: BookOpen },
 ];
 
-export function AppShell({ currentPage, onNavigate, children }) {
+export function AppShell({
+  currentPage,
+  selectedProjectId = 'all',
+  onNavigate,
+  onPreloadPage,
+  onSelectProject,
+  children,
+}) {
   const {
     members,
     tasks,
@@ -50,11 +72,63 @@ export function AppShell({ currentPage, onNavigate, children }) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => isSoundEnabled());
   const userMenuRef = useRef(null);
   const userMenuTriggerRef = useRef(null);
   const userMenuListRef = useRef(null);
   const mobileMenuBtnRef = useRef(null);
   const mobileCloseBtnRef = useRef(null);
+
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabled(toggleSoundEnabled());
+  }, []);
+
+  useEffect(() => {
+    const syncSoundState = () => {
+      setSoundEnabled(isSoundEnabled());
+    };
+    window.addEventListener('selaras-sfx-change', syncSoundState);
+    window.addEventListener('storage', syncSoundState);
+    return () => {
+      window.removeEventListener('selaras-sfx-change', syncSoundState);
+      window.removeEventListener('storage', syncSoundState);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShortcutsOpen(false);
+        setUserMenuOpen(false);
+        setMobileDrawerOpen(false);
+        setCommandPaletteOpen((prev) => {
+          const next = !prev;
+          if (next) playSfx('tick');
+          return next;
+        });
+        return;
+      }
+
+      if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (isEditableTarget(e.target)) return;
+        e.preventDefault();
+        setCommandPaletteOpen(false);
+        setUserMenuOpen(false);
+        setMobileDrawerOpen(false);
+        setShortcutsOpen((prev) => {
+          const next = !prev;
+          if (next) playSfx('tick');
+          return next;
+        });
+      }
+    };
+
+    document.addEventListener('keydown', handleGlobalKeyDown);
+    return () => document.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return undefined;
@@ -158,17 +232,17 @@ export function AppShell({ currentPage, onNavigate, children }) {
         <div
           className={`flex h-16 items-center border-b border-neutral-200/80 dark:border-neutral-800 ${
             desktopSidebarOpen
-              ? 'justify-between gap-2 px-5'
-              : 'justify-between gap-2 px-5 lg:justify-center lg:px-0'
+              ? 'justify-between gap-2 px-4'
+              : 'justify-between gap-2 px-4 lg:justify-center lg:px-0'
           }`}
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className={`flex min-w-0 items-center gap-3 ${desktopSidebarOpen ? '' : 'lg:hidden'}`}>
             <img
               src={selarasLogo}
               alt="Logo SELARAS"
               className="h-9 w-9 shrink-0 rounded-xl border border-neutral-200/80 object-cover dark:border-neutral-700"
             />
-            <div className={`min-w-0 ${desktopSidebarOpen ? '' : 'lg:hidden'}`}>
+            <div className="min-w-0">
               <p className="text-base font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
                 SELARAS
               </p>
@@ -177,6 +251,24 @@ export function AppShell({ currentPage, onNavigate, children }) {
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('tick');
+              setDesktopSidebarOpen((prev) => !prev);
+            }}
+            aria-expanded={desktopSidebarOpen}
+            aria-label={desktopSidebarOpen ? 'Perkecil sidebar' : 'Perluas sidebar'}
+            title={desktopSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
+            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] lg:inline-flex dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+          >
+            {desktopSidebarOpen ? (
+              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
 
           <button
             ref={mobileCloseBtnRef}
@@ -192,33 +284,6 @@ export function AppShell({ currentPage, onNavigate, children }) {
           </button>
         </div>
 
-        {/* Tombol Tutup / Buka Rel Ikon Sidebar (Desktop) */}
-        <div
-          className={`hidden items-center border-b border-neutral-200/70 py-3 dark:border-neutral-800/80 lg:flex ${
-            desktopSidebarOpen ? 'justify-between px-4' : 'justify-center px-2'
-          }`}
-        >
-          {desktopSidebarOpen && (
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
-              Menu
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={() => setDesktopSidebarOpen((prev) => !prev)}
-            aria-expanded={desktopSidebarOpen}
-            aria-label={desktopSidebarOpen ? 'Perkecil sidebar' : 'Perluas sidebar'}
-            title={desktopSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F1F1F] text-white transition hover:bg-[#333333] dark:bg-[#F6F7ED] dark:text-[#1F1F1F] dark:hover:bg-[#E5E6DA] cursor-pointer"
-          >
-            {desktopSidebarOpen ? (
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-
         <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
           {NAV_ITEMS.map(({ id, label, Icon }) => {
             const active = currentPage === id;
@@ -230,6 +295,8 @@ export function AppShell({ currentPage, onNavigate, children }) {
               <button
                 key={id}
                 type="button"
+                onMouseEnter={() => onPreloadPage?.(id)}
+                onFocus={() => onPreloadPage?.(id)}
                 onClick={() => {
                   onNavigate(id);
                   setMobileDrawerOpen(false);
@@ -247,6 +314,12 @@ export function AppShell({ currentPage, onNavigate, children }) {
                     : 'font-medium text-neutral-600 hover:bg-[#F4F4F4]/70 hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#20201E] dark:hover:text-[#F4F4F0]'
                 }`}
               >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="hidden lg:block sidebar-active-rail absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-[#1F1F1F] dark:bg-[#F6F7ED]"
+                  />
+                )}
                 <span className="flex items-center gap-3">
                   <Icon
                     className={`h-5 w-5 shrink-0 ${
@@ -282,7 +355,27 @@ export function AppShell({ currentPage, onNavigate, children }) {
           })}
         </nav>
 
-        <div className="border-t border-neutral-200/80 p-3 dark:border-neutral-800">
+        <div className="space-y-1.5 border-t border-neutral-200/80 p-3 dark:border-neutral-800">
+          <button
+            type="button"
+            onClick={() => {
+              playSfx('tick');
+              setMobileDrawerOpen(false);
+              setShortcutsOpen(true);
+            }}
+            aria-label="Pintasan Keyboard (?)"
+            title={!desktopSidebarOpen ? 'Pintasan Keyboard (?)' : undefined}
+            className={`flex min-h-10 w-full items-center rounded-xl py-2 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
+              desktopSidebarOpen ? 'justify-between gap-2 px-3' : 'justify-center px-3 lg:px-0'
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <Keyboard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className={desktopSidebarOpen ? '' : 'lg:hidden'}>Pintasan</span>
+            </span>
+            {desktopSidebarOpen && <Kbd>?</Kbd>}
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -307,7 +400,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
           desktopSidebarOpen ? 'lg:pl-64' : 'lg:pl-[76px]'
         }`}
       >
-        <header className="sticky top-0 z-20 border-b border-neutral-200/80 bg-white/95 backdrop-blur-md dark:border-neutral-800 dark:bg-[#191918]/95 print:hidden">
+        <header className="topbar-scroll-elevate sticky top-0 z-20 border-b border-neutral-200/80 bg-white/85 backdrop-blur-md dark:border-neutral-800 dark:bg-[#191918]/85 print:hidden">
           <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-2.5">
               <img
@@ -331,13 +424,34 @@ export function AppShell({ currentPage, onNavigate, children }) {
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playSfx('tick');
+                  setCommandPaletteOpen(true);
+                }}
+                aria-label="Cari cepat (Command Palette ⌘K)"
+                title="Cari cepat (⌘K / Ctrl+K)"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white/90 px-2.5 text-xs font-medium text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] sm:min-w-0 sm:px-3 dark:border-neutral-800 dark:bg-[#191918]/90 dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+              >
+                <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Cari cepat…</span>
+                <Kbd className="hidden md:inline-flex">⌘K</Kbd>
+              </button>
+
               <NotificationMenu onNavigate={onNavigate} />
 
               <div className="relative" ref={userMenuRef}>
                 <button
                   ref={userMenuTriggerRef}
                   type="button"
-                  onClick={() => setUserMenuOpen((prev) => !prev)}
+                  onClick={() => {
+                    setUserMenuOpen((prev) => {
+                      const next = !prev;
+                      if (next) playSfx('tick');
+                      return next;
+                    });
+                  }}
                   aria-expanded={userMenuOpen}
                   aria-haspopup="listbox"
                   aria-label="Pilih pengguna aktif"
@@ -351,7 +465,9 @@ export function AppShell({ currentPage, onNavigate, children }) {
                     <RoleBadge role={activeUser?.role} compact />
                   </span>
                   <ChevronDown
-                    className="h-4 w-4 text-neutral-600 dark:text-neutral-400"
+                    className={`h-4 w-4 text-neutral-600 transition-transform duration-150 dark:text-neutral-400 ${
+                      userMenuOpen ? 'rotate-180' : ''
+                    }`}
                     aria-hidden="true"
                   />
                 </button>
@@ -362,7 +478,7 @@ export function AppShell({ currentPage, onNavigate, children }) {
                     role="listbox"
                     aria-label="Pilih pengguna aktif"
                     onKeyDown={handleUserMenuKeyDown}
-                    className="fixed inset-x-3 top-[70px] rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-72 dark:border-neutral-800 dark:bg-[#191918]"
+                    className="popover-enter fixed inset-x-3 top-[70px] rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-72 dark:border-neutral-800 dark:bg-[#191918]"
                   >
                     <p className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                       Pilih Pengguna Aktif
@@ -415,7 +531,26 @@ export function AppShell({ currentPage, onNavigate, children }) {
 
               <button
                 type="button"
-                onClick={toggleTheme}
+                onClick={handleToggleSound}
+                aria-pressed={soundEnabled}
+                aria-label={soundEnabled ? 'Nonaktifkan efek suara UI' : 'Aktifkan efek suara UI'}
+                title={soundEnabled ? 'Suara UI Aktif' : 'Suara UI Nonaktif'}
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200/90 bg-white text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] cursor-pointer"
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-neutral-400 dark:text-neutral-500" aria-hidden="true" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                data-theme-toggle
+                onClick={(e) => {
+                  playSfx('tick');
+                  runThemeRippleTransition(e, toggleTheme);
+                }}
                 className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200/90 bg-white text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] cursor-pointer"
                 aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
                 title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
@@ -448,11 +583,29 @@ export function AppShell({ currentPage, onNavigate, children }) {
           tabIndex={-1}
           className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-10 outline-none sm:px-6 lg:px-8 print:max-w-none print:p-0"
         >
-          <div key={currentPage} className="animate-fade-up">
-            {children}
-          </div>
+          <div className="page-transition-stage">{children}</div>
         </main>
       </div>
+
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        navItems={NAV_ITEMS}
+        currentPage={currentPage}
+        selectedProjectId={selectedProjectId}
+        onNavigate={onNavigate}
+        onPreloadPage={onPreloadPage}
+        onSelectProject={onSelectProject}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        onRequestReset={() => setResetConfirmOpen(true)}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
+      />
+
+      <ShortcutHelpModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
 
       <ConfirmDialog
         open={resetConfirmOpen}

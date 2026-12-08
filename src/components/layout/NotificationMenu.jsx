@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, CalendarClock, CheckCheck, Clock, Inbox } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isDueSoon, isOverdue } from '../../utils/format.js';
+import { playSfx } from '../../utils/soundFx.js';
 
 export function NotificationMenu({ onNavigate }) {
   const {
@@ -128,7 +129,13 @@ export function NotificationMenu({ onNavigate }) {
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          setOpen((prev) => {
+            const next = !prev;
+            if (next) playSfx('tick');
+            return next;
+          });
+        }}
         aria-expanded={open}
         aria-haspopup="true"
         aria-label={
@@ -151,7 +158,7 @@ export function NotificationMenu({ onNavigate }) {
         <div
           role="region"
           aria-label="Daftar pengingat dan notifikasi"
-          className="fixed inset-x-3 top-[70px] z-40 flex max-h-[calc(100dvh-5.5rem)] flex-col rounded-2xl border border-neutral-200 bg-white p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-88 dark:border-neutral-800 dark:bg-[#191918]"
+          className="popover-enter fixed inset-x-3 top-[70px] z-40 flex max-h-[calc(100dvh-5.5rem)] flex-col rounded-2xl border border-neutral-200 bg-white p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-88 dark:border-neutral-800 dark:bg-[#191918]"
         >
           <div className="flex items-center justify-between gap-2 border-b border-neutral-200/80 pb-2.5 dark:border-neutral-800">
             <div>

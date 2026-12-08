@@ -11,7 +11,15 @@ import {
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, isOverdue, offsetDate } from '../utils/format.js';
 import { getProjectProgress } from '../utils/summary.js';
-import { Button, Card, EmptyState, ProgressBar, RoleNoticeBanner } from '../components/ui/Primitives.jsx';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ProgressBar,
+  ProjectDot,
+  RoleNoticeBanner,
+  getProjectSwatch,
+} from '../components/ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../components/ui/Modal.jsx';
 
 export function ProyekListPage({ onOpenProjectTasks }) {
@@ -116,10 +124,14 @@ export function ProyekListPage({ onOpenProjectTasks }) {
   return (
     <div className="space-y-6">
       {/* Header + 1 Primary CTA */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
-            Daftar Proyek
+          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+            Portofolio &amp; Inisiatif
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1F1F1F] sm:text-[26px] dark:text-[#F6F7ED]">
+            Daftar{' '}
+            <span className="font-editorial-serif text-[1.08em] font-normal">Proyek</span>
           </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             {isLead
@@ -161,7 +173,7 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Cari nama, label, atau deskripsi..."
-                  className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                  className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                 />
               </div>
 
@@ -172,7 +184,7 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                 id="v2-project-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="min-h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                className="h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 pl-3 text-xs font-medium text-[#1F1F1F] cursor-pointer dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               >
                 <option value="deadline-asc">Urutkan: Tenggat Terdekat</option>
                 <option value="progress-asc">Urutkan: Progres Terendah</option>
@@ -225,6 +237,7 @@ export function ProyekListPage({ onOpenProjectTasks }) {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {visibleProjects.map(({ proj, prog }) => {
+            const swatch = getProjectSwatch(proj.id);
             const overdueInProj = tasks.filter(
               (t) => t.projectId === proj.id && isOverdue(t.dueDate, t.status)
             ).length;
@@ -236,8 +249,11 @@ export function ProyekListPage({ onOpenProjectTasks }) {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="rounded-full bg-[#F6F7ED] px-2.5 py-0.5 text-[11px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
-                      {proj.categoryTag}
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${swatch.pillClass}`}
+                    >
+                      <ProjectDot projectId={proj.id} />
+                      <span>{proj.categoryTag}</span>
                     </span>
 
                     {isLead && (
@@ -282,9 +298,12 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs tabular-nums">
                       <span className="font-medium text-neutral-600 dark:text-neutral-300">
-                        Progres ({prog.done}/{prog.total} selesai)
+                        Progres{' '}
+                        <span className="font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
+                          ({prog.done}/{prog.total})
+                        </span>
                       </span>
-                      <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                      <span className="font-mono text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                         {prog.percent}%
                       </span>
                     </div>
@@ -292,7 +311,7 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                   </div>
 
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 tabular-nums text-neutral-500 dark:text-neutral-400">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
                       <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{formatDateID(proj.deadline)}</span>
                       {overdueInProj > 0 && (

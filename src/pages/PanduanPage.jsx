@@ -16,9 +16,10 @@ import {
   PanelLeftClose,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Users,
 } from 'lucide-react';
-import { Button, Card } from '../components/ui/Primitives.jsx';
+import { Button, Card, Kbd } from '../components/ui/Primitives.jsx';
 
 const DETAILED_GUIDES = [
   {
@@ -102,6 +103,7 @@ const DETAILED_GUIDES = [
       'Klik "Undang Anggota", lalu isi Nama Lengkap, Jabatan/Divisi, dan Email valid. Undangan baru akan masuk terlebih dahulu ke daftar "Menunggu Bergabung".',
       'Pada daftar "Menunggu Bergabung", klik "Salin Tautan" lalu buka tautan tersebut (?invite=...) di tab browser baru untuk mencoba dialog konfirmasi bergabung, atau klik "Terima Undangan" untuk langsung mengaktifkannya.',
       'Pada setiap kartu anggota aktif, klik ikon pensil untuk mengubah nama/jabatan/email, atau klik ikon tempat sampah untuk menghapus anggota (jika masih memegang tugas, pilih anggota pengganti agar tidak ada tugas terlantar).',
+      'Gunakan fitur 1-Click Smart Workload Rebalance saat terjadi ketimpangan beban kerja untuk menyarankan dan memindahkan tugas secara seimbang dari anggota terpadat ke anggota terluang dalam satu klik.',
       'Khusus peran Lead: buka daftar tugas aktif pada kartu anggota, lalu klik tombol "Alihkan" jika perlu memindahkan beban tugas ke anggota lain.',
       'Pada jendela "Alihkan Penanggung Jawab Tugas", pilih anggota penerima (daftar menampilkan jumlah tugas aktif masing-masing), pilih atau tulis alasan serah terima wajib, lalu klik "Konfirmasi Alihkan" agar alasan tercatat otomatis di komentar dan notifikasi penerima.',
     ],
@@ -158,9 +160,14 @@ const HEADER_CONTROLS = [
   },
   {
     Icon: Keyboard,
-    title: 'Pintasan Keyboard & Aksesibilitas',
-    detail:
-      'Tekan "/" di menu Semua Tugas untuk langsung mengetik pencarian, "Esc" untuk menutup panel/modal yang sedang terbuka, dan "Tab" untuk berpindah fokus antartombol dengan indikator fokus yang jelas.',
+    title: 'Pintasan Keyboard & Command Palette',
+    detail: (
+      <>
+        Tekan <Kbd>⌘K</Kbd> (atau <Kbd>Ctrl K</Kbd>) untuk membuka Command Palette pencarian cepat,{' '}
+        <Kbd>?</Kbd> untuk membuka lembar pintasan global, <Kbd>/</Kbd> di menu Semua Tugas untuk
+        langsung mengetik pencarian, serta <Kbd>Esc</Kbd> untuk menutup panel atau modal aktif.
+      </>
+    ),
   },
 ];
 
@@ -207,10 +214,14 @@ export function PanduanPage({ onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Header + 1 Primary CTA */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
-            Panduan Lengkap Penggunaan
+          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+            Dokumentasi Ruang Kerja
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1F1F1F] sm:text-[26px] dark:text-[#F6F7ED]">
+            Panduan{' '}
+            <span className="font-editorial-serif text-[1.08em] font-normal">Penggunaan</span>
           </h1>
           <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
             Klik bagian di bawah untuk membuka langkah-langkah tutorial, tombol kontrol, maupun tanya jawab.
@@ -221,6 +232,30 @@ export function PanduanPage({ onNavigate }) {
           <BookOpen className="h-4 w-4" aria-hidden="true" />
           <span>Mulai dari Ringkasan</span>
         </Button>
+      </div>
+
+      {/* Tips Cepat Produktivitas */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200/90 bg-[#F6F7ED] px-4 py-3 text-xs text-neutral-700 dark:border-neutral-800 dark:bg-[#22221E] dark:text-neutral-200">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Tips Cepat:</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Kbd>⌘K</Kbd>
+            <span>Buka Command Palette</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Kbd>?</Kbd>
+            <span>Lihat semua pintasan</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <strong className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+              1-Click Smart Workload Rebalance
+            </strong>
+            <span>di menu Anggota Tim</span>
+          </span>
+        </div>
       </div>
 
       {/* Bagian 1: Akordeon Tutorial Per Menu */}
@@ -268,27 +303,35 @@ export function PanduanPage({ onNavigate }) {
                 </span>
               </button>
 
-              {isOpen && (
-                <div className="border-t border-neutral-200/80 bg-[#F4F4F4]/30 px-4 py-4 sm:px-5 sm:py-5 dark:border-neutral-800 dark:bg-[#141413]/70">
-                  <ol className="space-y-3">
-                    {steps.map((stepText, idx) => (
-                      <li key={idx} className="flex items-start gap-3 text-xs leading-relaxed sm:text-[13px]">
-                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] text-[10px] font-bold tabular-nums text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]">
-                          {idx + 1}
-                        </span>
-                        <span className="text-neutral-700 dark:text-neutral-200">{stepText}</span>
-                      </li>
-                    ))}
-                  </ol>
+              <div
+                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] ${
+                  isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                }`}
+                aria-hidden={!isOpen}
+                inert={!isOpen}
+              >
+                <div className="overflow-hidden">
+                  <div className="border-t border-neutral-200/80 bg-[#F4F4F4]/30 px-4 py-4 sm:px-5 sm:py-5 dark:border-neutral-800 dark:bg-[#141413]/70">
+                    <ol className="space-y-3">
+                      {steps.map((stepText, idx) => (
+                        <li key={idx} className="flex items-start gap-3 text-xs leading-relaxed sm:text-[13px]">
+                          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1F1F1F] font-mono text-[10px] font-bold tabular-nums text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]">
+                            {idx + 1}
+                          </span>
+                          <span className="text-neutral-700 dark:text-neutral-200">{stepText}</span>
+                        </li>
+                      ))}
+                    </ol>
 
-                  <div className="mt-4 flex justify-end border-t border-neutral-200/70 pt-3.5 dark:border-neutral-800">
-                    <Button size="sm" variant="secondary" onClick={() => onNavigate(pageId)}>
-                      <span>{ctaLabel}</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
+                    <div className="mt-4 flex justify-end border-t border-neutral-200/70 pt-3.5 dark:border-neutral-800">
+                      <Button size="sm" variant="secondary" onClick={() => onNavigate(pageId)}>
+                        <span>{ctaLabel}</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              )}
+              </div>
             </Card>
           );
         })}
@@ -337,26 +380,34 @@ export function PanduanPage({ onNavigate }) {
           </span>
         </button>
 
-        {kontrolOpen && (
-          <div className="grid grid-cols-1 gap-3.5 border-t border-neutral-200/80 p-4 sm:p-5 md:grid-cols-2 lg:grid-cols-3 dark:border-neutral-800">
-            {HEADER_CONTROLS.map(({ Icon, title, detail }) => (
-              <div
-                key={title}
-                className="flex items-start gap-3 rounded-xl border border-neutral-200/80 bg-white/85 p-3.5 dark:border-neutral-800 dark:bg-[#191918]/90"
-              >
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F4F4F4] text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">{title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
-                    {detail}
-                  </p>
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] ${
+            kontrolOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          }`}
+          aria-hidden={!kontrolOpen}
+          inert={!kontrolOpen}
+        >
+          <div className="overflow-hidden">
+            <div className="grid grid-cols-1 gap-3.5 border-t border-neutral-200/80 p-4 sm:p-5 md:grid-cols-2 lg:grid-cols-3 dark:border-neutral-800">
+              {HEADER_CONTROLS.map(({ Icon, title, detail }) => (
+                <div
+                  key={title}
+                  className="flex items-start gap-3 rounded-xl border border-neutral-200/80 bg-white/85 p-3.5 dark:border-neutral-800 dark:bg-[#191918]/90"
+                >
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F4F4F4] text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">{title}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">
+                      {detail}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        )}
+        </div>
       </section>
 
       {/* Bagian 3: FAQ Singkat (Dapat Diklik Per Pertanyaan) */}
@@ -382,7 +433,7 @@ export function PanduanPage({ onNavigate }) {
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => toggleFaq(id)}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-[#F4F4F4]/60 dark:hover:bg-[#20201E] cursor-pointer"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-[#F4F4F4]/60 focus-visible:outline-offset-[-2px] dark:hover:bg-[#20201E] cursor-pointer"
                 >
                   <span className="text-xs font-semibold text-[#1F1F1F] sm:text-sm dark:text-[#F6F7ED]">
                     {question}
@@ -395,11 +446,19 @@ export function PanduanPage({ onNavigate }) {
                   />
                 </button>
 
-                {isOpen && (
-                  <p className="px-2 pb-3 text-xs leading-relaxed text-neutral-600 sm:text-[13px] dark:text-neutral-300">
-                    {answer}
-                  </p>
-                )}
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] ${
+                    isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  }`}
+                  aria-hidden={!isOpen}
+                  inert={!isOpen}
+                >
+                  <div className="overflow-hidden">
+                    <p className="px-2 pb-3 text-xs leading-relaxed text-neutral-600 sm:text-[13px] dark:text-neutral-300">
+                      {answer}
+                    </p>
+                  </div>
+                </div>
               </div>
             );
           })}

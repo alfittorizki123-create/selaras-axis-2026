@@ -32,11 +32,13 @@ import {
   isPdfAttachment,
 } from '../../utils/attachments.js';
 import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js';
+import { playSfx } from '../../utils/soundFx.js';
 import {
   Avatar,
   Button,
   OverdueBadge,
   ProgressBar,
+  ProjectDot,
   RoleNoticeBanner,
   StatusBadge,
 } from '../ui/Primitives.jsx';
@@ -262,6 +264,18 @@ export function TaskDetailDrawer() {
     )}`;
   };
 
+  const handleToggleSubtask = (item) => {
+    if (!canWork) return;
+    toggleSubtask(task.id, item.id);
+    playSfx(item.done ? 'tick' : 'complete');
+  };
+
+  const handleTaskStatusChange = (nextStatus) => {
+    if (!canWork) return;
+    setTaskStatus(task.id, nextStatus);
+    playSfx(nextStatus === 'done' ? 'complete' : 'tick');
+  };
+
   const handleAddSubtask = (e) => {
     e.preventDefault();
     const res = addSubtask(task.id, subtaskText);
@@ -326,13 +340,19 @@ export function TaskDetailDrawer() {
 
           {/* Status & Tenggat */}
           <div className="flex flex-wrap items-center gap-2">
+            {project && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200/80 bg-[#F6F7ED] px-2.5 py-0.5 text-xs font-medium text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#242422] dark:text-[#F6F7ED]">
+                <ProjectDot projectId={task.projectId} />
+                <span className="truncate max-w-[180px]">{project.name}</span>
+              </span>
+            )}
             <StatusBadge status={task.status} />
             {overdue ? (
               <OverdueBadge />
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F4F4F4] px-2.5 py-0.5 text-xs font-medium tabular-nums text-neutral-700 dark:bg-[#242422] dark:text-neutral-200">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F4F4F4] px-2.5 py-0.5 font-mono text-xs font-medium tabular-nums text-neutral-700 dark:bg-[#242422] dark:text-neutral-200">
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Tenggat: {formatDateID(task.dueDate)}</span>
+                <span>{formatDateID(task.dueDate)}</span>
               </span>
             )}
           </div>
@@ -495,12 +515,13 @@ export function TaskDetailDrawer() {
             <div className="flex items-center justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                 <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="tabular-nums">
-                  Langkah Sub-tugas ({subtasksDone}/{subtasks.length})
+                <span>Langkah Sub-tugas</span>
+                <span className="font-mono tabular-nums">
+                  ({subtasksDone}/{subtasks.length})
                 </span>
               </h3>
               {subtasks.length > 0 && (
-                <span className="text-xs font-semibold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                <span className="font-mono text-xs font-semibold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
                   {subtaskPercent}%
                 </span>
               )}
@@ -532,13 +553,13 @@ export function TaskDetailDrawer() {
                         type="checkbox"
                         checked={item.done}
                         disabled={!canWork}
-                        onChange={() => toggleSubtask(task.id, item.id)}
+                        onChange={() => handleToggleSubtask(item)}
                         className="h-4 w-4 shrink-0 rounded accent-[#1F1F1F] disabled:cursor-default dark:accent-[#F6F7ED] cursor-pointer"
                       />
                       <span
-                        className={`text-xs leading-snug ${
+                        className={`text-xs leading-snug transition-[color,opacity] duration-200 ${
                           item.done
-                            ? 'text-neutral-600 line-through dark:text-neutral-400'
+                            ? 'text-neutral-500 line-through decoration-neutral-400/80 opacity-75 dark:text-neutral-400'
                             : 'font-medium text-[#1F1F1F] dark:text-[#F4F4F0]'
                         }`}
                       >
@@ -566,7 +587,7 @@ export function TaskDetailDrawer() {
                 <span>Semua langkah selesai. Tandai tugas ini Selesai?</span>
                 <button
                   type="button"
-                  onClick={() => setTaskStatus(task.id, 'done')}
+                  onClick={() => handleTaskStatusChange('done')}
                   className="shrink-0 font-semibold underline hover:opacity-80 cursor-pointer"
                 >
                   Tandai Selesai
@@ -887,12 +908,12 @@ export function TaskDetailDrawer() {
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {isDone ? (
-                <Button size="sm" onClick={() => setTaskStatus(task.id, 'active')}>
+                <Button size="sm" onClick={() => handleTaskStatusChange('active')}>
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>Aktifkan Kembali</span>
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => setTaskStatus(task.id, 'done')}>
+                <Button size="sm" onClick={() => handleTaskStatusChange('done')}>
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   <span>Tandai Selesai</span>
                 </Button>
@@ -924,7 +945,8 @@ export function TaskDetailDrawer() {
           <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Komentar Tim ({task.comments.length})</span>
+              <span>Komentar Tim</span>
+              <span className="font-mono tabular-nums">({task.comments.length})</span>
             </h3>
 
             <div className="mt-3 space-y-2.5">
@@ -944,7 +966,7 @@ export function TaskDetailDrawer() {
                         <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                           {author?.name || 'Anggota'}
                         </span>
-                        <span className="text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                        <span className="font-mono text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
                           {formatDateTimeID(c.createdAt)}
                         </span>
                       </div>

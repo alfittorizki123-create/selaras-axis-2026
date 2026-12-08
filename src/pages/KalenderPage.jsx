@@ -71,12 +71,18 @@ export function KalenderPage() {
   return (
     <div className="space-y-5">
       {/* Header + 1 Primary CTA */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
-            Kalender Tenggat
+          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+            Jadwal &amp; Tenggat
+          </p>
+          <h1 className="mt-1 flex flex-wrap items-baseline gap-2 text-2xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+            <span>Kalender</span>
+            <span className="font-editorial-serif text-[1.7rem] leading-none font-normal">
+              Tenggat
+            </span>
           </h1>
-          <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
             {isLead
               ? 'Pantau jadwal jatuh tempo tugas tim per tanggal dan jadwalkan tugas baru langsung di kalender.'
               : 'Pantau jadwal jatuh tempo tugas tim per tanggal dan tandai selesai tugas milik Anda.'}
@@ -174,7 +180,7 @@ export function KalenderPage() {
             )}
           </div>
 
-          <p className="text-xs font-medium tabular-nums text-neutral-600 dark:text-neutral-400">
+          <p className="font-mono text-xs font-medium tabular-nums text-neutral-600 dark:text-neutral-400">
             Menampilkan {filteredTasks.length} tugas
           </p>
         </div>

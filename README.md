@@ -30,10 +30,10 @@ Kategori yang dipilih:
 
 | No. | Fitur | Peran pengguna | Keterangan |
 | --- | --- | --- | --- |
-| 1 | Navigasi ruang kerja terpadu (7 halaman + mode gelap/terang) | Semua anggota tim | Akses cepat ke Ringkasan, Proyek, Semua Tugas, Kalender, Anggota Tim, Aktivitas & Laporan, dan Panduan melalui sidebar adaptif (desktop icon-rail & mobile drawer) serta skip-to-content. |
-| 2 | Pencarian, penyaringan, & pengurutan tugas lintas proyek | Koordinator & anggota tim | Pencarian teks, filter proyek/status/penanggung jawab/lewat tenggat, serta pengurutan tugas di halaman Semua Tugas dan proyek. |
-| 3 | Manajemen proyek, tugas, & detail kolaborasi | Koordinator & anggota tim | Tambah/ubah/hapus proyek dan tugas, ubah status selesai secara langsung, kelola tenggat, serta diskusi komentar pada laci detail tugas (`TaskDetailDrawer`). |
-| 4 | Visualisasi progres, beban kerja tim, & kalender tenggat | Pimpinan proyek & anggota tim | Grafik `TickGauge` progres penyelesaian, grafik batang `ActiveTaskBarChart` tugas aktif per anggota, kalender bulanan interaktif, serta halaman beban kerja anggota tim. |
+| 1 | Navigasi ruang kerja terpadu (7 halaman, View Transitions API, & mode gelap/terang) | Semua anggota tim | Akses cepat ke 7 halaman dengan transisi *Quiet Spatial Blur* + *Depth Zoom*, *Circular Theme Ripple*, **Global Command Palette (`⌘K` / `Ctrl+K`)**, modal pintasan (`?`), efek suara taktil Web Audio API (toggle mute), serta *skip-to-content*. |
+| 2 | Pencarian, penyaringan, & tambah cepat inline lintas proyek | Koordinator & anggota tim | Pencarian teks (`/`), filter proyek/status/penanggung jawab/lewat tenggat, tambah tugas cepat inline di kolom Kanban **Aktif**, serta kartu *Editorial Alert* untuk tugas lewat tenggat. |
+| 3 | Manajemen proyek, tugas, & detail kolaborasi | Koordinator & anggota tim | Tambah/ubah/hapus proyek (dengan penanda warna editorial per proyek) dan tugas, drag-and-drop Kanban, sub-tugas dengan progress bar GPU, serta diskusi komentar pada laci detail tugas (`TaskDetailDrawer`). |
+| 4 | Visualisasi progres, beban kerja tim, & penyeimbangan 1-klik | Pimpinan proyek & anggota tim | Dial 40-tick `TickGauge`, grafik batang `ActiveTaskBarChart` dengan garis rata-rata & *hover dimming*, sparkline aktivitas 7 hari, **Deteksi Beban Timpang & Penyeimbangan 1-Klik**, workload meter + strip intensitas 7 hari, serta kalender bulanan interaktif. |
 | 5 | Perpindahan pengguna aktif, notifikasi, & laporan cetak/Excel (`.xlsx`) | Semua anggota tim & juri | Simulasi sudut pandang 5 anggota tim secara langsung tanpa login rumit, menu notifikasi tenggat/aktivitas, ekspor laporan Excel (`.xlsx`), cetak ramah mode terang, dan reset data demo sekali klik. |
 
 ## 4. Teknologi yang Digunakan
@@ -115,7 +115,7 @@ SELARAS **tidak memerlukan proses login atau kredensial privat** agar dewan juri
   - **Vite** & **@vitejs/plugin-react** — Lisensi MIT
   - **Tailwind CSS** & **@tailwindcss/vite** — Lisensi MIT
   - **Lucide React** (ikon antarmuka) — Lisensi ISC
-  - **DM Sans** (tipografi antarmuka, Google Fonts) — SIL Open Font License 1.1
+  - **DM Sans**, **DM Mono**, & **Instrument Serif** (sistem 3 tipografi editorial, Google Fonts) — SIL Open Font License 1.1
   - Logo SELARAS (`src/assets/selaras-logo.png`) merupakan aset orisinal yang dibuat khusus untuk proyek ini.
 
 ---

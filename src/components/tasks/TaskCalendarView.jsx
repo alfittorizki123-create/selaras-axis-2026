@@ -15,7 +15,16 @@ import {
   isOverdue,
   offsetDate,
 } from '../../utils/format.js';
-import { Avatar, Button, Card, EmptyState, OverdueBadge, StatusBadge } from '../ui/Primitives.jsx';
+import { playSfx } from '../../utils/soundFx.js';
+import {
+  Avatar,
+  Button,
+  Card,
+  EmptyState,
+  OverdueBadge,
+  ProjectDot,
+  StatusBadge,
+} from '../ui/Primitives.jsx';
 
 const WEEKDAYS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
@@ -107,6 +116,7 @@ export function TaskCalendarView({
   const selectedTasks = tasksByDate.get(selectedDate) || [];
 
   const shiftMonth = (delta) => {
+    playSfx('tick');
     setViewMonth((prev) => {
       const next = new Date(prev.year, prev.month + delta, 1);
       return { year: next.getFullYear(), month: next.getMonth() };
@@ -114,6 +124,7 @@ export function TaskCalendarView({
   };
 
   const jumpToToday = () => {
+    playSfx('tick');
     const now = new Date();
     const freshToday = offsetDate(0);
     setViewMonth({ year: now.getFullYear(), month: now.getMonth() });
@@ -121,6 +132,7 @@ export function TaskCalendarView({
   };
 
   const handleSelectCell = (cell) => {
+    playSfx('tick');
     setSelectedDate(cell.iso);
     if (!cell.inCurrentMonth) {
       setViewMonth({ year: cell.year, month: cell.month });
@@ -199,7 +211,7 @@ export function TaskCalendarView({
               >
                 <div className="flex w-full items-center justify-between gap-0.5">
                   <span
-                    className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-0.5 text-[11px] font-semibold tabular-nums sm:h-6 sm:min-w-6 sm:px-1 sm:text-xs ${
+                    className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-0.5 font-mono text-[11px] font-semibold tabular-nums sm:h-6 sm:min-w-6 sm:px-1 sm:text-xs ${
                       isToday
                         ? 'bg-[#1F1F1F] text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
                         : cell.inCurrentMonth
@@ -244,7 +256,7 @@ export function TaskCalendarView({
                         return (
                           <div
                             key={t.id}
-                            className={`truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
+                            className={`flex min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${
                               overdue
                                 ? 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300'
                                 : done
@@ -252,12 +264,13 @@ export function TaskCalendarView({
                                   : 'bg-[#F4F4F4] text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F4F4F0]'
                             }`}
                           >
-                            {t.title}
+                            <ProjectDot projectId={t.projectId} className="h-1.5 w-1.5" />
+                            <span className="truncate">{t.title}</span>
                           </div>
                         );
                       })}
                       {cellTasks.length > 2 && (
-                        <p className="px-1 text-[10px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">
+                        <p className="px-1 font-mono text-[10px] font-medium tabular-nums text-neutral-600 dark:text-neutral-400">
                           +{cellTasks.length - 2} lainnya
                         </p>
                       )}
@@ -287,7 +300,7 @@ export function TaskCalendarView({
           </div>
 
           {monthTaskDates.length > 0 && (
-            <span className="tabular-nums">
+            <span className="font-mono tabular-nums">
               {monthTaskDates.length} tanggal memiliki tenggat di bulan ini
             </span>
           )}
@@ -364,9 +377,10 @@ export function TaskCalendarView({
                     </button>
 
                     <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-neutral-600 dark:text-neutral-400">
+                      <ProjectDot projectId={task.projectId} className="h-1.5 w-1.5" />
                       <span className="min-w-0 truncate">{projectMap.get(task.projectId) || 'Proyek'}</span>
                       {Array.isArray(task.subtasks) && task.subtasks.length > 0 && (
-                        <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                        <span className="inline-flex shrink-0 items-center gap-1 font-mono tabular-nums">
                           · <ListChecks className="h-3 w-3" aria-hidden="true" />
                           {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
                         </span>
@@ -394,7 +408,11 @@ export function TaskCalendarView({
                       {canManageTask(task) ? (
                         <button
                           type="button"
-                          onClick={() => onToggleStatus(task.id, isDone ? 'active' : 'done')}
+                          onClick={() => {
+                            const nextStatus = isDone ? 'active' : 'done';
+                            onToggleStatus(task.id, nextStatus);
+                            playSfx(nextStatus === 'done' ? 'complete' : 'tick');
+                          }}
                           className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F6F7ED] cursor-pointer"
                         >
                           {isDone ? (
