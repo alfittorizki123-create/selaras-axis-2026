@@ -397,7 +397,7 @@ export function TaskDetailDrawer() {
                     id="edit-task-proj"
                     value={editProjectId}
                     onChange={(e) => setEditProjectId(e.target.value)}
-                    className="mt-1 min-h-10 w-full rounded-xl border border-neutral-200 bg-white px-2.5 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
+                    className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-white px-2.5 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
                   >
                     {projects.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -424,7 +424,7 @@ export function TaskDetailDrawer() {
                       setEditDueDate(e.target.value);
                       if (editError) setEditError('');
                     }}
-                    className="mt-1 min-h-10 w-full rounded-xl border border-neutral-200 bg-white px-2.5 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
+                    className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-white px-2.5 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
                   />
                 </div>
               </div>

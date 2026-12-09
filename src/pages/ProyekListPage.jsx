@@ -184,7 +184,7 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                 id="v2-project-sort"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 pl-3 text-xs font-medium text-[#1F1F1F] cursor-pointer dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                className="h-10 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-xs font-medium text-[#1F1F1F] cursor-pointer dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               >
                 <option value="deadline-asc">Urutkan: Tenggat Terdekat</option>
                 <option value="progress-asc">Urutkan: Progres Terendah</option>

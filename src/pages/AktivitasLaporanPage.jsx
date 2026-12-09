@@ -291,7 +291,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                 id="v2-report-scope"
                 value={validReportScope}
                 onChange={(e) => setReportScope(e.target.value)}
-                className="min-h-11 w-full truncate rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-[#1F1F1F] sm:w-[195px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                className="h-11 w-full truncate rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium text-[#1F1F1F] sm:w-[195px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               >
                 <option value="all">Semua Proyek ({projects.length})</option>
                 {projects.map((p) => (
@@ -606,7 +606,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
               aria-label="Filter proyek aktivitas"
               value={validProjectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Proyek</option>
               {projects.map((p) => (
@@ -620,7 +620,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
               aria-label="Filter anggota aktivitas"
               value={validActorFilter}
               onChange={(e) => setActorFilter(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Anggota</option>
               {members.map((m) => (

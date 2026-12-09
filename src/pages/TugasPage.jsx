@@ -499,7 +499,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-project"
               value={selectedProjectId}
               onChange={(e) => onSelectProjectId(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Proyek</option>
               {projects.map((p) => (
@@ -529,7 +529,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-assignee"
               value={validFilterAssignee}
               onChange={(e) => handleAssigneeChange(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Anggota</option>
               {members.map((m) => (
@@ -546,7 +546,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-due"
               value={filterDue}
               onChange={(e) => setFilterDue(e.target.value)}
-              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Tenggat</option>
               <option value="overdue">Lewat Tenggat</option>
@@ -692,7 +692,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                           type="text"
                           value={quickTitle}
                           onChange={(e) => setQuickTitle(e.target.value)}
-                          placeholder="+ Tambah tugas cepat lalu Enter…"
+                          placeholder="Tambah tugas cepat lalu Enter…"
                           className="min-h-10 w-full rounded-xl border border-neutral-200/90 bg-white/95 pr-12 pl-8 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 transition focus:bg-white dark:border-neutral-700/90 dark:bg-[#191918]/95 dark:text-[#F4F4F0] dark:focus:bg-[#191918]"
                         />
                         {quickTitle.trim().length > 0 ? (

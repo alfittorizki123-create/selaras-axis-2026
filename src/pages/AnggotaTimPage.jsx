@@ -851,7 +851,7 @@ export function AnggotaTimPage() {
                 if (formError) setFormError('');
               }}
               placeholder="Contoh: Fajar Nugroho"
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
@@ -873,7 +873,7 @@ export function AnggotaTimPage() {
                 if (formError) setFormError('');
               }}
               placeholder="Contoh: Desain & Publikasi"
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
@@ -895,7 +895,7 @@ export function AnggotaTimPage() {
                 if (formError) setFormError('');
               }}
               placeholder="Contoh: fajar@timselaras.id"
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
@@ -910,7 +910,7 @@ export function AnggotaTimPage() {
               id="v2-member-role"
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value)}
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="member">Anggota — Kelola tugas pribadi, sub-tugas, lampiran &amp; komentar</option>
               <option value="lead">Lead — Kelola proyek, anggota tim, &amp; seluruh tugas</option>
@@ -965,7 +965,7 @@ export function AnggotaTimPage() {
                 setEditName(e.target.value);
                 if (editError) setEditError('');
               }}
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
@@ -986,7 +986,7 @@ export function AnggotaTimPage() {
                 setEditTitle(e.target.value);
                 if (editError) setEditError('');
               }}
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
@@ -1008,7 +1008,7 @@ export function AnggotaTimPage() {
                 if (editError) setEditError('');
               }}
               placeholder="Contoh: nama@timselaras.id"
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
           </div>
 
@@ -1026,7 +1026,7 @@ export function AnggotaTimPage() {
                 setEditRole(e.target.value);
                 if (editError) setEditError('');
               }}
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="member">Anggota — Fokus pengerjaan tugas pribadi &amp; diskusi tim</option>
               <option value="lead">Lead — Kelola proyek, anggota tim, &amp; seluruh tugas</option>
@@ -1094,7 +1094,7 @@ export function AnggotaTimPage() {
                   id="v2-delete-reassign"
                   value={fallbackAssigneeId}
                   onChange={(e) => setFallbackAssigneeId(e.target.value)}
-                  className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                 >
                   {fallbackCandidates.map((m) => (
                     <option key={m.id} value={m.id}>
