@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    .b-main { fill: #1F1F1F; }
+    .b-sub  { fill: #525252; }
+    @media (prefers-color-scheme: dark) {
+      .b-main { fill: #F6F7ED; }
+      .b-sub  { fill: #9A9A95; }
+    }
+  </style>
+  <rect class="b-main" x="3" y="2" width="33" height="27" rx="5.5" />
+  <rect class="b-main" x="40" y="2" width="21" height="33" rx="5.5" />
+  <rect class="b-main" x="3" y="33" width="21" height="29" rx="5.5" />
+  <rect class="b-sub"  x="28" y="39" width="33" height="23" rx="5.5" />
+</svg>

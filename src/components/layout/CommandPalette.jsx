@@ -7,14 +7,12 @@ import {
   RotateCcw,
   Search,
   Sun,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import { usePresence } from '../../hooks/usePresence.js';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { formatDateID, isOverdue } from '../../utils/format.js';
-import { playSfx, toggleSoundEnabled } from '../../utils/soundFx.js';
+import { playSfx } from '../../utils/soundFx.js';
 import { runThemeRippleTransition } from '../../utils/viewTransitions.js';
 import { Avatar, Kbd, OverdueBadge, ProjectDot, StatusBadge } from '../ui/Primitives.jsx';
 
@@ -80,8 +78,6 @@ export function CommandPalette({
   onSelectProject,
   onOpenShortcuts,
   onRequestReset,
-  soundEnabled = true,
-  onToggleSound,
 }) {
   const {
     projects,
@@ -214,13 +210,6 @@ export function CommandPalette({
     });
 
     const isDark = theme === 'dark';
-    const handleSoundFlip = () => {
-      if (typeof onToggleSound === 'function') {
-        onToggleSound();
-      } else {
-        toggleSoundEnabled();
-      }
-    };
 
     const actionItems = [
       {
@@ -235,20 +224,6 @@ export function CommandPalette({
         searchHaystack: 'ganti tema terang gelap mode tampilan dark light'.toLowerCase(),
         onTrigger: () => {
           runThemeRippleTransition(null, toggleTheme);
-        },
-      },
-      {
-        id: 'action:sound',
-        group: 'Aksi Cepat',
-        kind: 'action',
-        label: soundEnabled ? 'Suara UI Aktif — Nonaktifkan' : 'Suara UI Nonaktif — Aktifkan',
-        subtitle: 'Efek suara mikro taktil Web Audio',
-        Icon: soundEnabled ? Volume2 : VolumeX,
-        hint: soundEnabled ? 'Aktif' : 'Nonaktif',
-        searchPrimary: 'suara ui aktif nonaktif',
-        searchHaystack: 'suara ui aktif nonaktif audio efek bunyi mute sound'.toLowerCase(),
-        onTrigger: () => {
-          handleSoundFlip();
         },
       },
       {
@@ -365,7 +340,6 @@ export function CommandPalette({
     currentPage,
     selectedProjectId,
     theme,
-    soundEnabled,
     projects,
     tasks,
     members,
@@ -375,7 +349,6 @@ export function CommandPalette({
     onSelectProject,
     onOpenShortcuts,
     onRequestReset,
-    onToggleSound,
     toggleTheme,
     openTaskDetail,
     switchUser,

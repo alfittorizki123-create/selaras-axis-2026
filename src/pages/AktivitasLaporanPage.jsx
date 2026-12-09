@@ -21,6 +21,7 @@ import {
   ProgressBar,
   ProjectDot,
   SegmentedTabs,
+  SelarasLogoMark,
   StatusBadge,
 } from '../components/ui/Primitives.jsx';
 
@@ -188,17 +189,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
       <header className="hidden print:flex flex-col gap-4 border-b border-neutral-300 pb-4 text-[#1F1F1F]">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <svg
-              viewBox="0 0 28 28"
-              fill="none"
-              className="h-7 w-7 shrink-0 text-[#1F1F1F]"
-              aria-hidden="true"
-            >
-              <rect x="2" y="2" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="1.8" />
-              <circle cx="14" cy="14" r="5" stroke="currentColor" strokeWidth="1.8" />
-              <line x1="14" y1="2" x2="14" y2="9" stroke="currentColor" strokeWidth="1.6" />
-              <line x1="14" y1="19" x2="14" y2="26" stroke="currentColor" strokeWidth="1.6" />
-            </svg>
+            <SelarasLogoMark className="h-7 w-7 shrink-0" />
             <div>
               <p className="font-mono text-xs font-semibold tracking-[0.2em] uppercase text-[#1F1F1F]">
                 SELARAS

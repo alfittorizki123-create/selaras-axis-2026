@@ -4,34 +4,31 @@ import {
   BookOpen,
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
   FolderKanban,
   Keyboard,
   LayoutDashboard,
   ListTodo,
   Menu,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
   RotateCcw,
   Search,
+  Sparkles,
   Sun,
   Users,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { isOverdue } from '../../utils/format.js';
-import { isSoundEnabled, playSfx, toggleSoundEnabled } from '../../utils/soundFx.js';
+import { playSfx } from '../../utils/soundFx.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
 import { runThemeRippleTransition } from '../../utils/viewTransitions.js';
-import { Avatar, Kbd, RoleBadge } from '../ui/Primitives.jsx';
+import { Avatar, Kbd, RoleBadge, SelarasLogoMark } from '../ui/Primitives.jsx';
 import { ConfirmDialog } from '../ui/Modal.jsx';
 import { ToastContainer } from '../ui/ToastContainer.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
 import { NotificationMenu } from './NotificationMenu.jsx';
 import { ShortcutHelpModal } from './ShortcutHelpModal.jsx';
-import selarasLogo from '../../assets/selaras-logo.png';
 
 function isEditableTarget(target) {
   if (!target || !(target instanceof Element)) return false;
@@ -40,14 +37,32 @@ function isEditableTarget(target) {
   return target.isContentEditable || Boolean(target.closest('[contenteditable="true"]'));
 }
 
+const SIDEBAR_STORAGE_KEY = 'selaras_v2_sidebar_open';
+
+function readInitialSidebarOpen() {
+  try {
+    const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved === 'true') return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export const NAV_ITEMS = [
-  { id: 'ringkasan', label: 'Ringkasan', shortLabel: 'Ringkas', Icon: LayoutDashboard },
-  { id: 'proyek', label: 'Proyek', shortLabel: 'Proyek', Icon: FolderKanban },
-  { id: 'tugas', label: 'Semua Tugas', shortLabel: 'Tugas', Icon: ListTodo },
-  { id: 'kalender', label: 'Kalender', shortLabel: 'Kalender', Icon: CalendarDays },
-  { id: 'tim', label: 'Anggota Tim', shortLabel: 'Tim', Icon: Users },
-  { id: 'aktivitas', label: 'Aktivitas & Laporan', shortLabel: 'Laporan', Icon: Activity },
-  { id: 'panduan', label: 'Panduan', shortLabel: 'Panduan', Icon: BookOpen },
+  { id: 'ringkasan', label: 'Ringkasan', shortLabel: 'Ringkas', group: 'utama', Icon: LayoutDashboard },
+  { id: 'proyek', label: 'Proyek', shortLabel: 'Proyek', group: 'utama', Icon: FolderKanban },
+  { id: 'tugas', label: 'Semua Tugas', shortLabel: 'Tugas', group: 'utama', Icon: ListTodo },
+  { id: 'kalender', label: 'Kalender', shortLabel: 'Kalender', group: 'utama', Icon: CalendarDays },
+  { id: 'tim', label: 'Anggota Tim', shortLabel: 'Tim', group: 'kolaborasi', Icon: Users },
+  { id: 'aktivitas', label: 'Aktivitas & Laporan', shortLabel: 'Laporan', group: 'kolaborasi', Icon: Activity },
+  { id: 'panduan', label: 'Panduan', shortLabel: 'Panduan', group: 'bantuan', Icon: BookOpen },
+];
+
+const NAV_GROUPS = [
+  { id: 'utama', label: 'Ruang Kerja' },
+  { id: 'kolaborasi', label: 'Tim & Laporan' },
+  { id: 'bantuan', label: 'Bantuan' },
 ];
 
 export function AppShell({
@@ -59,6 +74,7 @@ export function AppShell({
   children,
 }) {
   const {
+    projects,
     members,
     tasks,
     activeUser,
@@ -68,34 +84,30 @@ export function AppShell({
     resetDemoData,
   } = useWorkspace();
 
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(readInitialSidebarOpen);
+
+  const toggleDesktopSidebar = useCallback(() => {
+    playSfx('tick');
+    setDesktopSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      } catch {
+        // Abaikan jika penyimpanan lokal tidak tersedia
+      }
+      return next;
+    });
+  }, []);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(() => isSoundEnabled());
   const userMenuRef = useRef(null);
   const userMenuTriggerRef = useRef(null);
   const userMenuListRef = useRef(null);
   const mobileMenuBtnRef = useRef(null);
   const mobileCloseBtnRef = useRef(null);
-
-  const handleToggleSound = useCallback(() => {
-    setSoundEnabled(toggleSoundEnabled());
-  }, []);
-
-  useEffect(() => {
-    const syncSoundState = () => {
-      setSoundEnabled(isSoundEnabled());
-    };
-    window.addEventListener('selaras-sfx-change', syncSoundState);
-    window.addEventListener('storage', syncSoundState);
-    return () => {
-      window.removeEventListener('selaras-sfx-change', syncSoundState);
-      window.removeEventListener('storage', syncSoundState);
-    };
-  }, []);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
@@ -109,6 +121,12 @@ export function AppShell({
           if (next) playSfx('tick');
           return next;
         });
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleDesktopSidebar();
         return;
       }
 
@@ -128,7 +146,7 @@ export function AppShell({
 
     document.addEventListener('keydown', handleGlobalKeyDown);
     return () => document.removeEventListener('keydown', handleGlobalKeyDown);
-  }, []);
+  }, [toggleDesktopSidebar]);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return undefined;
@@ -199,6 +217,14 @@ export function AppShell({
     [tasks]
   );
 
+  const workspaceProgress = useMemo(() => {
+    const total = tasks.length;
+    const done = tasks.filter((t) => t.status === 'done').length;
+    const active = total - done;
+    const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+    return { total, done, active, percent };
+  }, [tasks]);
+
   const activeNav = NAV_ITEMS.find((item) => item.id === currentPage) || NAV_ITEMS[0];
 
   return (
@@ -220,54 +246,69 @@ export function AppShell({
         />
       )}
 
-      {/* Sidebar (Desktop mini icon-rail <-> full & Mobile slide-over dari kiri) */}
+      {/* Sidebar (Desktop collapsible editorial icon-rail <-> full & Mobile slide-over) */}
       <aside
         aria-label="Navigasi utama"
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-neutral-200/80 bg-white transition-[transform,width,visibility] duration-200 ease-out dark:border-neutral-800 dark:bg-[#191918] lg:visible lg:pointer-events-auto lg:translate-x-0 lg:shadow-none print:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-neutral-200/80 bg-white/95 backdrop-blur-xl transition-[transform,width,visibility] duration-250 ease-[var(--ease-out)] dark:border-neutral-800/90 dark:bg-[#161614]/95 lg:visible lg:pointer-events-auto lg:translate-x-0 lg:shadow-none print:hidden ${
           mobileDrawerOpen
             ? 'visible pointer-events-auto translate-x-0 shadow-2xl'
             : 'invisible pointer-events-none -translate-x-full'
-        } ${desktopSidebarOpen ? 'lg:w-64' : 'lg:w-[76px]'}`}
+        } ${desktopSidebarOpen ? 'lg:w-[264px]' : 'lg:w-[78px]'}`}
       >
+        {/* Floating Edge Minimize / Expand Handle (Desktop) */}
+        <button
+          type="button"
+          onClick={toggleDesktopSidebar}
+          aria-expanded={desktopSidebarOpen}
+          aria-label={desktopSidebarOpen ? 'Minimize sidebar (⌘B)' : 'Perluas sidebar (⌘B)'}
+          title={desktopSidebarOpen ? 'Minimize Sidebar (⌘B)' : 'Perluas Sidebar (⌘B)'}
+          className="hidden lg:inline-flex absolute top-[18px] -right-3.5 z-50 h-7 w-7 items-center justify-center rounded-full border border-neutral-200/90 bg-white text-neutral-600 shadow-sm transition-[transform,background-color,color,border-color,box-shadow] duration-150 hover:scale-105 hover:border-neutral-300 hover:bg-[#F6F7ED] hover:text-[#1F1F1F] hover:shadow-md active:scale-95 dark:border-neutral-700 dark:bg-[#1E1E1B] dark:text-neutral-300 dark:hover:border-neutral-600 dark:hover:bg-[#262622] dark:hover:text-[#F6F7ED] cursor-pointer"
+        >
+          <ChevronLeft
+            className={`h-3.5 w-3.5 transition-transform duration-200 ease-[var(--ease-out)] ${
+              desktopSidebarOpen ? 'rotate-0' : 'rotate-180'
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {/* Brand Header */}
         <div
-          className={`flex h-16 items-center border-b border-neutral-200/80 dark:border-neutral-800 ${
+          className={`flex h-16 shrink-0 items-center border-b border-neutral-200/75 dark:border-neutral-800/80 ${
             desktopSidebarOpen
               ? 'justify-between gap-2 px-4'
               : 'justify-between gap-2 px-4 lg:justify-center lg:px-0'
           }`}
         >
-          <div className={`flex min-w-0 items-center gap-3 ${desktopSidebarOpen ? '' : 'lg:hidden'}`}>
-            <img
-              src={selarasLogo}
-              alt="Logo SELARAS"
-              className="h-9 w-9 shrink-0 rounded-xl border border-neutral-200/80 object-cover dark:border-neutral-700"
-            />
-            <div className="min-w-0">
-              <p className="text-base font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
-                SELARAS
-              </p>
-              <p className="truncate text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                Kerja Tim Lebih Sederhana
-              </p>
-            </div>
-          </div>
-
           <button
             type="button"
             onClick={() => {
-              playSfx('tick');
-              setDesktopSidebarOpen((prev) => !prev);
+              if (!desktopSidebarOpen) {
+                toggleDesktopSidebar();
+              } else {
+                onNavigate('ringkasan');
+              }
             }}
-            aria-expanded={desktopSidebarOpen}
-            aria-label={desktopSidebarOpen ? 'Perkecil sidebar' : 'Perluas sidebar'}
-            title={desktopSidebarOpen ? 'Perkecil Sidebar' : 'Perluas Sidebar'}
-            className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] lg:inline-flex dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+            title={!desktopSidebarOpen ? 'Perluas Sidebar SELARAS' : 'Kembali ke Ringkasan'}
+            className={`group flex min-w-0 items-center gap-3 rounded-xl text-left transition cursor-pointer ${
+              desktopSidebarOpen ? 'pr-2' : 'lg:justify-center'
+            }`}
           >
-            {desktopSidebarOpen ? (
-              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            )}
+            <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200/90 bg-[#F6F7ED] p-1.5 shadow-xs transition-transform duration-150 group-hover:scale-[1.03] dark:border-neutral-700/90 dark:bg-[#22221E]">
+              <SelarasLogoMark className="h-full w-full" />
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-[#161614]"
+              />
+            </div>
+            <div className={`min-w-0 ${desktopSidebarOpen ? '' : 'lg:hidden'}`}>
+              <p className="text-[15px] font-bold tracking-[0.06em] text-[#1F1F1F] dark:text-[#F6F7ED]">
+                SELARAS
+              </p>
+              <p className="truncate text-[10.5px] font-medium text-neutral-500 dark:text-neutral-400">
+                Manajemen Organisasi &amp; Tugas
+              </p>
+            </div>
           </button>
 
           <button
@@ -284,78 +325,195 @@ export function AppShell({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
-          {NAV_ITEMS.map(({ id, label, Icon }) => {
-            const active = currentPage === id;
-            const navAriaLabel =
-              id === 'tugas' && overdueCount > 0
-                ? `${label} (${overdueCount} lewat tenggat)`
-                : label;
+        {/* Editorial Grouped Navigation */}
+        <nav
+          className={`flex-1 space-y-4 px-3 py-4 ${
+            desktopSidebarOpen ? 'overflow-y-auto' : 'overflow-y-auto lg:overflow-visible'
+          }`}
+        >
+          {NAV_GROUPS.map((group, groupIdx) => {
+            const groupItems = NAV_ITEMS.filter((item) => item.group === group.id);
             return (
-              <button
-                key={id}
-                type="button"
-                onMouseEnter={() => onPreloadPage?.(id)}
-                onFocus={() => onPreloadPage?.(id)}
-                onClick={() => {
-                  onNavigate(id);
-                  setMobileDrawerOpen(false);
-                }}
-                aria-current={active ? 'page' : undefined}
-                aria-label={navAriaLabel}
-                title={!desktopSidebarOpen ? navAriaLabel : undefined}
-                className={`relative flex min-h-11 w-full items-center rounded-xl py-2.5 text-sm transition cursor-pointer ${
-                  desktopSidebarOpen
-                    ? 'justify-between gap-2 px-3.5'
-                    : 'justify-between gap-2 px-3.5 lg:mx-auto lg:w-11 lg:justify-center lg:px-0'
-                } ${
-                  active
-                    ? 'bg-[#F4F4F4] font-semibold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]'
-                    : 'font-medium text-neutral-600 hover:bg-[#F4F4F4]/70 hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#20201E] dark:hover:text-[#F4F4F0]'
-                }`}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="hidden lg:block sidebar-active-rail absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-[#1F1F1F] dark:bg-[#F6F7ED]"
-                  />
-                )}
-                <span className="flex items-center gap-3">
-                  <Icon
-                    className={`h-5 w-5 shrink-0 ${
-                      active ? 'text-[#1F1F1F] dark:text-[#F6F7ED]' : 'text-neutral-600 dark:text-neutral-400'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span className={desktopSidebarOpen ? '' : 'lg:hidden'}>{label}</span>
-                </span>
-
-                {id === 'tugas' && overdueCount > 0 && (
-                  <>
-                    <span
-                      title={`${overdueCount} tugas lewat tenggat`}
+              <div key={group.id} className="space-y-1">
+                {desktopSidebarOpen ? (
+                  <p className="px-3 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400">
+                    {group.label}
+                  </p>
+                ) : (
+                  groupIdx > 0 && (
+                    <div
                       aria-hidden="true"
-                      className={`rounded-full bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#BE123C] dark:bg-rose-950/70 dark:text-rose-300 ${
-                        desktopSidebarOpen ? '' : 'lg:hidden'
+                      className="mx-auto my-2 hidden h-px w-7 bg-neutral-200/90 lg:block dark:bg-neutral-800"
+                    />
+                  )
+                )}
+
+                {groupItems.map(({ id, label, Icon }) => {
+                  const active = currentPage === id;
+                  const navAriaLabel =
+                    id === 'tugas' && overdueCount > 0
+                      ? `${label} (${overdueCount} lewat tenggat)`
+                      : label;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onMouseEnter={() => onPreloadPage?.(id)}
+                      onFocus={() => onPreloadPage?.(id)}
+                      onClick={() => {
+                        onNavigate(id);
+                        setMobileDrawerOpen(false);
+                      }}
+                      aria-current={active ? 'page' : undefined}
+                      aria-label={navAriaLabel}
+                      className={`group relative flex min-h-10 w-full items-center rounded-xl py-2 text-[13.5px] transition-[background-color,color,transform] duration-150 active:scale-[0.99] cursor-pointer ${
+                        desktopSidebarOpen
+                          ? 'justify-between gap-2 px-3'
+                          : 'justify-between gap-2 px-3 lg:mx-auto lg:h-11 lg:w-11 lg:justify-center lg:px-0'
+                      } ${
+                        active
+                          ? 'font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]'
+                          : 'font-medium text-neutral-600 hover:bg-[#F4F4F4]/80 hover:text-[#1F1F1F] dark:text-neutral-400 dark:hover:bg-[#20201E] dark:hover:text-[#F4F4F0]'
                       }`}
                     >
-                      {overdueCount}
-                    </span>
-                    {!desktopSidebarOpen && (
-                      <span
-                        title={`${overdueCount} tugas lewat tenggat`}
-                        aria-hidden="true"
-                        className="absolute top-1.5 right-1.5 hidden h-2 w-2 rounded-full bg-[#BE123C] lg:block dark:bg-rose-400"
-                      />
-                    )}
-                  </>
-                )}
-              </button>
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="sidebar-active-rail pointer-events-none absolute inset-0 rounded-xl bg-[#F6F7ED] shadow-[inset_0_0_0_1px_rgba(31,31,31,0.08)] dark:bg-[#22221E] dark:shadow-[inset_0_0_0_1px_rgba(246,247,237,0.1)]"
+                        >
+                          <span className="hidden lg:block absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-[#1F1F1F] dark:bg-[#F6F7ED]" />
+                        </span>
+                      )}
+                      <span className="relative z-10 flex items-center gap-3">
+                        <Icon
+                          className={`h-[18px] w-[18px] shrink-0 transition-transform duration-150 group-hover:scale-105 ${
+                            active
+                              ? 'text-[#1F1F1F] dark:text-[#F6F7ED]'
+                              : 'text-neutral-500 group-hover:text-[#1F1F1F] dark:text-neutral-400 dark:group-hover:text-[#F6F7ED]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className={desktopSidebarOpen ? 'truncate' : 'truncate lg:hidden'}>
+                          {label}
+                        </span>
+                      </span>
+
+                      {id === 'tugas' && overdueCount > 0 && (
+                        <>
+                          <span
+                            title={`${overdueCount} tugas lewat tenggat`}
+                            aria-hidden="true"
+                            className={`relative z-10 rounded-full bg-[#FFF1F2] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[#BE123C] dark:bg-rose-950/70 dark:text-rose-300 ${
+                              desktopSidebarOpen ? '' : 'lg:hidden'
+                            }`}
+                          >
+                            {overdueCount}
+                          </span>
+                          {!desktopSidebarOpen && (
+                            <span
+                              title={`${overdueCount} tugas lewat tenggat`}
+                              aria-hidden="true"
+                              className="absolute top-2 right-2 z-10 hidden h-2 w-2 rounded-full bg-[#BE123C] ring-2 ring-white lg:block dark:bg-rose-400 dark:ring-[#161614]"
+                            />
+                          )}
+                        </>
+                      )}
+
+                      {/* Floating Tooltip Pill when Minimized on Desktop */}
+                      {!desktopSidebarOpen && (
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none invisible absolute left-[calc(100%+12px)] z-50 hidden -translate-x-1 items-center gap-2 whitespace-nowrap rounded-lg border border-neutral-800 bg-[#1F1F1F] px-2.5 py-1.5 text-xs font-medium text-[#F6F7ED] opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:visible group-focus-visible:translate-x-0 group-focus-visible:opacity-100 lg:inline-flex dark:border-neutral-700 dark:bg-[#F6F7ED] dark:text-[#1F1F1F]"
+                        >
+                          <span>{label}</span>
+                          {id === 'tugas' && overdueCount > 0 && (
+                            <span className="rounded-full bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-300 dark:bg-rose-600/15 dark:text-rose-700">
+                              {overdueCount}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </nav>
 
-        <div className="space-y-1.5 border-t border-neutral-200/80 p-3 dark:border-neutral-800">
+        {/* Live Editorial Workspace Progress Card (Expanded <-> Mini Circular Ring) */}
+        <div className="px-3 pb-2">
+          {desktopSidebarOpen ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('ringkasan')}
+              className="w-full rounded-2xl border border-neutral-200/80 bg-[#F6F7ED]/90 p-3 text-left transition hover:border-neutral-300 dark:border-neutral-800 dark:bg-[#22221E]/90 dark:hover:border-neutral-700 cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-300">
+                  <Sparkles className="h-3 w-3 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
+                  <span>Progres Tim</span>
+                </span>
+                <span className="font-mono text-xs font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  {workspaceProgress.percent}%
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200/90 dark:bg-neutral-800">
+                <div
+                  className="h-full origin-left rounded-full bg-[#1F1F1F] transition-transform duration-500 ease-[var(--ease-out)] dark:bg-[#F6F7ED]"
+                  style={{ transform: `scaleX(${workspaceProgress.percent / 100})` }}
+                />
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
+                <span className="font-mono tabular-nums">
+                  {projects.length} proyek · {workspaceProgress.active} aktif
+                </span>
+                <RoleBadge role={activeUser?.role} size="xs" />
+              </div>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate('ringkasan')}
+              aria-label={`Progres tim ${workspaceProgress.percent}%`}
+              className="group relative mx-auto hidden h-11 w-11 items-center justify-center rounded-xl border border-neutral-200/80 bg-[#F6F7ED]/90 transition hover:border-neutral-300 lg:flex dark:border-neutral-800 dark:bg-[#22221E]/90 dark:hover:border-neutral-700 cursor-pointer"
+            >
+              <svg className="h-8 w-8 -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="14"
+                  fill="none"
+                  strokeWidth="3"
+                  className="stroke-neutral-200 dark:stroke-neutral-800"
+                />
+                <circle
+                  cx="18"
+                  cy="18"
+                  r="14"
+                  fill="none"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray="88"
+                  strokeDashoffset={88 - (88 * workspaceProgress.percent) / 100}
+                  className="stroke-[#1F1F1F] transition-[stroke-dashoffset] duration-500 dark:stroke-[#F6F7ED]"
+                />
+              </svg>
+              <span className="absolute font-mono text-[9px] font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                {workspaceProgress.percent}
+              </span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none invisible absolute left-[calc(100%+12px)] z-50 -translate-x-1 whitespace-nowrap rounded-lg border border-neutral-800 bg-[#1F1F1F] px-2.5 py-1.5 font-mono text-[11px] text-[#F6F7ED] opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 dark:border-neutral-700 dark:bg-[#F6F7ED] dark:text-[#1F1F1F]"
+              >
+                Progres {workspaceProgress.percent}% · {projects.length} proyek
+              </span>
+            </button>
+          )}
+        </div>
+
+        {/* Footer Utility Controls */}
+        <div className="space-y-1.5 border-t border-neutral-200/75 p-3 dark:border-neutral-800/80">
           <button
             type="button"
             onClick={() => {
@@ -364,9 +522,8 @@ export function AppShell({
               setShortcutsOpen(true);
             }}
             aria-label="Pintasan Keyboard (?)"
-            title={!desktopSidebarOpen ? 'Pintasan Keyboard (?)' : undefined}
-            className={`flex min-h-10 w-full items-center rounded-xl py-2 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
-              desktopSidebarOpen ? 'justify-between gap-2 px-3' : 'justify-center px-3 lg:px-0'
+            className={`group relative flex min-h-9 w-full items-center rounded-xl py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
+              desktopSidebarOpen ? 'justify-between gap-2 px-3' : 'justify-center px-3 lg:mx-auto lg:w-11 lg:px-0'
             }`}
           >
             <span className="inline-flex items-center gap-2">
@@ -374,6 +531,14 @@ export function AppShell({
               <span className={desktopSidebarOpen ? '' : 'lg:hidden'}>Pintasan</span>
             </span>
             {desktopSidebarOpen && <Kbd>?</Kbd>}
+            {!desktopSidebarOpen && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none invisible absolute left-[calc(100%+12px)] z-50 hidden -translate-x-1 whitespace-nowrap rounded-lg border border-neutral-800 bg-[#1F1F1F] px-2.5 py-1.5 text-xs font-medium text-[#F6F7ED] opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 lg:inline-flex dark:border-neutral-700 dark:bg-[#F6F7ED] dark:text-[#1F1F1F]"
+              >
+                Pintasan Keyboard (?)
+              </span>
+            )}
           </button>
 
           <button
@@ -383,31 +548,36 @@ export function AppShell({
               setResetConfirmOpen(true);
             }}
             aria-label="Reset Data Demo"
-            title={!desktopSidebarOpen ? 'Reset Data Demo' : undefined}
-            className={`flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white py-2 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] cursor-pointer ${
-              desktopSidebarOpen ? 'px-3' : 'px-3 lg:px-0'
+            className={`group relative flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] cursor-pointer ${
+              desktopSidebarOpen ? 'px-3' : 'px-3 lg:mx-auto lg:w-11 lg:px-0'
             }`}
           >
             <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className={desktopSidebarOpen ? '' : 'lg:hidden'}>Reset Data Demo</span>
+            {!desktopSidebarOpen && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none invisible absolute left-[calc(100%+12px)] z-50 hidden -translate-x-1 whitespace-nowrap rounded-lg border border-neutral-800 bg-[#1F1F1F] px-2.5 py-1.5 text-xs font-medium text-[#F6F7ED] opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 lg:inline-flex dark:border-neutral-700 dark:bg-[#F6F7ED] dark:text-[#1F1F1F]"
+              >
+                Reset Data Demo
+              </span>
+            )}
           </button>
         </div>
       </aside>
 
       {/* Area Kanan */}
       <div
-        className={`flex min-h-screen flex-col transition-[padding] duration-200 ease-out print:pl-0 ${
-          desktopSidebarOpen ? 'lg:pl-64' : 'lg:pl-[76px]'
+        className={`flex min-h-screen flex-col transition-[padding] duration-250 ease-[var(--ease-out)] print:pl-0 ${
+          desktopSidebarOpen ? 'lg:pl-[264px]' : 'lg:pl-[78px]'
         }`}
       >
         <header className="topbar-scroll-elevate sticky top-0 z-20 border-b border-neutral-200/80 bg-white/85 backdrop-blur-md dark:border-neutral-800 dark:bg-[#191918]/85 print:hidden">
           <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-2.5">
-              <img
-                src={selarasLogo}
-                alt="Logo SELARAS"
-                className="h-8 w-8 shrink-0 rounded-xl border border-neutral-200/80 object-cover lg:hidden dark:border-neutral-700"
-              />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-200/80 bg-[#F6F7ED] p-1.5 lg:hidden dark:border-neutral-700 dark:bg-[#22221E]">
+                <SelarasLogoMark className="h-full w-full" />
+              </div>
 
               <div className="min-w-0">
                 <p className="hidden text-xs font-medium text-neutral-500 lg:block dark:text-neutral-400">
@@ -531,24 +701,8 @@ export function AppShell({
 
               <button
                 type="button"
-                onClick={handleToggleSound}
-                aria-pressed={soundEnabled}
-                aria-label={soundEnabled ? 'Nonaktifkan efek suara UI' : 'Aktifkan efek suara UI'}
-                title={soundEnabled ? 'Suara UI Aktif' : 'Suara UI Nonaktif'}
-                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200/90 bg-white text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] cursor-pointer"
-              >
-                {soundEnabled ? (
-                  <Volume2 className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <VolumeX className="h-4 w-4 text-neutral-400 dark:text-neutral-500" aria-hidden="true" />
-                )}
-              </button>
-
-              <button
-                type="button"
                 data-theme-toggle
                 onClick={(e) => {
-                  playSfx('tick');
                   runThemeRippleTransition(e, toggleTheme);
                 }}
                 className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200/90 bg-white text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] cursor-pointer"
@@ -598,8 +752,6 @@ export function AppShell({
         onSelectProject={onSelectProject}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onRequestReset={() => setResetConfirmOpen(true)}
-        soundEnabled={soundEnabled}
-        onToggleSound={handleToggleSound}
       />
 
       <ShortcutHelpModal

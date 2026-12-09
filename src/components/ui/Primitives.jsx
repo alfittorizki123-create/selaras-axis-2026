@@ -571,3 +571,47 @@ export function ProjectDot({ projectId, className = '' }) {
     />
   );
 }
+
+export function SelarasLogoMark({ className = 'h-8 w-8' }) {
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="none"
+      className={`shrink-0 ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="3"
+        y="2"
+        width="33"
+        height="27"
+        rx="5.5"
+        className="fill-[#1F1F1F] dark:fill-[#F6F7ED]"
+      />
+      <rect
+        x="40"
+        y="2"
+        width="21"
+        height="33"
+        rx="5.5"
+        className="fill-[#1F1F1F] dark:fill-[#F6F7ED]"
+      />
+      <rect
+        x="3"
+        y="33"
+        width="21"
+        height="29"
+        rx="5.5"
+        className="fill-[#1F1F1F] dark:fill-[#F6F7ED]"
+      />
+      <rect
+        x="28"
+        y="39"
+        width="33"
+        height="23"
+        rx="5.5"
+        className="fill-[#525252] dark:fill-[#9A9A95]"
+      />
+    </svg>
+  );
+}
