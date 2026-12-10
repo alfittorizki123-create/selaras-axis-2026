@@ -17,7 +17,7 @@ const BUTTON_VARIANTS = {
 };
 
 const BUTTON_SIZES = {
-  sm: 'min-h-9 px-3 py-1.5 text-xs gap-1.5',
+  sm: 'min-h-10 sm:min-h-9 px-3 py-1.5 text-xs gap-1.5',
   md: 'min-h-11 px-4 py-2 text-sm gap-2',
   icon: 'min-h-11 min-w-11 p-2',
 };
@@ -305,9 +305,10 @@ export function RoleNoticeBanner({ children, className = '' }) {
 }
 
 export function Kbd({ children, className = '' }) {
+  const displayClass = /\bhidden\b/.test(className) ? '' : 'inline-flex';
   return (
     <kbd
-      className={`inline-flex min-w-[1.35rem] items-center justify-center rounded-md border border-neutral-300/90 bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[10.5px] font-medium leading-none text-neutral-700 shadow-[0_1.5px_0_rgba(31,31,31,0.14)] dark:border-neutral-700 dark:bg-[#252523] dark:text-neutral-200 dark:shadow-[0_1.5px_0_rgba(0,0,0,0.6)] ${className}`}
+      className={`${displayClass} min-w-[1.35rem] items-center justify-center rounded-md border border-neutral-300/90 bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[10.5px] font-medium leading-none text-neutral-700 shadow-[0_1.5px_0_rgba(31,31,31,0.14)] dark:border-neutral-700 dark:bg-[#252523] dark:text-neutral-200 dark:shadow-[0_1.5px_0_rgba(0,0,0,0.6)] ${className}`}
     >
       {children}
     </kbd>
@@ -426,8 +427,8 @@ export function SegmentedTabs({
 
   const tabPaddingClass =
     size === 'sm'
-      ? 'min-h-8 px-2.5 py-1 text-xs gap-1.5'
-      : 'min-h-9 px-3.5 py-1.5 text-xs sm:text-[13px] gap-1.5';
+      ? 'min-h-9 sm:min-h-8 px-2.5 py-1 text-xs gap-1.5'
+      : 'min-h-10 sm:min-h-9 px-3.5 py-1.5 text-xs sm:text-[13px] gap-1.5';
 
   return (
     <div

@@ -596,9 +596,9 @@ export function AnggotaTimPage() {
           const totalWeekActivity = stripCells.reduce((acc, item) => acc + item.count, 0);
 
           return (
-            <Card key={member.id} className="group flex flex-col p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
+            <Card key={member.id} className="group flex flex-col p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-2 sm:gap-3">
+                <div className="flex min-w-0 items-start gap-3">
                   <Avatar
                     name={member.name}
                     highlight={member.id === activeUser?.id}
@@ -617,15 +617,19 @@ export function AnggotaTimPage() {
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-neutral-600 dark:text-neutral-400">
+                    <p className="mt-0.5 text-xs font-medium text-neutral-700 dark:text-neutral-300">
                       {member.title}
-                      {member.email ? ` · ${member.email}` : ''}
                     </p>
+                    {member.email && (
+                      <p className="truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+                        {member.email}
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 {isLead && (
-                  <div className="flex shrink-0 items-center gap-1 opacity-65 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                  <div className="flex shrink-0 items-center gap-0.5 sm:gap-1 opacity-100 md:opacity-65 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                     <button
                       type="button"
                       onClick={() => openEditMemberModal(member)}

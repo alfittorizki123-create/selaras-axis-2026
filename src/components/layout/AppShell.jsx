@@ -283,15 +283,18 @@ export function AppShell({
           <button
             type="button"
             onClick={() => {
-              if (!desktopSidebarOpen) {
+              if (mobileDrawerOpen) {
+                onNavigate('ringkasan');
+                setMobileDrawerOpen(false);
+              } else if (!desktopSidebarOpen) {
                 toggleDesktopSidebar();
               } else {
                 onNavigate('ringkasan');
               }
             }}
             title={!desktopSidebarOpen ? 'Perluas Sidebar SELARAS' : 'Kembali ke Ringkasan'}
-            className={`group flex min-w-0 items-center gap-3 rounded-xl text-left transition cursor-pointer ${
-              desktopSidebarOpen ? 'pr-2' : 'lg:justify-center'
+            className={`group flex min-h-10 min-w-0 items-center gap-3 rounded-xl text-left transition cursor-pointer ${
+              desktopSidebarOpen ? 'pr-2' : 'pr-2 lg:justify-center lg:pr-0'
             }`}
           >
             <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-neutral-200/90 bg-[#F6F7ED] p-1.5 shadow-xs transition-transform duration-150 group-hover:scale-[1.03] dark:border-neutral-700/90 dark:bg-[#22221E]">
@@ -319,7 +322,7 @@ export function AppShell({
               mobileMenuBtnRef.current?.focus();
             }}
             aria-label="Tutup menu navigasi"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] lg:hidden dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] lg:hidden dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -335,17 +338,18 @@ export function AppShell({
             const groupItems = NAV_ITEMS.filter((item) => item.group === group.id);
             return (
               <div key={group.id} className="space-y-1">
-                {desktopSidebarOpen ? (
-                  <p className="px-3 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400">
-                    {group.label}
-                  </p>
-                ) : (
-                  groupIdx > 0 && (
-                    <div
-                      aria-hidden="true"
-                      className="mx-auto my-2 hidden h-px w-7 bg-neutral-200/90 lg:block dark:bg-neutral-800"
-                    />
-                  )
+                <p
+                  className={`px-3 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-neutral-500 dark:text-neutral-400 ${
+                    desktopSidebarOpen ? '' : 'lg:hidden'
+                  }`}
+                >
+                  {group.label}
+                </p>
+                {!desktopSidebarOpen && groupIdx > 0 && (
+                  <div
+                    aria-hidden="true"
+                    className="mx-auto my-2 hidden h-px w-7 bg-neutral-200/90 lg:block dark:bg-neutral-800"
+                  />
                 )}
 
                 {groupItems.map(({ id, label, Icon }) => {
@@ -443,35 +447,40 @@ export function AppShell({
 
         {/* Live Editorial Workspace Progress Card (Expanded <-> Mini Circular Ring) */}
         <div className="px-3 pb-2">
-          {desktopSidebarOpen ? (
-            <button
-              type="button"
-              onClick={() => onNavigate('ringkasan')}
-              className="w-full rounded-2xl border border-neutral-200/80 bg-[#F6F7ED]/90 p-3 text-left transition hover:border-neutral-300 dark:border-neutral-800 dark:bg-[#22221E]/90 dark:hover:border-neutral-700 cursor-pointer"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-300">
-                  <Sparkles className="h-3 w-3 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
-                  <span>Progres Tim</span>
-                </span>
-                <span className="font-mono text-xs font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
-                  {workspaceProgress.percent}%
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200/90 dark:bg-neutral-800">
-                <div
-                  className="h-full origin-left rounded-full bg-[#1F1F1F] transition-transform duration-500 ease-[var(--ease-out)] dark:bg-[#F6F7ED]"
-                  style={{ transform: `scaleX(${workspaceProgress.percent / 100})` }}
-                />
-              </div>
-              <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
-                <span className="font-mono tabular-nums">
-                  {projects.length} proyek · {workspaceProgress.active} aktif
-                </span>
-                <RoleBadge role={activeUser?.role} size="xs" />
-              </div>
-            </button>
-          ) : (
+          <button
+            type="button"
+            onClick={() => {
+              onNavigate('ringkasan');
+              setMobileDrawerOpen(false);
+            }}
+            className={`w-full rounded-2xl border border-neutral-200/80 bg-[#F6F7ED]/90 p-3 text-left transition hover:border-neutral-300 dark:border-neutral-800 dark:bg-[#22221E]/90 dark:hover:border-neutral-700 cursor-pointer ${
+              desktopSidebarOpen ? 'block' : 'block lg:hidden'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-300">
+                <Sparkles className="h-3 w-3 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
+                <span>Progres Tim</span>
+              </span>
+              <span className="font-mono text-xs font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                {workspaceProgress.percent}%
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200/90 dark:bg-neutral-800">
+              <div
+                className="h-full origin-left rounded-full bg-[#1F1F1F] transition-transform duration-500 ease-[var(--ease-out)] dark:bg-[#F6F7ED]"
+                style={{ transform: `scaleX(${workspaceProgress.percent / 100})` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
+              <span className="font-mono tabular-nums">
+                {projects.length} proyek · {workspaceProgress.active} aktif
+              </span>
+              <RoleBadge role={activeUser?.role} size="xs" />
+            </div>
+          </button>
+
+          {!desktopSidebarOpen && (
             <button
               type="button"
               onClick={() => onNavigate('ringkasan')}
@@ -522,15 +531,15 @@ export function AppShell({
               setShortcutsOpen(true);
             }}
             aria-label="Pintasan Keyboard (?)"
-            className={`group relative flex min-h-9 w-full items-center rounded-xl py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
-              desktopSidebarOpen ? 'justify-between gap-2 px-3' : 'justify-center px-3 lg:mx-auto lg:w-11 lg:px-0'
+            className={`group relative flex min-h-10 lg:min-h-9 w-full items-center rounded-xl py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
+              desktopSidebarOpen ? 'justify-between gap-2 px-3' : 'justify-between gap-2 px-3 lg:mx-auto lg:w-11 lg:justify-center lg:px-0'
             }`}
           >
             <span className="inline-flex items-center gap-2">
               <Keyboard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className={desktopSidebarOpen ? '' : 'lg:hidden'}>Pintasan</span>
             </span>
-            {desktopSidebarOpen && <Kbd>?</Kbd>}
+            <Kbd className={desktopSidebarOpen ? '' : 'hidden'}>?</Kbd>
             {!desktopSidebarOpen && (
               <span
                 aria-hidden="true"
@@ -548,7 +557,7 @@ export function AppShell({
               setResetConfirmOpen(true);
             }}
             aria-label="Reset Data Demo"
-            className={`group relative flex min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] cursor-pointer ${
+            className={`group relative flex min-h-10 lg:min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
               desktopSidebarOpen ? 'px-3' : 'px-3 lg:mx-auto lg:w-11 lg:px-0'
             }`}
           >
@@ -573,8 +582,8 @@ export function AppShell({
         }`}
       >
         <header className="topbar-scroll-elevate sticky top-0 z-20 border-b border-neutral-200/80 bg-white/85 backdrop-blur-md dark:border-neutral-800 dark:bg-[#191918]/85 print:hidden">
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-200/80 bg-[#F6F7ED] p-1.5 lg:hidden dark:border-neutral-700 dark:bg-[#22221E]">
                 <SelarasLogoMark className="h-full w-full" />
               </div>
@@ -587,13 +596,14 @@ export function AppShell({
                   </span>{' '}
                   <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">{activeNav.label}</span>
                 </p>
-                <p className="truncate text-base font-semibold text-[#1F1F1F] lg:hidden dark:text-[#F6F7ED]">
-                  {activeNav.label}
+                <p className="truncate text-[15px] font-semibold text-[#1F1F1F] sm:text-base lg:hidden dark:text-[#F6F7ED]">
+                  <span className="sm:hidden">{activeNav.shortLabel}</span>
+                  <span className="hidden sm:inline">{activeNav.label}</span>
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -602,7 +612,7 @@ export function AppShell({
                 }}
                 aria-label="Cari cepat (Command Palette ⌘K)"
                 title="Cari cepat (⌘K / Ctrl+K)"
-                className="inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white/90 px-2.5 text-xs font-medium text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] sm:min-w-0 sm:px-3 dark:border-neutral-800 dark:bg-[#191918]/90 dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white/90 px-2 text-xs font-medium text-neutral-500 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] sm:min-w-0 sm:px-3 dark:border-neutral-800 dark:bg-[#191918]/90 dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
               >
                 <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">Cari cepat…</span>
@@ -625,7 +635,7 @@ export function AppShell({
                   aria-expanded={userMenuOpen}
                   aria-haspopup="listbox"
                   aria-label="Pilih pengguna aktif"
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-neutral-200/90 bg-white px-2.5 py-1.5 text-left text-xs font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] dark:border-neutral-800 dark:bg-[#191918] dark:text-[#F4F4F0] dark:hover:bg-[#242422] cursor-pointer"
+                  className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-neutral-200/90 bg-white px-1.5 py-1.5 text-left text-xs font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] sm:gap-2 sm:px-2.5 dark:border-neutral-800 dark:bg-[#191918] dark:text-[#F4F4F0] dark:hover:bg-[#242422] cursor-pointer"
                 >
                   <Avatar name={activeUser?.name} highlight size="sm" />
                   <span className="hidden max-w-[140px] truncate sm:block">
@@ -705,7 +715,7 @@ export function AppShell({
                 onClick={(e) => {
                   runThemeRippleTransition(e, toggleTheme);
                 }}
-                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200/90 bg-white text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] cursor-pointer"
+                className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200/90 bg-white text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
                 aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
                 title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
               >
@@ -724,7 +734,7 @@ export function AppShell({
                 aria-expanded={mobileDrawerOpen}
                 aria-label={mobileDrawerOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
                 title="Menu Navigasi"
-                className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200/90 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] lg:hidden dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
+                className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl border border-neutral-200/90 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] lg:hidden dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />
               </button>

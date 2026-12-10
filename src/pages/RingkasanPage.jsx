@@ -444,27 +444,25 @@ export function RingkasanPage({ onNavigate }) {
       {/* Baris 2: Tugas Lewat Tenggat + Tugas Saya */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         {/* Kiri: Prioritas Mendesak (Tugas Lewat Tenggat) */}
-        <Card id="ringkasan-overdue" className="scroll-mt-20 p-5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h3 className="flex items-center gap-2 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-                <CalendarClock className="h-4 w-4 text-[#BE123C] dark:text-rose-400" aria-hidden="true" />
-                <span className="tabular-nums">Prioritas Mendesak ({stats.overdue.length})</span>
-              </h3>
-              <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
-                Tugas lewat tenggat — klik judul untuk membuka detail atau memperbarui jadwalnya.
-              </p>
-            </div>
+        <Card id="ringkasan-overdue" className="scroll-mt-20 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-[#1F1F1F] xl:text-base dark:text-[#F6F7ED]">
+              <CalendarClock className="h-4 w-4 shrink-0 text-[#BE123C] dark:text-rose-400" aria-hidden="true" />
+              <span className="truncate tabular-nums">Prioritas Mendesak ({stats.overdue.length})</span>
+            </h3>
 
             <button
               type="button"
               onClick={() => onNavigate('kalender')}
-              className="group inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+              className="group inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-1 text-[11px] font-medium text-[#1F1F1F] hover:underline xl:text-xs dark:text-[#F6F7ED] cursor-pointer"
             >
               <span>Lihat kalender</span>
               <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </button>
           </div>
+          <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
+            Tugas lewat tenggat — klik judul untuk membuka detail atau memperbarui jadwalnya.
+          </p>
 
           <div className="mt-4">
             {stats.overdue.length === 0 ? (

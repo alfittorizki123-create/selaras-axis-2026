@@ -318,14 +318,14 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-1">
             {isLead && !isDone && members.length > 1 && (
               <button
                 type="button"
                 onClick={() => setReassignTarget(task)}
                 aria-label={`Alihkan tugas ${task.title}`}
                 title="Alihkan penanggung jawab"
-                className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg border border-neutral-200/90 bg-white text-neutral-600 opacity-100 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100 dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+                className="inline-flex min-h-10 min-w-10 sm:min-h-8 sm:min-w-8 items-center justify-center rounded-lg border border-neutral-200/90 bg-white text-neutral-600 opacity-100 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100 dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
               >
                 <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -335,7 +335,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               <button
                 type="button"
                 onClick={() => handleStatusChange(task.id, isDone ? 'active' : 'done')}
-                className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition active:scale-[0.98] cursor-pointer ${
+                className={`inline-flex min-h-10 sm:min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition active:scale-[0.98] cursor-pointer ${
                   overdue
                     ? 'border-rose-200 bg-[#FFF1F2] text-[#BE123C] hover:bg-rose-100/80 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/50'
                     : isDone
@@ -359,7 +359,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               <button
                 type="button"
                 onClick={() => openTaskDetail(task.id)}
-                className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-neutral-600 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-300 cursor-pointer"
+                className="inline-flex min-h-10 sm:min-h-8 shrink-0 items-center rounded-lg border border-neutral-200 bg-white px-2.5 text-[11px] font-medium text-neutral-600 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-300 cursor-pointer"
               >
                 Detail
               </button>
@@ -465,10 +465,10 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
       )}
 
       {/* Toolbar Pencarian, Filter & Toggle Papan ↔ Daftar */}
-      <Card className="p-3.5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-1 flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+      <Card className="p-3 sm:p-3.5">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-1 sm:flex-wrap sm:items-center">
+            <div className="relative col-span-2 sm:min-w-[200px] sm:flex-1 sm:max-w-xs">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
                 aria-hidden="true"
@@ -483,10 +483,10 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari tugas..."
-                className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-9 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 sm:pr-9 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               />
               {!search && (
-                <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2">
+                <span className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 sm:inline-flex">
                   <Kbd>/</Kbd>
                 </span>
               )}
@@ -499,7 +499,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-project"
               value={selectedProjectId}
               onChange={(e) => onSelectProjectId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Proyek</option>
               {projects.map((p) => (
@@ -513,7 +513,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               type="button"
               aria-pressed={onlyMine}
               onClick={handleToggleOnlyMine}
-              className={`min-h-10 rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
+              className={`min-h-10 w-full rounded-xl border px-3 text-xs font-medium transition sm:w-auto cursor-pointer ${
                 onlyMine
                   ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
                   : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
@@ -529,7 +529,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-assignee"
               value={validFilterAssignee}
               onChange={(e) => handleAssigneeChange(e.target.value)}
-              className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Anggota</option>
               {members.map((m) => (
@@ -546,7 +546,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-due"
               value={filterDue}
               onChange={(e) => setFilterDue(e.target.value)}
-              className="h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Tenggat</option>
               <option value="overdue">Lewat Tenggat</option>
@@ -554,7 +554,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             </select>
 
             {hasActiveFilters && (
-              <Button size="sm" variant="ghost" onClick={resetFilters}>
+              <Button size="sm" variant="ghost" onClick={resetFilters} className="col-span-2 sm:col-span-1">
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset</span>
               </Button>
@@ -566,7 +566,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             activeId={viewMode}
             onChange={setViewMode}
             ariaLabel="Pilih mode tampilan"
-            className="self-start lg:self-auto"
+            className="w-full justify-center sm:w-auto sm:self-start lg:self-auto"
           />
         </div>
       </Card>
@@ -658,7 +658,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                       : 'border-neutral-200/90 bg-[#EBEBEA]/65 dark:border-neutral-800 dark:bg-[#151514]'
                   }`}
                 >
-                  <div className="mb-3 flex items-center justify-between px-1">
+                  <div className="mb-3 hidden items-center justify-between px-1 md:flex">
                     <div className="flex items-center gap-2">
                       <span
                         className={`h-2 w-2 rounded-full ${
@@ -692,18 +692,18 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                           type="text"
                           value={quickTitle}
                           onChange={(e) => setQuickTitle(e.target.value)}
-                          placeholder="Tambah tugas cepat lalu Enter…"
-                          className="min-h-10 w-full rounded-xl border border-neutral-200/90 bg-white/95 pr-12 pl-8 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 transition focus:bg-white dark:border-neutral-700/90 dark:bg-[#191918]/95 dark:text-[#F4F4F0] dark:focus:bg-[#191918]"
+                          placeholder="Tambah tugas cepat…"
+                          className="min-h-10 w-full rounded-xl border border-neutral-200/90 bg-white/95 pr-14 pl-8 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 transition focus:bg-white dark:border-neutral-700/90 dark:bg-[#191918]/95 dark:text-[#F4F4F0] dark:focus:bg-[#191918]"
                         />
                         {quickTitle.trim().length > 0 ? (
                           <button
                             type="submit"
-                            className="absolute right-1.5 inline-flex min-h-7 items-center rounded-lg bg-[#1F1F1F] px-2 font-mono text-[10.5px] font-medium text-white transition hover:bg-[#333333] dark:bg-[#F6F7ED] dark:text-[#1F1F1F] dark:hover:bg-[#E5E6DA] cursor-pointer"
+                            className="absolute right-1.5 inline-flex min-h-8 items-center rounded-lg bg-[#1F1F1F] px-2.5 font-mono text-[10.5px] font-medium text-white transition hover:bg-[#333333] dark:bg-[#F6F7ED] dark:text-[#1F1F1F] dark:hover:bg-[#E5E6DA] cursor-pointer"
                           >
-                            Enter
+                            Tambah
                           </button>
                         ) : (
-                          <span className="pointer-events-none absolute right-2.5">
+                          <span className="pointer-events-none absolute right-2.5 hidden sm:inline-flex">
                             <Kbd>↵</Kbd>
                           </span>
                         )}

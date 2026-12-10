@@ -105,9 +105,9 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
   });
 
   return (
-    <div className="relative mx-auto flex h-[178px] w-full max-w-[236px] flex-col items-center justify-center">
+    <div className="relative mx-auto flex w-full max-w-[236px] flex-col items-center justify-center py-1">
       <svg
-        viewBox="0 0 240 134"
+        viewBox="0 0 240 132"
         preserveAspectRatio="xMidYMid meet"
         className="h-auto w-full overflow-visible"
         aria-hidden="true"
@@ -131,6 +131,16 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
         ))}
 
         <text
+          ref={percentRef}
+          x={cx}
+          y={cy - 8}
+          textAnchor="middle"
+          className="fill-[#1F1F1F] text-[36px] font-bold tracking-[-0.035em] tabular-nums dark:fill-[#F6F7ED]"
+        >
+          {safePercent}%
+        </text>
+
+        <text
           x={cx - 87}
           y={cy + 15}
           textAnchor="middle"
@@ -148,18 +158,12 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
         </text>
       </svg>
 
-      <div className="-mt-13 flex flex-col items-center text-center">
-        <span
-          ref={percentRef}
-          className="text-[34px] font-bold leading-none tracking-[-0.035em] tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]"
-        >
-          {safePercent}%
-        </span>
-        <span className="mt-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+      <div className="mt-1 flex flex-col items-center text-center">
+        <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">
           {label}
         </span>
         {sublabel && (
-          <span className="mt-0.5 font-mono text-[10.5px] tabular-nums text-neutral-600 dark:text-neutral-400">
+          <span className="mt-0.5 font-mono text-[10.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
             {sublabel}
           </span>
         )}
@@ -217,8 +221,12 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
             </span>
           </span>
         ) : (
-          <span className="font-mono text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
-            Rata-rata {avgCount.toFixed(1)} tugas aktif / anggota
+          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
+            <span
+              className="inline-block w-3 border-t border-dashed border-neutral-400 dark:border-neutral-500"
+              aria-hidden="true"
+            />
+            <span>Rata-rata {avgCount.toFixed(1)} tugas aktif / anggota</span>
           </span>
         )}
       </div>
@@ -227,7 +235,7 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
         <svg
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           preserveAspectRatio="xMidYMid meet"
-          style={{ minWidth: `${svgWidth}px` }}
+          style={safeItems.length > 6 ? { minWidth: `${svgWidth}px` } : undefined}
           className="h-[164px] w-full overflow-visible"
           aria-hidden="true"
           onMouseLeave={() => setHoveredIdx(null)}
@@ -254,14 +262,6 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
                 strokeDasharray="3 3"
                 className="stroke-neutral-400/85 dark:stroke-neutral-500/80"
               />
-              <text
-                x={svgWidth - padRight}
-                y={Math.max(11, avgY - 4)}
-                textAnchor="end"
-                className="fill-neutral-500 font-mono text-[9.5px] tabular-nums dark:fill-neutral-400"
-              >
-                {`Rata-rata ${avgCount.toFixed(1)}`}
-              </text>
             </g>
           )}
 

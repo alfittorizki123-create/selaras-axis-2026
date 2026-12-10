@@ -142,7 +142,7 @@ export function TaskCalendarView({
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
       {/* Kiri: Grid Kalender Bulanan */}
-      <Card className="p-4 sm:p-5 lg:col-span-8">
+      <Card className="p-3 sm:p-5 lg:col-span-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarDays

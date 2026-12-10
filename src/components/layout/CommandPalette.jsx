@@ -488,7 +488,7 @@ export function CommandPalette({
               setActiveIndex(0);
             }}
             onKeyDown={handleInputKeyDown}
-            placeholder="Ketik halaman, proyek, tugas, anggota, atau perintah…"
+            placeholder="Cari halaman, proyek, tugas, anggota…"
             className="min-w-0 flex-1 bg-transparent text-sm text-[#1F1F1F] placeholder:text-neutral-400 focus:outline-none focus-visible:outline-none dark:text-[#F6F7ED] dark:placeholder:text-neutral-500"
           />
           {query && (
@@ -500,7 +500,7 @@ export function CommandPalette({
                 inputRef.current?.focus();
               }}
               aria-label="Bersihkan kata kunci"
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -509,7 +509,7 @@ export function CommandPalette({
             type="button"
             onClick={onClose}
             aria-label="Tutup Command Palette"
-            className="inline-flex shrink-0 items-center rounded-md transition hover:opacity-80 cursor-pointer"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-md px-1 transition hover:opacity-80 cursor-pointer"
           >
             <Kbd>Esc</Kbd>
           </button>
