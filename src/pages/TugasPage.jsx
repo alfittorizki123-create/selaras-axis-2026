@@ -466,9 +466,9 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
 
       {/* Toolbar Pencarian, Filter & Toggle Papan ↔ Daftar */}
       <Card className="p-3 sm:p-3.5">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-2.5 xl:items-center">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-1 sm:flex-wrap sm:items-center">
-            <div className="relative col-span-2 sm:min-w-[200px] sm:flex-1 sm:max-w-xs">
+            <div className="relative col-span-2 sm:min-w-[160px] sm:flex-1 lg:max-w-[210px] xl:max-w-[260px]">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
                 aria-hidden="true"
@@ -499,7 +499,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-project"
               value={selectedProjectId}
               onChange={(e) => onSelectProjectId(e.target.value)}
-              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Proyek</option>
               {projects.map((p) => (
@@ -513,7 +513,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               type="button"
               aria-pressed={onlyMine}
               onClick={handleToggleOnlyMine}
-              className={`min-h-10 w-full rounded-xl border px-3 text-xs font-medium transition sm:w-auto cursor-pointer ${
+              className={`min-h-10 w-full shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-medium transition sm:w-auto cursor-pointer ${
                 onlyMine
                   ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
                   : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
@@ -529,7 +529,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-assignee"
               value={validFilterAssignee}
               onChange={(e) => handleAssigneeChange(e.target.value)}
-              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Anggota</option>
               {members.map((m) => (
@@ -546,7 +546,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               id="v2-filter-due"
               value={filterDue}
               onChange={(e) => setFilterDue(e.target.value)}
-              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Tenggat</option>
               <option value="overdue">Lewat Tenggat</option>
@@ -566,7 +566,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             activeId={viewMode}
             onChange={setViewMode}
             ariaLabel="Pilih mode tampilan"
-            className="w-full justify-center sm:w-auto sm:self-start lg:self-auto"
+            className="w-full shrink-0 justify-center sm:w-auto sm:self-start lg:self-start xl:self-center"
           />
         </div>
       </Card>
