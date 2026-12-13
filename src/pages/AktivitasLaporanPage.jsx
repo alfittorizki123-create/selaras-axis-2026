@@ -1,17 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Check,
   Clock,
   Copy,
   Download,
+  FileJson,
   FileText,
   RotateCcw,
   Search,
+  Upload,
 } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
 import { buildTeamSummary } from '../utils/summary.js';
+import {
+  parseAndValidateWorkspaceBackup,
+  serializeWorkspaceBackup,
+} from '../utils/workspaceBackup.js';
 import {
   Avatar,
   Button,
@@ -26,7 +32,20 @@ import {
 } from '../components/ui/Primitives.jsx';
 
 export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0 }) {
-  const { projects, members, tasks, activities, openTaskDetail, notify } = useWorkspace();
+  const {
+    projects,
+    members,
+    invitations,
+    tasks,
+    activities,
+    activeUser,
+    theme,
+    openTaskDetail,
+    importWorkspaceData,
+    notify,
+  } = useWorkspace();
+
+  const jsonInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState(initialTab || 'laporan'); // 'laporan' | 'linimasa'
   const [reportScope, setReportScope] = useState('all');
@@ -273,8 +292,8 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
           aria-labelledby="aktivitas-tab-laporan"
         >
         <Card className="p-5 sm:p-6">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-col gap-4">
+            <div className="w-full max-w-2xl">
               <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                 Ringkasan Progres Tim
               </h3>
@@ -283,7 +302,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap xl:shrink-0">
+            <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="v2-report-scope" className="sr-only">
                 Pilih cakupan proyek laporan
               </label>
@@ -291,7 +310,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                 id="v2-report-scope"
                 value={validReportScope}
                 onChange={(e) => setReportScope(e.target.value)}
-                className="h-11 w-full truncate rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium text-[#1F1F1F] sm:w-[195px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                className="h-11 w-full min-w-[180px] truncate rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium text-[#1F1F1F] sm:w-auto dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               >
                 <option value="all">Semua Proyek ({projects.length})</option>
                 {projects.map((p) => (
@@ -304,7 +323,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
               <Button
                 variant="secondary"
                 onClick={handleCopySummary}
-                className="flex-1 whitespace-nowrap sm:flex-none"
+                className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
               >
                 {copied ? (
                   <>
@@ -321,11 +340,72 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
 
               <Button
                 onClick={handleDownloadExcel}
-                className="flex-1 whitespace-nowrap sm:flex-none"
+                className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
                 <span>Unduh Excel (.xlsx)</span>
               </Button>
+
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const jsonString = serializeWorkspaceBackup({
+                    members,
+                    invitations,
+                    projects,
+                    tasks,
+                    activities,
+                    activeUserId: activeUser?.id || '',
+                    theme,
+                  });
+                  const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `selaras-backup-${offsetDate(0)}.json`;
+                  document.body.appendChild(link);
+                  link.click();
+                  link.remove();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  notify('Backup JSON workspace berhasil diekspor.', 'success');
+                }}
+                className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
+              >
+                <FileJson className="h-4 w-4" aria-hidden="true" />
+                <span>Ekspor JSON</span>
+              </Button>
+
+              <Button
+                variant="secondary"
+                onClick={() => jsonInputRef.current?.click()}
+                className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                <span>Impor JSON</span>
+              </Button>
+              <input
+                ref={jsonInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                aria-label="Pilih file backup JSON SELARAS"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    const text = await file.text();
+                    const parsed = parseAndValidateWorkspaceBackup(text);
+                    if (!parsed.valid) {
+                      notify(parsed.error || 'File backup tidak valid.', 'warning');
+                      return;
+                    }
+                    importWorkspaceData(parsed.data);
+                  } catch {
+                    notify('Gagal membaca file backup JSON.', 'warning');
+                  }
+                }}
+              />
             </div>
           </div>
 

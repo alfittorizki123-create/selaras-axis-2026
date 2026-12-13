@@ -30,15 +30,16 @@ Kategori yang dipilih:
 
 | No. | Fitur | Peran pengguna | Keterangan |
 | --- | --- | --- | --- |
-| 1 | Navigasi ruang kerja terpadu (7 halaman, View Transitions API, & mode gelap/terang) | Semua anggota tim | Akses cepat ke 7 halaman dengan transisi *Quiet Spatial Blur* + *Depth Zoom*, *Circular Theme Ripple*, **Global Command Palette (`⌘K` / `Ctrl+K`)**, modal pintasan (`?`), efek suara taktil Web Audio API (toggle mute), serta *skip-to-content*. |
-| 2 | Pencarian, penyaringan, & tambah cepat inline lintas proyek | Koordinator & anggota tim | Pencarian teks (`/`), filter proyek/status/penanggung jawab/lewat tenggat, tambah tugas cepat inline di kolom Kanban **Aktif**, serta kartu *Editorial Alert* untuk tugas lewat tenggat. |
-| 3 | Manajemen proyek, tugas, & detail kolaborasi | Koordinator & anggota tim | Tambah/ubah/hapus proyek (dengan penanda warna editorial per proyek) dan tugas, drag-and-drop Kanban, sub-tugas dengan progress bar GPU, serta diskusi komentar pada laci detail tugas (`TaskDetailDrawer`). |
-| 4 | Visualisasi progres, beban kerja tim, & penyeimbangan 1-klik | Pimpinan proyek & anggota tim | Dial 40-tick `TickGauge`, grafik batang `ActiveTaskBarChart` dengan garis rata-rata & *hover dimming*, sparkline aktivitas 7 hari, **Deteksi Beban Timpang & Penyeimbangan 1-Klik**, workload meter + strip intensitas 7 hari, serta kalender bulanan interaktif. |
-| 5 | Perpindahan pengguna aktif, notifikasi, & laporan cetak/Excel (`.xlsx`) | Semua anggota tim & juri | Simulasi sudut pandang 5 anggota tim secara langsung tanpa login rumit, menu notifikasi tenggat/aktivitas, ekspor laporan Excel (`.xlsx`), cetak ramah mode terang, dan reset data demo sekali klik. |
+| 1 | Navigasi ruang kerja terpadu (7 halaman, View Transitions API, & mode gelap/terang) | Semua anggota tim | Akses cepat ke 7 halaman dengan transisi *Quiet Spatial Blur* + *Depth Zoom*, *Circular Theme Ripple*, **Global Command Palette (`⌘K` / `Ctrl+K`)**, shortcut buat tugas cepat (`C`), modal pintasan (`?`), efek suara taktil Web Audio API (toggle mute), serta *skip-to-content*. |
+| 2 | Multi-view tugas (**Daftar \| Kanban \| Peta Proses**), pencarian, & tambah cepat | Koordinator & anggota tim | 3 mode tampilan di **Semua Tugas**: **Daftar**, **Kanban** (drag-and-drop & tambah cepat inline), dan **Peta Proses (Process Genealogy Tree)** dengan 5-Status Colors (`green`/`red`/`yellow`/`blue`/`gray`), 4 Stage horizontal, serta kontrol zoom (`50%`–`150%`). Dilengkapi pencarian (`/`), filter proyek/status/tenggat, dan kartu *Editorial Alert*. |
+| 3 | Manajemen proyek, **Task Dependency**, **Blocker Reason**, & detail kolaborasi | Koordinator & anggota tim | CRUD proyek, sub-tugas, komentar & lampiran pada `TaskDetailDrawer`, **Task Dependency** (deteksi circular dependency), **Blocker Reason wajib isi** (min. 5 karakter) yang mencegah penyelesaian tugas terhambat, serta validasi tenggat tugas terhadap tenggat proyek di `TaskFormModal`. |
+| 4 | Visualisasi progres, **Capacity Soft Guard**, & penyeimbangan 1-klik | Pimpinan proyek & anggota tim | Dial 40-tick `TickGauge`, `ActiveTaskBarChart`, sparkline 7 hari, **Capacity Soft Guard** (peringatan overload real-time saat assign/reassign tugas), **Deteksi Beban Timpang & Penyeimbangan 1-Klik**, workload meter, serta kalender bulanan interaktif. |
+| 5 | Arsitektur Micro-Kernel + Plugin, notifikasi WA/Email, & **Export/Import JSON** | Semua anggota tim & juri | Arsitektur ekstensi `EventBus`, `PluginRegistry`, dan `<PluginSlot />` dengan 2 plugin aktif (`process-tree` dan `notification-handoff` untuk tombol **Kirim WA** `wa.me` & **Kirim Email** `mailto:`). Dilengkapi perpindahan pengguna aktif, ekspor Excel (`.xlsx`), **Export/Import JSON** bervalidasi, cetak ramah mode terang, dan reset data demo. |
 
 ## 4. Teknologi yang Digunakan
 
 - **Teknologi frontend:** React 19 (`react` ^19.3.1, `react-dom` ^19.3.1), Vite 8 (`vite` ^8.4.1, `@vitejs/plugin-react` ^6.3.1), Tailwind CSS v4 (`tailwindcss` ^4.3.5, `@tailwindcss/vite` ^4.3.5), dan Lucide React (`lucide-react` ^1.87.0) untuk ikonografi.
+- **Pengujian otomatis:** Vitest (`vitest` devDependency) untuk unit testing deterministik pada core plugin host, logika Peta Proses, task guards, backup JSON, dan plugin notifikasi.
 - **Sumber data:** Data simulasi kolaborasi realistis (3 proyek, 5 anggota tim, daftar tugas, komentar, dan log aktivitas) yang dipersistensikan secara lokal di `localStorage` dengan tombol **Reset Data Demo** untuk mengembalikan kondisi awal kapan saja.
 - **Hosting:** [Isi sebelum pengumpulan: Nama layanan hosting, mis. Vercel / Netlify / Cloudflare Pages]
 
@@ -67,9 +68,12 @@ npm run dev
 
 Buka URL lokal yang ditampilkan Vite di terminal (umumnya `http://localhost:5173`).
 
-### Build Produksi dan Pratinjau
+### Build Produksi, Pengujian, dan Pratinjau
 
 ```bash
+# Jalankan seluruh unit test otomatis (Vitest)
+npm run test
+
 # Bangun berkas produksi ke folder dist/
 npm run build
 
@@ -85,6 +89,7 @@ npm run preview
 | Coba fitur utama (CRUD proyek/tugas, filter, komentar, reset demo) | Data langsung terbarui, tersimpan di `localStorage`, dan notifikasi toast muncul | Penambahan, penyuntingan, perubahan status, komentar tugas, filter, ekspor Excel (`.xlsx`), dan reset data demo berjalan konsisten | Lulus |
 | Navigasi papan ketik & aksesibilitas | Skip-to-content, focus trap modal/laci, navigasi panah menu pengguna, dan tombol `Escape` berfungsi | Fokus terjaga di dalam modal/drawer, pemulihan fokus saat ditutup berjalan aman, dan navigasi keyboard dapat diikuti | Lulus |
 | Tampilan mobile (mulai `320px`) & mode gelap/terang | Tata letak responsif tanpa overflow horizontal, kontras terbaca, dan cetak tetap terang | Drawer mobile, dropdown pengguna responsif, grafik scrollable, mode gelap/terang, dan gaya cetak berfungsi baik | Lulus |
+| Unit Testing Otomatis (`npm run test`) | Seluruh kontrak logika core & plugin terverifikasi deterministik tanpa error | `16/16` test case lulus di 5 file uji (`pluginSystem`, `processTreePlugin`, `taskGuards`, `workspaceBackup`, `notificationPlugin`) | Lulus |
 
 ## 8. Tautan Karya
 

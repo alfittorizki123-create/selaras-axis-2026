@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { offsetDate } from '../../utils/format.js';
+import { evaluateCapacityGuard, validateTaskDueDateAgainstProject } from '../../utils/taskGuards.js';
 import { Button } from '../ui/Primitives.jsx';
 import { Modal } from '../ui/Modal.jsx';
 
@@ -10,7 +12,7 @@ export function TaskFormModal({
   defaultProjectId = null,
   defaultDueDate = null,
 }) {
-  const { projects, members, activeUser, createTask } = useWorkspace();
+  const { projects, members, tasks, activeUser, createTask } = useWorkspace();
 
   const [projectId, setProjectId] = useState(defaultProjectId || projects[0]?.id || '');
   const [title, setTitle] = useState('');
@@ -47,6 +49,12 @@ export function TaskFormModal({
     }
     if (!dueDate) {
       nextErrors.dueDate = 'Tenggat waktu wajib diisi.';
+    } else {
+      const selectedProject = projects.find((p) => p.id === projectId);
+      const dateCheck = validateTaskDueDateAgainstProject(dueDate, selectedProject?.deadline);
+      if (dateCheck.isExceeding) {
+        nextErrors.dueDate = dateCheck.message;
+      }
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -64,6 +72,11 @@ export function TaskFormModal({
 
     if (res.ok) onClose();
   };
+
+  const capacityGuard = assigneeId
+    ? evaluateCapacityGuard(assigneeId, tasks, offsetDate(0))
+    : null;
+  const selectedMember = members.find((m) => m.id === assigneeId);
 
   return (
     <Modal
@@ -204,6 +217,22 @@ export function TaskFormModal({
             >
               {errors.assigneeId}
             </p>
+          )}
+          {capacityGuard?.isOverloaded && (
+            <div
+              role="status"
+              className="mt-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <p className="leading-snug">
+                <strong>Capacity Soft Guard:</strong> {selectedMember?.name || 'Anggota ini'} akan
+                memegang <strong>{capacityGuard.projectedActive} tugas aktif</strong>
+                {capacityGuard.overdueCount > 0
+                  ? ` (${capacityGuard.overdueCount} lewat tenggat)`
+                  : ''}
+                . Pertimbangkan membagi beban ke anggota lain.
+              </p>
+            </div>
           )}
         </div>
 

@@ -19,6 +19,12 @@ import {
   validateAttachmentFile,
 } from '../utils/attachments.js';
 import { generateId } from '../utils/format.js';
+import { eventBus } from '../core/eventBus.js';
+import {
+  canCompleteTask,
+  validateBlockerUpdate,
+  validateDependencies,
+} from '../utils/taskGuards.js';
 
 export const STORAGE_KEY = 'selaras_v2_workspace';
 const SCHEMA_VERSION = 2;
@@ -93,6 +99,11 @@ function normalizeState(raw) {
           status: t.status === 'done' ? 'done' : 'active',
           assigneeId: typeof t.assigneeId === 'string' ? t.assigneeId : members[0].id,
           dueDate: typeof t.dueDate === 'string' ? t.dueDate : '',
+          blocked: Boolean(t.blocked),
+          blockerReason: typeof t.blockerReason === 'string' ? t.blockerReason : '',
+          dependencies: Array.isArray(t.dependencies)
+            ? [...new Set(t.dependencies.filter((id) => typeof id === 'string' && id.trim()))]
+            : [],
           subtasks: Array.isArray(t.subtasks)
             ? t.subtasks
                 .filter((s) => s && typeof s === 'object' && typeof s.id === 'string' && typeof s.text === 'string')
@@ -793,6 +804,9 @@ export function WorkspaceProvider({ children }) {
         status: 'active',
         assigneeId,
         dueDate,
+        blocked: false,
+        blockerReason: '',
+        dependencies: [],
         subtasks: [],
         comments: [],
         attachments: [],
@@ -808,6 +822,11 @@ export function WorkspaceProvider({ children }) {
         message: `${activeUser.name} menambahkan tugas "${task.title}" untuk ${assigneeName}.`,
       });
       dispatch({ type: 'CREATE_TASK', payload: { task, activity } });
+      eventBus.emit('task:created', {
+        task,
+        actorId: activeUser.id,
+        timestamp: activity.timestamp,
+      });
       notify(`Tugas "${task.title}" ditugaskan ke ${assigneeName}.`, 'success');
       return { ok: true, task };
     },
@@ -893,6 +912,17 @@ export function WorkspaceProvider({ children }) {
         notify(msg, 'warning');
         return { ok: false, error: msg };
       }
+      if (nextStatus === 'done') {
+        const guard = canCompleteTask(task, state.tasks);
+        if (!guard.allowed) {
+          notify(guard.reason, 'warning');
+          return {
+            ok: false,
+            error: guard.reason,
+            blockingTaskIds: guard.blockingTaskIds,
+          };
+        }
+      }
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: task.projectId,
@@ -909,6 +939,13 @@ export function WorkspaceProvider({ children }) {
           updates: { status: nextStatus },
           activity,
         },
+      });
+      eventBus.emit('task:statusChanged', {
+        taskId,
+        fromStatus: task.status,
+        toStatus: nextStatus,
+        actorId: activeUser.id,
+        timestamp: activity.timestamp,
       });
       notify(
         nextStatus === 'done'
@@ -964,10 +1001,96 @@ export function WorkspaceProvider({ children }) {
           activity,
         },
       });
+      eventBus.emit('task:reassigned', {
+        taskId,
+        fromAssigneeId: task.assigneeId,
+        toAssigneeId: newAssigneeId,
+        actorId: activeUser.id,
+        timestamp: activity.timestamp,
+      });
       notify(`Tugas dialihkan dari ${oldName} ke ${newName}.`, 'info');
       return { ok: true };
     },
     [isLead, requireLead, state.tasks, state.members, activeUser, getMemberName, notify]
+  );
+
+  const updateTaskBlocker = useCallback(
+    (taskId, blocked, blockerReason = '') => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
+      if (!canManageTask(task)) {
+        const msg = 'Hanya Lead atau penanggung jawab tugas ini yang dapat mengubah status hambatan.';
+        notify(msg, 'warning');
+        return { ok: false, error: msg };
+      }
+      const validation = validateBlockerUpdate(blocked, blockerReason);
+      if (!validation.valid) {
+        return { ok: false, error: validation.error };
+      }
+
+      const nextBlocked = Boolean(blocked);
+      const activity = createActivity({
+        actorId: activeUser.id,
+        projectId: task.projectId,
+        taskId: task.id,
+        message: nextBlocked
+          ? `${activeUser.name} menandai "${task.title}" terhambat: ${validation.normalizedReason}.`
+          : `${activeUser.name} menyelesaikan status hambatan pada "${task.title}".`,
+      });
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: {
+            blocked: nextBlocked,
+            blockerReason: validation.normalizedReason,
+          },
+          activity,
+        },
+      });
+      notify(
+        nextBlocked
+          ? `Hambatan dicatat pada "${task.title}".`
+          : `Hambatan pada "${task.title}" telah dibuka.`,
+        nextBlocked ? 'warning' : 'success'
+      );
+      return { ok: true };
+    },
+    [state.tasks, activeUser, canManageTask, notify]
+  );
+
+  const updateTaskDependencies = useCallback(
+    (taskId, depIds = []) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
+      if (!canManageTask(task)) {
+        const msg = 'Hanya Lead atau penanggung jawab tugas ini yang dapat mengatur prasyarat tugas.';
+        notify(msg, 'warning');
+        return { ok: false, error: msg };
+      }
+      const validation = validateDependencies(taskId, depIds, state.tasks);
+      if (!validation.valid) {
+        return { ok: false, error: validation.error };
+      }
+
+      const activity = createActivity({
+        actorId: activeUser.id,
+        projectId: task.projectId,
+        taskId: task.id,
+        message: `${activeUser.name} memperbarui prasyarat tugas "${task.title}".`,
+      });
+      dispatch({
+        type: 'UPDATE_TASK',
+        payload: {
+          taskId,
+          updates: { dependencies: validation.normalizedDependencies },
+          activity,
+        },
+      });
+      notify('Prasyarat tugas diperbarui.', 'info');
+      return { ok: true };
+    },
+    [state.tasks, activeUser, canManageTask, notify]
   );
 
   const addComment = useCallback(
@@ -1280,6 +1403,23 @@ export function WorkspaceProvider({ children }) {
     notify('Data demo dikembalikan ke kondisi awal.', 'success');
   }, [notify]);
 
+  const importWorkspaceData = useCallback(
+    (rawData) => {
+      const normalized = normalizeState(rawData);
+      if (!normalized) {
+        const msg = 'Struktur backup SELARAS tidak lengkap atau tidak dikenali.';
+        notify(msg, 'warning');
+        return { ok: false, error: msg };
+      }
+      setSelectedTaskId(null);
+      clearAllAttachmentBlobs();
+      dispatch({ type: 'SYNC_FROM_STORAGE', payload: normalized });
+      notify('Data workspace berhasil dipulihkan dari backup JSON.', 'success');
+      return { ok: true };
+    },
+    [notify]
+  );
+
   const toastValue = useMemo(
     () => ({
       toasts,
@@ -1315,6 +1455,8 @@ export function WorkspaceProvider({ children }) {
       deleteTask,
       setTaskStatus,
       reassignTask,
+      updateTaskBlocker,
+      updateTaskDependencies,
       addComment,
       addSubtask,
       toggleSubtask,
@@ -1325,6 +1467,7 @@ export function WorkspaceProvider({ children }) {
       markNotificationRead,
       markAllNotificationsRead,
       resetDemoData,
+      importWorkspaceData,
     }),
     [
       state,
@@ -1351,6 +1494,8 @@ export function WorkspaceProvider({ children }) {
       deleteTask,
       setTaskStatus,
       reassignTask,
+      updateTaskBlocker,
+      updateTaskDependencies,
       addComment,
       addSubtask,
       toggleSubtask,
@@ -1361,6 +1506,7 @@ export function WorkspaceProvider({ children }) {
       markNotificationRead,
       markAllNotificationsRead,
       resetDemoData,
+      importWorkspaceData,
     ]
   );
 

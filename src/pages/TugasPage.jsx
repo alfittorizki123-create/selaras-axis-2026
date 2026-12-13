@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRightLeft,
   CheckCircle2,
+  GitBranch,
   LayoutGrid,
   List,
   ListChecks,
@@ -29,6 +30,7 @@ import {
 } from '../components/ui/Primitives.jsx';
 import { ReassignTaskModal } from '../components/tasks/ReassignTaskModal.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
+import { PluginSlot } from '../components/ui/PluginSlot.jsx';
 
 export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavigate }) {
   const {
@@ -61,18 +63,25 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
   const viewTabs = useMemo(
     () => [
       {
-        id: 'board',
-        label: 'Papan',
-        Icon: LayoutGrid,
-        tabId: 'tugas-tab-board',
-        controlsId: 'tugas-panel-board',
-      },
-      {
         id: 'list',
         label: 'Daftar',
         Icon: List,
         tabId: 'tugas-tab-list',
         controlsId: 'tugas-panel-list',
+      },
+      {
+        id: 'board',
+        label: 'Kanban',
+        Icon: LayoutGrid,
+        tabId: 'tugas-tab-board',
+        controlsId: 'tugas-panel-board',
+      },
+      {
+        id: 'process',
+        label: 'Peta Proses',
+        Icon: GitBranch,
+        tabId: 'tugas-tab-process',
+        controlsId: 'tugas-panel-process',
       },
     ],
     []
@@ -407,12 +416,15 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
           </p>
         </div>
 
-        {isLead && (
-          <Button onClick={() => setTaskModalOpen(true)} disabled={projects.length === 0} className="shrink-0">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Tugas Baru</span>
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <PluginSlot name="kanban.header.actions" context={{ tasks, activeUser }} />
+          {isLead && (
+            <Button onClick={() => setTaskModalOpen(true)} disabled={projects.length === 0} className="shrink-0">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Tugas Baru</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {!isLead && (
@@ -724,6 +736,18 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               );
             })}
           </div>
+        </div>
+      ) : viewMode === 'process' ? (
+        <div id="tugas-panel-process" role="tabpanel" aria-labelledby="tugas-tab-process">
+          <PluginSlot
+            name="tugas.view.processTree"
+            context={{
+              tasks: filteredTasks,
+              project: activeProject,
+              members,
+              onSelectTask: openTaskDetail,
+            }}
+          />
         </div>
       ) : (
         <div id="tugas-panel-list" role="tabpanel" aria-labelledby="tugas-tab-list">

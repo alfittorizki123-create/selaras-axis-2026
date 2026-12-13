@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRightLeft,
   Calendar,
   CheckCircle2,
@@ -33,6 +34,7 @@ import {
 } from '../../utils/attachments.js';
 import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
+import { canCompleteTask } from '../../utils/taskGuards.js';
 import {
   Avatar,
   Button,
@@ -43,6 +45,7 @@ import {
   StatusBadge,
 } from '../ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../ui/Modal.jsx';
+import { PluginSlot } from '../ui/PluginSlot.jsx';
 import { ReassignTaskModal } from './ReassignTaskModal.jsx';
 
 export function TaskDetailDrawer() {
@@ -57,6 +60,8 @@ export function TaskDetailDrawer() {
     closeTaskDetail,
     setTaskStatus,
     updateTaskInfo,
+    updateTaskBlocker,
+    updateTaskDependencies,
     addComment,
     addSubtask,
     toggleSubtask,
@@ -96,6 +101,9 @@ export function TaskDetailDrawer() {
   const [linkError, setLinkError] = useState('');
   const [previewImage, setPreviewImage] = useState(null);
   const [deleteAttachmentTarget, setDeleteAttachmentTarget] = useState(null);
+  const [blockerReasonDraft, setBlockerReasonDraft] = useState('');
+  const [blockerError, setBlockerError] = useState('');
+  const [depError, setDepError] = useState('');
 
   useEffect(() => {
     setCommentText('');
@@ -116,7 +124,10 @@ export function TaskDetailDrawer() {
       if (prev?.url) URL.revokeObjectURL(prev.url);
       return null;
     });
-  }, [selectedTaskId]);
+    setBlockerReasonDraft(task?.blockerReason || '');
+    setBlockerError('');
+    setDepError('');
+  }, [selectedTaskId, task?.blockerReason]);
 
   useEffect(() => {
     return () => {
@@ -926,6 +937,8 @@ export function TaskDetailDrawer() {
                 </Button>
               )}
 
+              <PluginSlot name="taskDrawer.actions" context={{ task, activeUser }} />
+
               {isLead && (
                 <Button
                   size="sm"
@@ -938,8 +951,171 @@ export function TaskDetailDrawer() {
                 </Button>
               )}
             </div>
+
+            {!isDone && (() => {
+              const completeGuard = canCompleteTask(task, tasks);
+              if (completeGuard.allowed) return null;
+              return (
+                <div
+                  role="status"
+                  className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <p className="leading-snug">{completeGuard.reason}</p>
+                </div>
+              );
+            })()}
           </section>
           )}
+
+          {/* Hambatan (Blocker) & Prasyarat Tugas */}
+          <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
+            <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Hambatan &amp; Prasyarat Tugas</span>
+            </h3>
+
+            <div className="mt-3 space-y-3 rounded-xl border border-neutral-200/80 bg-[#FBFBF9] p-3.5 dark:border-neutral-800 dark:bg-[#141413]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(task.blocked)}
+                    disabled={!canWork}
+                    onChange={(e) => {
+                      const nextBlocked = e.target.checked;
+                      setBlockerError('');
+                      if (!nextBlocked) {
+                        const res = updateTaskBlocker(task.id, false, '');
+                        if (!res.ok) setBlockerError(res.error || 'Gagal membuka hambatan.');
+                        return;
+                      }
+                      const res = updateTaskBlocker(task.id, true, blockerReasonDraft);
+                      if (!res.ok) setBlockerError(res.error || 'Alasan hambatan wajib diisi minimal 5 karakter.');
+                    }}
+                    className="h-4 w-4 rounded border-neutral-300 text-[#1F1F1F] dark:border-neutral-600"
+                  />
+                  <span>Tandai Terhambat (Blocked)</span>
+                </label>
+                {task.blocked && (
+                  <span className="rounded-full bg-[#FFF1F2] px-2 py-0.5 text-[10px] font-semibold text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300">
+                    Terhambat
+                  </span>
+                )}
+              </div>
+
+              {canWork ? (
+                <div className="space-y-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={blockerReasonDraft}
+                      onChange={(e) => {
+                        setBlockerReasonDraft(e.target.value);
+                        if (blockerError) setBlockerError('');
+                      }}
+                      placeholder="Tuliskan alasan hambatan (min. 5 karakter)..."
+                      className="min-h-9 flex-1 rounded-lg border border-neutral-200 bg-white px-2.5 text-xs text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
+                    />
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        const res = updateTaskBlocker(task.id, true, blockerReasonDraft);
+                        if (!res.ok) {
+                          setBlockerError(res.error || 'Alasan hambatan wajib diisi minimal 5 karakter.');
+                        } else {
+                          setBlockerError('');
+                        }
+                      }}
+                    >
+                      Simpan Hambatan
+                    </Button>
+                  </div>
+                  {blockerError && (
+                    <p role="alert" className="text-[11px] font-medium text-[#BE123C] dark:text-rose-400">
+                      {blockerError}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                task.blocked && (
+                  <p className="text-xs text-[#BE123C] dark:text-rose-300">
+                    Alasan: {task.blockerReason || '-'}
+                  </p>
+                )
+              )}
+
+              <div className="border-t border-neutral-200/70 pt-3 dark:border-neutral-800">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                  Prasyarat Proyek yang Harus Selesai Lebih Dulu
+                </p>
+                {(() => {
+                  const sameProjectTasks = tasks.filter(
+                    (t) => t.projectId === task.projectId && t.id !== task.id
+                  );
+                  const currentDeps = Array.isArray(task.dependencies) ? task.dependencies : [];
+                  if (sameProjectTasks.length === 0) {
+                    return (
+                      <p className="mt-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                        Belum ada tugas lain di proyek ini.
+                      </p>
+                    );
+                  }
+                  return (
+                    <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto pr-1">
+                      {sameProjectTasks.map((candidate) => {
+                        const checked = currentDeps.includes(candidate.id);
+                        return (
+                          <label
+                            key={candidate.id}
+                            className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-neutral-200/70 bg-white px-2.5 py-1.5 text-xs dark:border-neutral-800 dark:bg-[#191918]"
+                          >
+                            <span className="flex min-w-0 items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={!canWork}
+                                onChange={(e) => {
+                                  const nextDeps = e.target.checked
+                                    ? [...currentDeps, candidate.id]
+                                    : currentDeps.filter((id) => id !== candidate.id);
+                                  const res = updateTaskDependencies(task.id, nextDeps);
+                                  if (!res.ok) {
+                                    setDepError(res.error || 'Prasyarat tugas tidak valid.');
+                                  } else {
+                                    setDepError('');
+                                  }
+                                }}
+                                className="h-3.5 w-3.5 rounded border-neutral-300 dark:border-neutral-600"
+                              />
+                              <span className="truncate font-medium text-[#1F1F1F] dark:text-[#F6F7ED]">
+                                {candidate.title}
+                              </span>
+                            </span>
+                            <span
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                candidate.status === 'done'
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                                  : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'
+                              }`}
+                            >
+                              {candidate.status === 'done' ? 'Selesai' : 'Aktif'}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+                {depError && (
+                  <p role="alert" className="mt-1.5 text-[11px] font-medium text-[#BE123C] dark:text-rose-400">
+                    {depError}
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
 
           {/* Komentar Tim */}
           <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">

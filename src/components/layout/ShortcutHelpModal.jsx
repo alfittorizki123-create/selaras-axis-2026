@@ -35,6 +35,12 @@ const SHORTCUT_GROUPS = [
     title: 'Tugas & Interaksi Daftar',
     items: [
       {
+        id: 'quick-create-task',
+        label: 'Buat Tugas Cepat (Lead)',
+        description: 'Buka formulir tugas baru dari halaman mana saja saat tidak mengetik',
+        combos: [['C']],
+      },
+      {
         id: 'search-tasks',
         label: 'Fokus Pencarian Tugas',
         description: 'Langsung mengarahkan kursor ke kotak cari di halaman tugas',

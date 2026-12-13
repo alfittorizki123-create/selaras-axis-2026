@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRightLeft } from 'lucide-react';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
+import { offsetDate } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
+import { evaluateCapacityGuard } from '../../utils/taskGuards.js';
 import { Button } from '../ui/Primitives.jsx';
 import { Modal } from '../ui/Modal.jsx';
 
@@ -66,6 +68,10 @@ export function ReassignTaskModal({
   const doneSubtasks = subtasks.filter((s) => s.done).length;
   const commentCount = Array.isArray(task.comments) ? task.comments.length : 0;
   const hasProgress = doneSubtasks > 0 || commentCount > 0;
+  const capacityGuard = targetMemberId
+    ? evaluateCapacityGuard(targetMemberId, tasks, offsetDate(0), task.id)
+    : null;
+  const targetMember = candidates.find((m) => m.id === targetMemberId);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -152,6 +158,22 @@ export function ReassignTaskModal({
                   );
                 })}
               </select>
+              {capacityGuard?.isOverloaded && (
+                <div
+                  role="status"
+                  className="mt-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                  <p className="leading-snug">
+                    <strong>Capacity Soft Guard:</strong> {targetMember?.name || 'Penerima'} akan
+                    memegang <strong>{capacityGuard.projectedActive} tugas aktif</strong>
+                    {capacityGuard.overdueCount > 0
+                      ? ` (${capacityGuard.overdueCount} lewat tenggat)`
+                      : ''}
+                    .
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>

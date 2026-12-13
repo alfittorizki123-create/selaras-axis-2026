@@ -1,6 +1,7 @@
 import { Component, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './plugins/index.js';
 import App from './App.jsx';
 import { STORAGE_KEY } from './store/WorkspaceContext.jsx';
 import { clearAllAttachmentBlobs } from './utils/attachments.js';

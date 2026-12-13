@@ -29,6 +29,7 @@ import { ToastContainer } from '../ui/ToastContainer.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
 import { NotificationMenu } from './NotificationMenu.jsx';
 import { ShortcutHelpModal } from './ShortcutHelpModal.jsx';
+import { TaskFormModal } from '../tasks/TaskFormModal.jsx';
 
 function isEditableTarget(target) {
   if (!target || !(target instanceof Element)) return false;
@@ -78,10 +79,12 @@ export function AppShell({
     members,
     tasks,
     activeUser,
+    isLead,
     theme,
     switchUser,
     toggleTheme,
     resetDemoData,
+    notify,
   } = useWorkspace();
 
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(readInitialSidebarOpen);
@@ -103,6 +106,7 @@ export function AppShell({
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [quickCreateTaskOpen, setQuickCreateTaskOpen] = useState(false);
   const userMenuRef = useRef(null);
   const userMenuTriggerRef = useRef(null);
   const userMenuListRef = useRef(null);
@@ -141,12 +145,32 @@ export function AppShell({
           if (next) playSfx('tick');
           return next;
         });
+        return;
+      }
+
+      if (e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (isEditableTarget(e.target) || document.querySelector('[role="dialog"]')) return;
+        e.preventDefault();
+        if (!isLead) {
+          notify('Hanya Lead yang dapat membuat tugas baru.', 'warning');
+          return;
+        }
+        if (projects.length === 0) {
+          notify('Buat proyek terlebih dahulu sebelum menambahkan tugas.', 'warning');
+          return;
+        }
+        setCommandPaletteOpen(false);
+        setShortcutsOpen(false);
+        setUserMenuOpen(false);
+        setMobileDrawerOpen(false);
+        setQuickCreateTaskOpen(true);
+        playSfx('tick');
       }
     };
 
     document.addEventListener('keydown', handleGlobalKeyDown);
     return () => document.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [toggleDesktopSidebar]);
+  }, [toggleDesktopSidebar, isLead, projects.length, notify]);
 
   useEffect(() => {
     if (!mobileDrawerOpen) return undefined;
@@ -767,6 +791,12 @@ export function AppShell({
       <ShortcutHelpModal
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
+      />
+
+      <TaskFormModal
+        open={quickCreateTaskOpen}
+        onClose={() => setQuickCreateTaskOpen(false)}
+        defaultProjectId={selectedProjectId !== 'all' ? selectedProjectId : null}
       />
 
       <ConfirmDialog
