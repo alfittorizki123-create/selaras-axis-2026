@@ -485,6 +485,117 @@ html:active-view-transition-type(drill-in)::view-transition-new(page-content) {
   animation: selarasPulseDot 1.8s ease-in-out infinite;
 }
 
+/* Wave 1 Motion Signatures: Input Shake, Error Reveal, Empty-State Transition, Progress Sheen & Theme Icon */
+@keyframes selarasInputShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  45% {
+    transform: translateX(4px);
+  }
+  70% {
+    transform: translateX(-2.5px);
+  }
+  88% {
+    transform: translateX(1.5px);
+  }
+}
+
+@keyframes selarasErrorIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes selarasEmptyEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes selarasEmptyFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes selarasProgressSheen {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes selarasThemeIconIn {
+  from {
+    opacity: 0.4;
+    transform: rotate(-28deg) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.animate-input-shake {
+  animation: selarasInputShake 260ms var(--ease-out) both;
+}
+
+.animate-error-in {
+  animation: selarasErrorIn 180ms var(--ease-out) both;
+}
+
+.animate-empty-enter {
+  animation: selarasEmptyEnter 280ms var(--ease-out) both;
+}
+
+.animate-empty-float {
+  animation: selarasEmptyFloat 4.2s ease-in-out infinite;
+}
+
+.animate-progress-sheen {
+  animation: selarasProgressSheen 720ms var(--ease-out) both;
+}
+
+.animate-theme-icon {
+  animation: selarasThemeIconIn 220ms var(--ease-out) both;
+}
+
+@keyframes selarasToolbarIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toolbar-in {
+  animation: selarasToolbarIn 240ms var(--ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

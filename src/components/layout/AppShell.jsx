@@ -744,9 +744,9 @@ export function AppShell({
                 title={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}
               >
                 {theme === 'dark' ? (
-                  <Sun className="h-4 w-4" aria-hidden="true" />
+                  <Sun key="sun" className="animate-theme-icon h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Moon className="h-4 w-4" aria-hidden="true" />
+                  <Moon key="moon" className="animate-theme-icon h-4 w-4" aria-hidden="true" />
                 )}
               </button>
 
@@ -806,6 +806,7 @@ export function AppShell({
         title="Reset Data Demo?"
         message="Seluruh perubahan akan dikembalikan ke data contoh awal (3 proyek, 5 anggota tim, dan daftar tugas demo)."
         confirmLabel="Ya, Reset Data"
+        holdToConfirm
       />
 
       <ToastContainer />

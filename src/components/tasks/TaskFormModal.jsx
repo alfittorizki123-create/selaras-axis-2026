@@ -20,6 +20,7 @@ export function TaskFormModal({
   const [assigneeId, setAssigneeId] = useState(activeUser?.id || members[0]?.id || '');
   const [dueDate, setDueDate] = useState(defaultDueDate || offsetDate(4));
   const [errors, setErrors] = useState({});
+  const [shakeCount, setShakeCount] = useState(0);
 
   useEffect(() => {
     if (!open) return;
@@ -59,6 +60,7 @@ export function TaskFormModal({
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
+      setShakeCount((c) => c + 1);
       return;
     }
 
@@ -95,6 +97,7 @@ export function TaskFormModal({
             Judul Tugas *
           </label>
           <input
+            key={errors.title ? `title-err-${shakeCount}` : 'title-ok'}
             id="v2-task-title"
             type="text"
             value={title}
@@ -105,13 +108,17 @@ export function TaskFormModal({
               if (errors.title) setErrors((prev) => ({ ...prev, title: '' }));
             }}
             placeholder="Contoh: Siapkan materi presentasi bulanan"
-            className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            className={`mt-1.5 min-h-11 w-full rounded-xl border bg-white px-3 text-sm text-[#1F1F1F] placeholder:text-neutral-400 transition-colors dark:bg-[#141413] dark:text-[#F4F4F0] ${
+              errors.title
+                ? 'animate-input-shake border-[#BE123C] dark:border-rose-500'
+                : 'border-neutral-200 dark:border-neutral-700'
+            }`}
           />
           {errors.title && (
             <p
               id="v2-task-title-error"
               role="alert"
-              className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
+              className="animate-error-in mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
             >
               {errors.title}
             </p>
@@ -162,6 +169,7 @@ export function TaskFormModal({
               Tenggat Waktu *
             </label>
             <input
+              key={errors.dueDate ? `due-err-${shakeCount}` : 'due-ok'}
               id="v2-task-due"
               type="date"
               value={dueDate}
@@ -171,13 +179,17 @@ export function TaskFormModal({
                 setDueDate(e.target.value);
                 if (errors.dueDate) setErrors((prev) => ({ ...prev, dueDate: '' }));
               }}
-              className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className={`mt-1.5 min-h-11 w-full rounded-xl border bg-white px-3 text-sm text-[#1F1F1F] transition-colors dark:bg-[#141413] dark:text-[#F4F4F0] ${
+                errors.dueDate
+                  ? 'animate-input-shake border-[#BE123C] dark:border-rose-500'
+                  : 'border-neutral-200 dark:border-neutral-700'
+              }`}
             />
             {errors.dueDate && (
               <p
                 id="v2-task-due-error"
                 role="alert"
-                className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
+                className="animate-error-in mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
               >
                 {errors.dueDate}
               </p>

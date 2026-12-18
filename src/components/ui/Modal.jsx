@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { usePresence } from '../../hooks/usePresence.js';
@@ -167,6 +167,91 @@ export function Modal({
   return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 }
 
+const HOLD_CONFIRM_MS = 1100;
+
+function HoldToConfirmButton({ variant = 'danger', label, onComplete }) {
+  const [holding, setHolding] = useState(false);
+  const timerRef = useRef(null);
+  const completedRef = useRef(false);
+
+  const cancelHold = () => {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setHolding(false);
+  };
+
+  useEffect(() => () => cancelHold(), []);
+
+  const startHold = () => {
+    if (completedRef.current) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
+      completedRef.current = true;
+      onComplete();
+      return;
+    }
+    cancelHold();
+    setHolding(true);
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      completedRef.current = true;
+      setHolding(false);
+      onComplete();
+    }, HOLD_CONFIRM_MS);
+  };
+
+  const isDanger = variant === 'danger';
+  const baseClass = isDanger
+    ? 'bg-[#BE123C]/90 text-white hover:bg-[#9F1239] dark:bg-rose-600/90 dark:hover:bg-rose-500'
+    : 'bg-[#1F1F1F]/90 text-white hover:bg-[#333333] dark:bg-[#F6F7ED]/90 dark:text-[#1F1F1F] dark:hover:bg-[#E5E6DA]';
+  const fillClass = isDanger
+    ? 'bg-[#881337] dark:bg-rose-400/45'
+    : 'bg-black/35 dark:bg-black/20';
+
+  return (
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        startHold();
+      }}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onPointerCancel={cancelHold}
+      onKeyDown={(e) => {
+        if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+          e.preventDefault();
+          startHold();
+        }
+      }}
+      onKeyUp={(e) => {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          cancelHold();
+        }
+      }}
+      onBlur={cancelHold}
+      aria-label={`Tahan 1 detik untuk ${label}`}
+      className={`relative inline-flex min-h-11 select-none items-center justify-center overflow-hidden rounded-xl px-4 py-2 text-sm font-medium transition-transform duration-150 active:scale-[0.985] cursor-pointer ${baseClass}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 origin-left ${fillClass}`}
+        style={{
+          transform: holding ? 'scaleX(1)' : 'scaleX(0)',
+          transition: holding
+            ? `transform ${HOLD_CONFIRM_MS}ms linear`
+            : 'transform 200ms var(--ease-out)',
+        }}
+      />
+      <span className="relative z-10 flex items-center gap-2">
+        <span>{holding ? 'Tahan terus...' : `Tahan · ${label}`}</span>
+      </span>
+    </button>
+  );
+}
+
 export function ConfirmDialog({
   open,
   onClose,
@@ -175,23 +260,37 @@ export function ConfirmDialog({
   message,
   confirmLabel = 'Ya, Lanjutkan',
   confirmVariant = 'primary',
+  holdToConfirm = confirmVariant === 'danger',
 }) {
+  const handleConfirmed = () => {
+    onConfirm();
+    onClose();
+  };
+
   return (
     <Modal open={open} onClose={onClose} title={title} maxWidth="max-w-md">
       <p className="text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{message}</p>
+      {holdToConfirm && (
+        <p className="mt-2.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+          Tekan dan tahan tombol konfirmasi selama 1 detik untuk mencegah klik tidak sengaja.
+        </p>
+      )}
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onClose}>
           Batal
         </Button>
-        <Button
-          variant={confirmVariant}
-          onClick={() => {
-            onConfirm();
-            onClose();
-          }}
-        >
-          {confirmLabel}
-        </Button>
+        {holdToConfirm ? (
+          <HoldToConfirmButton
+            key={open ? 'open' : 'closed'}
+            variant={confirmVariant}
+            label={confirmLabel}
+            onComplete={handleConfirmed}
+          />
+        ) : (
+          <Button variant={confirmVariant} onClick={handleConfirmed}>
+            {confirmLabel}
+          </Button>
+        )}
       </div>
     </Modal>
   );

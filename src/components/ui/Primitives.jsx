@@ -133,9 +133,10 @@ export function Avatar({
 
 export function ProgressBar({ percent = 0, label = 'Progres', className = '' }) {
   const clamped = Math.min(100, Math.max(0, percent));
+  const isComplete = clamped >= 100;
   return (
     <div
-      className={`h-2 w-full overflow-hidden rounded-full bg-neutral-200/80 dark:bg-neutral-800 ${className}`}
+      className={`relative h-2 w-full overflow-hidden rounded-full bg-neutral-200/80 dark:bg-neutral-800 ${className}`}
       role="progressbar"
       aria-label={label}
       aria-valuenow={Math.round(percent)}
@@ -143,9 +144,19 @@ export function ProgressBar({ percent = 0, label = 'Progres', className = '' }) 
       aria-valuemax={100}
     >
       <div
-        className="h-full w-full origin-left rounded-full bg-[#1F1F1F] transition-transform duration-500 ease-[var(--ease-out)] dark:bg-[#F6F7ED]"
+        className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-500 ease-[var(--ease-out)] ${
+          isComplete
+            ? 'bg-[#15803D] dark:bg-[#E9F9A2]'
+            : 'bg-[#1F1F1F] dark:bg-[#F6F7ED]'
+        }`}
         style={{ transform: `scaleX(${clamped / 100})` }}
       />
+      {isComplete && (
+        <span
+          aria-hidden="true"
+          className="animate-progress-sheen pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent dark:via-white/35"
+        />
+      )}
     </div>
   );
 }
@@ -247,14 +258,14 @@ export function EmptyState({
 
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center ${
+      className={`animate-empty-enter flex flex-col items-center justify-center rounded-2xl border border-dashed px-6 py-10 text-center ${
         isPositive
           ? 'border-[#1F1F1F]/20 bg-[#F6F7ED]/65 dark:border-[#F6F7ED]/20 dark:bg-[#1D1E1A]/80'
           : 'border-neutral-300 bg-[#F4F4F4]/70 dark:border-neutral-700 dark:bg-[#151514]/70'
       } ${className}`}
     >
       <div
-        className={`flex h-13 w-13 items-center justify-center rounded-2xl shadow-xs ${
+        className={`animate-empty-float flex h-13 w-13 items-center justify-center rounded-2xl shadow-xs ${
           isPositive
             ? 'border border-[#1F1F1F]/12 bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED]/15 dark:bg-[#252620] dark:text-[#F6F7ED]'
             : 'border border-neutral-200/90 bg-white text-neutral-600 dark:border-neutral-700/80 dark:bg-[#20201E] dark:text-neutral-300'

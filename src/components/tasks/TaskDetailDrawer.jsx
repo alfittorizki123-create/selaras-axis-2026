@@ -34,6 +34,7 @@ import {
 } from '../../utils/attachments.js';
 import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
+import { spawnCompletionBurst } from '../../utils/particleBurst.js';
 import { canCompleteTask, validateTaskDueDateAgainstProject } from '../../utils/taskGuards.js';
 import {
   Avatar,
@@ -290,10 +291,15 @@ export function TaskDetailDrawer() {
     playSfx(item.done ? 'tick' : 'complete');
   };
 
-  const handleTaskStatusChange = (nextStatus) => {
+  const handleTaskStatusChange = (nextStatus, event = null) => {
     if (!canWork) return;
-    setTaskStatus(task.id, nextStatus);
-    playSfx(nextStatus === 'done' ? 'complete' : 'tick');
+    const res = setTaskStatus(task.id, nextStatus);
+    if (res?.ok) {
+      playSfx(nextStatus === 'done' ? 'complete' : 'tick');
+      if (nextStatus === 'done') {
+        spawnCompletionBurst(event);
+      }
+    }
   };
 
   const handleAddSubtask = (e) => {
@@ -618,7 +624,7 @@ export function TaskDetailDrawer() {
                 <span>Semua langkah selesai. Tandai tugas ini Selesai?</span>
                 <button
                   type="button"
-                  onClick={() => handleTaskStatusChange('done')}
+                  onClick={(e) => handleTaskStatusChange('done', e)}
                   className="shrink-0 font-semibold underline hover:opacity-80 cursor-pointer"
                 >
                   Tandai Selesai
@@ -944,7 +950,7 @@ export function TaskDetailDrawer() {
                   <span>Aktifkan Kembali</span>
                 </Button>
               ) : (
-                <Button size="sm" onClick={() => handleTaskStatusChange('done')}>
+                <Button size="sm" onClick={(e) => handleTaskStatusChange('done', e)}>
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                   <span>Tandai Selesai</span>
                 </Button>

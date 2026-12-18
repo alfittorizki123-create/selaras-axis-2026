@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRightLeft,
+  Check,
   CheckCircle2,
   GitBranch,
   LayoutGrid,
@@ -14,6 +15,7 @@ import {
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
 import { playSfx } from '../utils/soundFx.js';
+import { spawnCompletionBurst } from '../utils/particleBurst.js';
 import { getProjectProgress, STATUS_META, STATUS_ORDER } from '../utils/summary.js';
 import {
   Avatar,
@@ -29,8 +31,10 @@ import {
   StatusBadge,
 } from '../components/ui/Primitives.jsx';
 import { ReassignTaskModal } from '../components/tasks/ReassignTaskModal.jsx';
+import { TaskFloatingToolbar } from '../components/tasks/TaskFloatingToolbar.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
 import { PluginSlot } from '../components/ui/PluginSlot.jsx';
+import { SwipeableTaskCard } from '../components/ui/SwipeableTaskCard.jsx';
 
 export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavigate }) {
   const {
@@ -42,6 +46,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     canManageTask,
     createTask,
     openTaskDetail,
+    reassignTask,
     setTaskStatus,
   } = useWorkspace();
 
@@ -57,6 +62,65 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [reassignTarget, setReassignTarget] = useState(null);
   const [quickTitle, setQuickTitle] = useState('');
+  const [selectedTaskIds, setSelectedTaskIds] = useState([]);
+
+  const selectedTasks = useMemo(
+    () => tasks.filter((t) => selectedTaskIds.includes(t.id) && canManageTask(t)),
+    [tasks, selectedTaskIds, canManageTask]
+  );
+
+  useEffect(() => {
+    setSelectedTaskIds([]);
+  }, [activeUser?.id]);
+
+  useEffect(() => {
+    if (selectedTaskIds.length === 0) return;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedTaskIds([]);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [selectedTaskIds.length]);
+
+  const toggleTaskSelection = (taskId) => {
+    setSelectedTaskIds((prev) =>
+      prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]
+    );
+  };
+
+  const handleBatchComplete = (event) => {
+    let completedCount = 0;
+    for (const t of selectedTasks) {
+      if (t.status !== 'done') {
+        const res = setTaskStatus(t.id, 'done');
+        if (res?.ok) completedCount += 1;
+      }
+    }
+    if (completedCount > 0) {
+      spawnCompletionBurst(event);
+    }
+    setSelectedTaskIds([]);
+  };
+
+  const handleBatchActivate = () => {
+    for (const t of selectedTasks) {
+      if (t.status === 'done') {
+        setTaskStatus(t.id, 'active');
+      }
+    }
+    setSelectedTaskIds([]);
+  };
+
+  const handleBatchReassign = (targetMemberId) => {
+    for (const t of selectedTasks) {
+      if (t.status !== 'done' && t.assigneeId !== targetMemberId) {
+        reassignTask(t.id, targetMemberId);
+      }
+    }
+    setSelectedTaskIds([]);
+  };
 
   const searchRef = useRef(null);
 
@@ -165,12 +229,15 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
   const getMember = (id) => members.find((m) => m.id === id);
   const getProjectName = (id) => projects.find((p) => p.id === id)?.name || 'Proyek';
 
-  const handleStatusChange = (taskId, nextStatus) => {
+  const handleStatusChange = (taskId, nextStatus, event = null) => {
     const existing = tasks.find((t) => t.id === taskId);
     if (!existing || existing.status === nextStatus || !canManageTask(existing)) return;
     const res = setTaskStatus(taskId, nextStatus);
     if (res?.ok) {
       playSfx(nextStatus === 'done' ? 'complete' : 'tick');
+      if (nextStatus === 'done') {
+        spawnCompletionBurst(event);
+      }
     }
   };
 
@@ -213,7 +280,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     const id = e.dataTransfer.getData('text/plain') || draggedTaskId;
     setDragOverCol(null);
     setDraggedTaskId(null);
-    if (id) handleStatusChange(id, statusId);
+    if (id) handleStatusChange(id, statusId, e);
   };
 
   const renderTaskCard = (task) => {
@@ -226,44 +293,77 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     const subtasksDone = subtasks.filter((s) => s.done).length;
     const attachments = Array.isArray(task.attachments) ? task.attachments : [];
     const subtaskRatio = subtasks.length > 0 ? subtasksDone / subtasks.length : 0;
+    const isSelected = selectedTaskIds.includes(task.id);
+    const hasAnySelection = selectedTasks.length > 0;
 
-    const cardSurfaceClass = overdue
-      ? 'border-neutral-200/90 border-l-[3px] border-l-[#BE123C] bg-[#FFFDFD] hover:border-neutral-300 hover:border-l-[#BE123C] dark:border-neutral-800 dark:border-l-rose-400 dark:bg-rose-950/15 dark:hover:border-neutral-700 dark:hover:border-l-rose-400'
-      : isDone
-        ? 'border-neutral-200/90 bg-white/60 hover:bg-white/90 hover:border-neutral-400 dark:border-neutral-800 dark:bg-[#191918]/55 dark:hover:bg-[#191918]/85 dark:hover:border-neutral-600'
-        : 'border-neutral-200/80 bg-white hover:border-neutral-400 dark:border-neutral-800 dark:bg-[#191918] dark:hover:border-neutral-600';
+    const cardSurfaceClass = isSelected
+      ? 'border-[#1F1F1F] ring-2 ring-[#1F1F1F]/15 bg-[#F6F7ED]/65 dark:border-[#F6F7ED] dark:ring-[#F6F7ED]/20 dark:bg-[#23241F]'
+      : overdue
+        ? 'border-neutral-200/90 border-l-[3px] border-l-[#BE123C] bg-[#FFFDFD] hover:border-neutral-300 hover:border-l-[#BE123C] dark:border-neutral-800 dark:border-l-rose-400 dark:bg-rose-950/15 dark:hover:border-neutral-700 dark:hover:border-l-rose-400'
+        : isDone
+          ? 'border-neutral-200/90 bg-white/60 hover:bg-white/90 hover:border-neutral-400 dark:border-neutral-800 dark:bg-[#191918]/55 dark:hover:bg-[#191918]/85 dark:hover:border-neutral-600'
+          : 'border-neutral-200/80 bg-white hover:border-neutral-400 dark:border-neutral-800 dark:bg-[#191918] dark:hover:border-neutral-600';
 
     return (
-      <article
+      <SwipeableTaskCard
         key={task.id}
-        draggable={canManage}
-        onDragStart={(e) => {
-          if (!canManage) {
-            e.preventDefault();
-            return;
-          }
-          setDraggedTaskId(task.id);
-          e.dataTransfer.setData('text/plain', task.id);
-          e.dataTransfer.effectAllowed = 'move';
-        }}
-        onDragEnd={() => {
-          setDraggedTaskId(null);
-          setDragOverCol(null);
-        }}
-        className={`group rounded-2xl border p-4 shadow-[var(--shadow-editorial)] transition-all duration-150 hover:-translate-y-0.5 ${cardSurfaceClass} ${
-          draggedTaskId === task.id ? 'opacity-45 scale-[0.98]' : ''
-        }`}
+        canManage={canManage}
+        isDone={isDone}
+        onToggleStatus={(pos) => handleStatusChange(task.id, isDone ? 'active' : 'done', pos)}
+        onOpenDetail={() => openTaskDetail(task.id)}
       >
-        {(overdue || isMine) && (
-          <div className="mb-2 flex flex-wrap items-center gap-1.5">
-            {overdue && <OverdueBadge />}
-            {isMine && (
-              <span className="rounded-full bg-[#F6F7ED] px-2 py-0.5 text-[10px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
-                Tugas Anda
-              </span>
-            )}
-          </div>
-        )}
+        <article
+          draggable={canManage}
+          onDragStart={(e) => {
+            if (!canManage) {
+              e.preventDefault();
+              return;
+            }
+            setDraggedTaskId(task.id);
+            e.dataTransfer.setData('text/plain', task.id);
+            e.dataTransfer.effectAllowed = 'move';
+          }}
+          onDragEnd={() => {
+            setDraggedTaskId(null);
+            setDragOverCol(null);
+          }}
+          className={`group relative rounded-2xl border p-4 shadow-[var(--shadow-editorial)] transition-all duration-150 hover:-translate-y-0.5 ${cardSurfaceClass} ${
+            draggedTaskId === task.id ? 'opacity-45 scale-[0.98]' : ''
+          }`}
+        >
+          {(overdue || isMine || canManage) && (
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {overdue && <OverdueBadge />}
+                {isMine && (
+                  <span className="rounded-full bg-[#F6F7ED] px-2 py-0.5 text-[10px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
+                    Tugas Anda
+                  </span>
+                )}
+              </div>
+              {canManage && (
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={isSelected}
+                  aria-label={`Pilih tugas ${task.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleTaskSelection(task.id);
+                  }}
+                  className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-[opacity,transform,background-color,border-color] duration-150 cursor-pointer ${
+                    isSelected
+                      ? 'border-[#1F1F1F] bg-[#1F1F1F] text-[#E9F9A2] opacity-100 scale-100 dark:border-[#F6F7ED] dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
+                      : hasAnySelection
+                        ? 'border-neutral-300 bg-white text-transparent opacity-100 hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#191918]'
+                        : 'border-neutral-300 bg-white text-transparent opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#191918]'
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          )}
 
         <button
           type="button"
@@ -352,7 +452,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             {canManage ? (
               <button
                 type="button"
-                onClick={() => handleStatusChange(task.id, isDone ? 'active' : 'done')}
+                onClick={(e) => handleStatusChange(task.id, isDone ? 'active' : 'done', e)}
                 className={`inline-flex min-h-10 sm:min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition active:scale-[0.98] cursor-pointer ${
                   overdue
                     ? 'border-rose-200 bg-[#FFF1F2] text-[#BE123C] hover:bg-rose-100/80 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/50'
@@ -385,6 +485,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
           </div>
         </div>
       </article>
+      </SwipeableTaskCard>
     );
   };
 
@@ -764,6 +865,32 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
             <table className="w-full text-left text-sm">
               <thead className="border-b border-neutral-200 bg-[#F4F4F4] text-xs uppercase text-neutral-600 dark:border-neutral-800 dark:bg-[#141413] dark:text-neutral-400">
                 <tr>
+                  <th className="w-10 pl-4 pr-1 py-3">
+                    {(() => {
+                      const manageableVisible = filteredTasks.filter((t) => canManageTask(t));
+                      const allSelected =
+                        manageableVisible.length > 0 &&
+                        manageableVisible.every((t) => selectedTaskIds.includes(t.id));
+                      return manageableVisible.length > 0 ? (
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={allSelected}
+                          aria-label={allSelected ? 'Batalkan semua pilihan tugas' : 'Pilih semua tugas yang tampil'}
+                          onClick={() =>
+                            setSelectedTaskIds(allSelected ? [] : manageableVisible.map((t) => t.id))
+                          }
+                          className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded border transition-colors cursor-pointer ${
+                            allSelected
+                              ? 'border-[#1F1F1F] bg-[#1F1F1F] text-[#E9F9A2] dark:border-[#F6F7ED] dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
+                              : 'border-neutral-300 bg-white text-transparent hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#191918]'
+                          }`}
+                        >
+                          <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                        </button>
+                      ) : null;
+                    })()}
+                  </th>
                   <th className="px-4 py-3 font-semibold">Tugas</th>
                   <th className="px-4 py-3 font-semibold">Penanggung Jawab</th>
                   <th className="px-4 py-3 font-semibold">Tenggat</th>
@@ -776,11 +903,35 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                   const owner = getMember(task.assigneeId);
                   const overdue = isOverdue(task.dueDate, task.status);
                   const isDone = task.status === 'done';
+                  const canManage = canManageTask(task);
+                  const isSelected = selectedTaskIds.includes(task.id);
                   return (
                     <tr
                       key={task.id}
-                      className="transition-colors hover:bg-[#F4F4F4]/70 dark:hover:bg-[#242422]"
+                      className={`transition-colors ${
+                        isSelected
+                          ? 'bg-[#F6F7ED]/70 dark:bg-[#23241F]'
+                          : 'hover:bg-[#F4F4F4]/70 dark:hover:bg-[#242422]'
+                      }`}
                     >
+                      <td className="w-10 pl-4 pr-1 py-3">
+                        {canManage && (
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={isSelected}
+                            aria-label={`Pilih tugas ${task.title}`}
+                            onClick={() => toggleTaskSelection(task.id)}
+                            className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded border transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'border-[#1F1F1F] bg-[#1F1F1F] text-[#E9F9A2] dark:border-[#F6F7ED] dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
+                                : 'border-neutral-300 bg-white text-transparent hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#191918]'
+                            }`}
+                          >
+                            <Check className="h-3 w-3 stroke-[2.5]" aria-hidden="true" />
+                          </button>
+                        )}
+                      </td>
                       <td className="px-4 py-3">
                         <button
                           type="button"
@@ -848,7 +999,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
                             <Button
                               size="sm"
                               variant="secondary"
-                              onClick={() => handleStatusChange(task.id, isDone ? 'active' : 'done')}
+                              onClick={(e) => handleStatusChange(task.id, isDone ? 'active' : 'done', e)}
                             >
                               {isDone ? 'Aktifkan' : 'Tandai Selesai'}
                             </Button>
@@ -884,6 +1035,16 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
       <ReassignTaskModal
         task={reassignTarget}
         onClose={() => setReassignTarget(null)}
+      />
+
+      <TaskFloatingToolbar
+        selectedTasks={selectedTasks}
+        members={members}
+        isLead={isLead}
+        onBatchComplete={handleBatchComplete}
+        onBatchActivate={handleBatchActivate}
+        onBatchReassign={handleBatchReassign}
+        onClear={() => setSelectedTaskIds([])}
       />
     </div>
   );
