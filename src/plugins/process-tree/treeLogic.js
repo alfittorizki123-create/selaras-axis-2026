@@ -57,8 +57,12 @@ export function resolveNodeStatusColor(task, referenceDateISO = offsetDate(0)) {
     return 'yellow';
   }
 
-  if (status === 'in_progress' || status === 'review' || status === 'active') {
+  if (status === 'in_progress' || status === 'review') {
     return 'blue';
+  }
+
+  if (status === 'active') {
+    return resolveStageKey(task) === 'todo' ? 'gray' : 'blue';
   }
 
   return 'gray';
@@ -74,7 +78,7 @@ function resolveStageKey(task) {
   // Pemetaan adaptif untuk tugas SELARAS ('active') berdasarkan progres sub-tugas
   const subtasks = Array.isArray(task?.subtasks) ? task.subtasks : [];
   if (subtasks.length > 0) {
-    const doneSub = subtasks.filter((s) => s.done).length;
+    const doneSub = subtasks.filter((s) => s?.done).length;
     if (doneSub === 0) return 'todo';
     if (doneSub === subtasks.length) return 'review';
   }
@@ -96,9 +100,11 @@ const STAGE_DEFINITIONS = [
  * @param {string} [referenceDateISO]
  */
 export function buildProcessTree(tasks = [], project = null, referenceDateISO = offsetDate(0)) {
-  const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const safeTasks = Array.isArray(tasks)
+    ? tasks.filter((t) => t && typeof t === 'object')
+    : [];
   const totalTasks = safeTasks.length;
-  const doneCount = safeTasks.filter((t) => String(t?.status || '').toLowerCase() === 'done').length;
+  const doneCount = safeTasks.filter((t) => String(t.status || '').toLowerCase() === 'done').length;
   const progressPercent = totalTasks === 0 ? 0 : Math.round((doneCount / totalTasks) * 100);
 
   const stageBuckets = new Map(
@@ -109,7 +115,7 @@ export function buildProcessTree(tasks = [], project = null, referenceDateISO = 
     const stageKey = resolveStageKey(task);
     const bucket = stageBuckets.get(stageKey) || stageBuckets.get('in_progress');
     const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
-    const subtasksDone = subtasks.filter((s) => s.done).length;
+    const subtasksDone = subtasks.filter((s) => s?.done).length;
 
     bucket.nodes.push({
       id: task.id,

@@ -61,6 +61,8 @@ export function buildWhatsAppUrl(message, phone = '') {
   return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }
 
+const SAFE_EMAIL_PATTERN = /^[^\s@?,;#\r\n]+@[^\s@?,;#\r\n]+\.[^\s@?,;#\r\n]+$/;
+
 /**
  * Membentuk URL mailto: dengan subject dan body ter-encode.
  * @param {{ email?: string, subject?: string, body?: string }} params
@@ -68,7 +70,12 @@ export function buildWhatsAppUrl(message, phone = '') {
  */
 export function buildMailtoUrl({ email = '', subject = '', body = '' }) {
   const cleanEmail = String(email || '').trim();
+  let safeEmail = '';
+  if (SAFE_EMAIL_PATTERN.test(cleanEmail)) {
+    const [localPart, domainPart] = cleanEmail.split('@');
+    safeEmail = `${encodeURIComponent(localPart)}@${encodeURIComponent(domainPart)}`;
+  }
   const encodedSubject = encodeURIComponent(String(subject || ''));
   const encodedBody = encodeURIComponent(String(body || ''));
-  return `mailto:${cleanEmail}?subject=${encodedSubject}&body=${encodedBody}`;
+  return `mailto:${safeEmail}?subject=${encodedSubject}&body=${encodedBody}`;
 }

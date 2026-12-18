@@ -178,19 +178,26 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     const cleanTitle = quickTitle.trim();
     if (!cleanTitle || projects.length === 0) return;
 
-    const targetProjectId =
-      selectedProjectId !== 'all' && projects.some((p) => p.id === selectedProjectId)
-        ? selectedProjectId
-        : projects[0]?.id;
+    const targetProject =
+      selectedProjectId !== 'all'
+        ? projects.find((p) => p.id === selectedProjectId) || projects[0]
+        : projects[0];
+    const targetProjectId = targetProject?.id;
     const targetAssigneeId = activeUser?.id || members[0]?.id;
     if (!targetProjectId || !targetAssigneeId) return;
+
+    const defaultDueDate = offsetDate(3);
+    const clampedDueDate =
+      targetProject?.deadline && defaultDueDate > targetProject.deadline
+        ? targetProject.deadline
+        : defaultDueDate;
 
     const res = createTask({
       title: cleanTitle,
       description: '',
       projectId: targetProjectId,
       assigneeId: targetAssigneeId,
-      dueDate: offsetDate(3),
+      dueDate: clampedDueDate,
     });
 
     if (res?.ok) {

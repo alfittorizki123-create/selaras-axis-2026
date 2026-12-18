@@ -159,6 +159,7 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
       </svg>
 
       <div className="mt-1 flex flex-col items-center text-center">
+        <span className="sr-only">{safePercent}%</span>
         <span className="text-xs font-medium text-neutral-600 dark:text-neutral-300">
           {label}
         </span>

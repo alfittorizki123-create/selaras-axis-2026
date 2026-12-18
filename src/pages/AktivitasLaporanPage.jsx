@@ -18,6 +18,7 @@ import {
   parseAndValidateWorkspaceBackup,
   serializeWorkspaceBackup,
 } from '../utils/workspaceBackup.js';
+import { ConfirmDialog } from '../components/ui/Modal.jsx';
 import {
   Avatar,
   Button,
@@ -31,6 +32,8 @@ import {
   StatusBadge,
 } from '../components/ui/Primitives.jsx';
 
+const MAX_BACKUP_FILE_BYTES = 2 * 1024 * 1024;
+
 export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0 }) {
   const {
     projects,
@@ -39,6 +42,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
     tasks,
     activities,
     activeUser,
+    isLead,
     theme,
     openTaskDetail,
     importWorkspaceData,
@@ -50,6 +54,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
   const [activeTab, setActiveTab] = useState(initialTab || 'laporan'); // 'laporan' | 'linimasa'
   const [reportScope, setReportScope] = useState('all');
   const [copied, setCopied] = useState(false);
+  const [pendingImport, setPendingImport] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState('all');
@@ -375,37 +380,48 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                 <span>Ekspor JSON</span>
               </Button>
 
-              <Button
-                variant="secondary"
-                onClick={() => jsonInputRef.current?.click()}
-                className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
-              >
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                <span>Impor JSON</span>
-              </Button>
-              <input
-                ref={jsonInputRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                aria-label="Pilih file backup JSON SELARAS"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file) return;
-                  try {
-                    const text = await file.text();
-                    const parsed = parseAndValidateWorkspaceBackup(text);
-                    if (!parsed.valid) {
-                      notify(parsed.error || 'File backup tidak valid.', 'warning');
-                      return;
-                    }
-                    importWorkspaceData(parsed.data);
-                  } catch {
-                    notify('Gagal membaca file backup JSON.', 'warning');
-                  }
-                }}
-              />
+              {isLead && (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => jsonInputRef.current?.click()}
+                    className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
+                  >
+                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    <span>Impor JSON</span>
+                  </Button>
+                  <input
+                    ref={jsonInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    aria-label="Pilih file backup JSON SELARAS"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      if (file.size > MAX_BACKUP_FILE_BYTES) {
+                        notify('Ukuran file backup melebihi batas maksimal 2 MB.', 'warning');
+                        return;
+                      }
+                      try {
+                        const text = await file.text();
+                        const parsed = parseAndValidateWorkspaceBackup(text);
+                        if (!parsed.valid) {
+                          notify(parsed.error || 'File backup tidak valid.', 'warning');
+                          return;
+                        }
+                        setPendingImport({
+                          fileName: file.name,
+                          data: parsed.data,
+                        });
+                      } catch {
+                        notify('Gagal membaca file backup JSON.', 'warning');
+                      }
+                    }}
+                  />
+                </>
+              )}
             </div>
           </div>
 
@@ -783,6 +799,24 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
         </Card>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingImport)}
+        onClose={() => setPendingImport(null)}
+        onConfirm={() => {
+          if (pendingImport?.data) {
+            importWorkspaceData(pendingImport.data);
+          }
+          setPendingImport(null);
+        }}
+        title="Konfirmasi Impor Backup JSON"
+        message={
+          pendingImport?.data
+            ? `File "${pendingImport.fileName}" berisi ${pendingImport.data.projects.length} proyek, ${pendingImport.data.tasks.length} tugas, dan ${pendingImport.data.members.length} anggota. Melanjutkan impor akan menggantikan seluruh data workspace saat ini serta lampiran file lokal di browser.`
+            : ''
+        }
+        confirmLabel="Ya, Ganti Data Workspace"
+        confirmVariant="danger"
+      />
     </div>
   );
 }

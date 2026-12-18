@@ -34,7 +34,7 @@ import {
 } from '../../utils/attachments.js';
 import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
-import { canCompleteTask } from '../../utils/taskGuards.js';
+import { canCompleteTask, validateTaskDueDateAgainstProject } from '../../utils/taskGuards.js';
 import {
   Avatar,
   Button,
@@ -101,7 +101,9 @@ export function TaskDetailDrawer() {
   const [linkError, setLinkError] = useState('');
   const [previewImage, setPreviewImage] = useState(null);
   const [deleteAttachmentTarget, setDeleteAttachmentTarget] = useState(null);
+  const blockerInputRef = useRef(null);
   const [blockerReasonDraft, setBlockerReasonDraft] = useState('');
+  const [blockerDraftOpen, setBlockerDraftOpen] = useState(false);
   const [blockerError, setBlockerError] = useState('');
   const [depError, setDepError] = useState('');
 
@@ -124,10 +126,17 @@ export function TaskDetailDrawer() {
       if (prev?.url) URL.revokeObjectURL(prev.url);
       return null;
     });
-    setBlockerReasonDraft(task?.blockerReason || '');
+    setBlockerDraftOpen(false);
     setBlockerError('');
     setDepError('');
-  }, [selectedTaskId, task?.blockerReason]);
+  }, [selectedTaskId]);
+
+  useEffect(() => {
+    setBlockerReasonDraft(task?.blockerReason || '');
+    if (task?.blocked) {
+      setBlockerDraftOpen(false);
+    }
+  }, [selectedTaskId, task?.blockerReason, task?.blocked]);
 
   useEffect(() => {
     return () => {
@@ -319,6 +328,12 @@ export function TaskDetailDrawer() {
       setEditError('Tenggat waktu wajib diisi.');
       return;
     }
+    const targetProject = projects.find((p) => p.id === editProjectId);
+    const dueGuard = validateTaskDueDateAgainstProject(editDueDate, targetProject?.deadline);
+    if (dueGuard.isExceeding) {
+      setEditError(dueGuard.message || 'Tenggat tugas melewati tenggat proyek.');
+      return;
+    }
     const res = updateTaskInfo(task.id, {
       projectId: editProjectId,
       title: editTitle,
@@ -329,6 +344,8 @@ export function TaskDetailDrawer() {
     if (res.ok) {
       setIsEditing(false);
       setEditError('');
+    } else if (res.error) {
+      setEditError(res.error);
     }
   };
 
@@ -407,7 +424,10 @@ export function TaskDetailDrawer() {
                   <select
                     id="edit-task-proj"
                     value={editProjectId}
-                    onChange={(e) => setEditProjectId(e.target.value)}
+                    onChange={(e) => {
+                      setEditProjectId(e.target.value);
+                      if (editError) setEditError('');
+                    }}
                     className="mt-1 h-10 w-full rounded-xl border border-neutral-200 bg-white px-2.5 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
                   >
                     {projects.map((p) => (
@@ -980,18 +1000,32 @@ export function TaskDetailDrawer() {
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                   <input
                     type="checkbox"
-                    checked={Boolean(task.blocked)}
+                    checked={Boolean(task.blocked) || blockerDraftOpen}
                     disabled={!canWork}
                     onChange={(e) => {
                       const nextBlocked = e.target.checked;
                       setBlockerError('');
                       if (!nextBlocked) {
-                        const res = updateTaskBlocker(task.id, false, '');
-                        if (!res.ok) setBlockerError(res.error || 'Gagal membuka hambatan.');
+                        setBlockerDraftOpen(false);
+                        if (task.blocked) {
+                          const res = updateTaskBlocker(task.id, false, '');
+                          if (!res.ok) setBlockerError(res.error || 'Gagal membuka hambatan.');
+                        }
+                        return;
+                      }
+                      if (blockerReasonDraft.trim().length < 5) {
+                        setBlockerDraftOpen(true);
+                        setBlockerError('Tuliskan alasan hambatan minimal 5 karakter, lalu klik Simpan Hambatan.');
+                        window.requestAnimationFrame(() => blockerInputRef.current?.focus());
                         return;
                       }
                       const res = updateTaskBlocker(task.id, true, blockerReasonDraft);
-                      if (!res.ok) setBlockerError(res.error || 'Alasan hambatan wajib diisi minimal 5 karakter.');
+                      if (!res.ok) {
+                        setBlockerDraftOpen(true);
+                        setBlockerError(res.error || 'Alasan hambatan wajib diisi minimal 5 karakter.');
+                      } else {
+                        setBlockerDraftOpen(false);
+                      }
                     }}
                     className="h-4 w-4 rounded border-neutral-300 text-[#1F1F1F] dark:border-neutral-600"
                   />
@@ -1008,6 +1042,7 @@ export function TaskDetailDrawer() {
                 <div className="space-y-2">
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input
+                      ref={blockerInputRef}
                       type="text"
                       value={blockerReasonDraft}
                       onChange={(e) => {
@@ -1023,8 +1058,10 @@ export function TaskDetailDrawer() {
                       onClick={() => {
                         const res = updateTaskBlocker(task.id, true, blockerReasonDraft);
                         if (!res.ok) {
+                          setBlockerDraftOpen(true);
                           setBlockerError(res.error || 'Alasan hambatan wajib diisi minimal 5 karakter.');
                         } else {
+                          setBlockerDraftOpen(false);
                           setBlockerError('');
                         }
                       }}

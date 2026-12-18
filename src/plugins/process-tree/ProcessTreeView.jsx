@@ -60,7 +60,7 @@ export function ProcessTreeView({ context }) {
   const scale = zoom / 100;
 
   return (
-    <Card className="overflow-hidden p-4 sm:p-5">
+    <Card className="p-4 sm:p-5">
       {/* Toolbar Legend & Kontrol Zoom */}
       <div className="flex flex-col gap-3 border-b border-neutral-200/80 pb-4 lg:flex-row lg:items-center lg:justify-between dark:border-neutral-800">
         <div className="flex flex-wrap items-center gap-2.5" aria-label="Legenda status proses">
@@ -114,12 +114,11 @@ export function ProcessTreeView({ context }) {
       </div>
 
       {/* Kanvas Pohon 4-Stage Horizontal */}
-      <div className="mt-4 overflow-x-auto pb-2">
+      <div className="mt-4 overflow-auto pb-2">
         <div
-          className="origin-top-left transition-transform duration-150"
+          className="min-w-fit transition-all duration-150"
           style={{
-            transform: `scale(${scale})`,
-            width: `${100 / scale}%`,
+            zoom: scale,
           }}
         >
           {/* Root Node Proyek */}
@@ -145,7 +144,7 @@ export function ProcessTreeView({ context }) {
               </div>
 
               <div className="mt-3 space-y-1.5">
-                <ProgressBar value={tree.root.progressPercent} />
+                <ProgressBar percent={tree.root.progressPercent} label="Progres proyek" />
                 <p className="text-[11px] text-neutral-600 dark:text-neutral-400">
                   {tree.root.doneCount} dari {tree.root.totalTasks} tugas selesai
                 </p>

@@ -24,6 +24,7 @@ import {
   canCompleteTask,
   validateBlockerUpdate,
   validateDependencies,
+  validateTaskDueDateAgainstProject,
 } from '../utils/taskGuards.js';
 
 export const STORAGE_KEY = 'selaras_v2_workspace';
@@ -54,6 +55,50 @@ function sanitizeReadNotifMap(rawMap) {
   return clean;
 }
 
+function sanitizeTaskDependencies(tasks) {
+  const validIds = new Set(tasks.map((t) => t.id));
+  const acceptedDepsByTask = new Map(tasks.map((t) => [t.id, []]));
+
+  const canReach = (startId, targetId) => {
+    const visited = new Set();
+    const stack = [startId];
+    while (stack.length > 0) {
+      const currentId = stack.pop();
+      if (currentId === targetId) return true;
+      if (visited.has(currentId)) continue;
+      visited.add(currentId);
+      const nextDeps = acceptedDepsByTask.get(currentId) || [];
+      for (const nextId of nextDeps) {
+        if (!visited.has(nextId)) {
+          stack.push(nextId);
+        }
+      }
+    }
+    return false;
+  };
+
+  return tasks.map((task) => {
+    const rawDeps = Array.isArray(task.dependencies) ? task.dependencies : [];
+    const safeDeps = [];
+    for (const depId of rawDeps) {
+      if (
+        typeof depId !== 'string' ||
+        !depId.trim() ||
+        depId === task.id ||
+        !validIds.has(depId) ||
+        safeDeps.includes(depId)
+      ) {
+        continue;
+      }
+      if (!canReach(depId, task.id)) {
+        safeDeps.push(depId);
+        acceptedDepsByTask.get(task.id).push(depId);
+      }
+    }
+    return { ...task, dependencies: safeDeps };
+  });
+}
+
 function normalizeState(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   if (!Array.isArray(raw.members)) return null;
@@ -65,6 +110,7 @@ function normalizeState(raw) {
       name: m.name,
       title: typeof m.title === 'string' ? m.title : '',
       email: typeof m.email === 'string' ? m.email : '',
+      phone: typeof m.phone === 'string' ? m.phone.trim() : '',
       role: m.role === 'lead' ? 'lead' : 'member',
     }));
 
@@ -88,7 +134,7 @@ function normalizeState(raw) {
         }))
     : [];
 
-  const tasks = Array.isArray(raw.tasks)
+  const rawTasks = Array.isArray(raw.tasks)
     ? raw.tasks
         .filter((t) => t && typeof t === 'object' && typeof t.id === 'string' && t.id.trim() && typeof t.title === 'string' && t.title.trim())
         .map((t) => ({
@@ -124,6 +170,8 @@ function normalizeState(raw) {
           updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : new Date().toISOString(),
         }))
     : [];
+
+  const tasks = sanitizeTaskDependencies(rawTasks);
 
   const activities = Array.isArray(raw.activities)
     ? raw.activities
@@ -249,10 +297,19 @@ function workspaceReducer(state, action) {
 
     case 'DELETE_PROJECT': {
       const { projectId, activity } = action.payload;
+      const deletedTaskIds = new Set(
+        state.tasks.filter((t) => t.projectId === projectId).map((t) => t.id)
+      );
       return {
         ...state,
         projects: state.projects.filter((p) => p.id !== projectId),
-        tasks: state.tasks.filter((t) => t.projectId !== projectId),
+        tasks: state.tasks
+          .filter((t) => t.projectId !== projectId)
+          .map((t) =>
+            Array.isArray(t.dependencies) && t.dependencies.some((depId) => deletedTaskIds.has(depId))
+              ? { ...t, dependencies: t.dependencies.filter((depId) => !deletedTaskIds.has(depId)) }
+              : t
+          ),
         activities: prependActivity(state.activities, activity),
       };
     }
@@ -348,7 +405,13 @@ function workspaceReducer(state, action) {
       const { taskId, activity } = action.payload;
       return {
         ...state,
-        tasks: state.tasks.filter((t) => t.id !== taskId),
+        tasks: state.tasks
+          .filter((t) => t.id !== taskId)
+          .map((t) =>
+            Array.isArray(t.dependencies) && t.dependencies.includes(taskId)
+              ? { ...t, dependencies: t.dependencies.filter((depId) => depId !== taskId) }
+              : t
+          ),
         activities: prependActivity(state.activities, activity),
       };
     }
@@ -790,8 +853,13 @@ export function WorkspaceProvider({ children }) {
       if (!cleanTitle) {
         return { ok: false, error: 'Judul tugas tidak boleh kosong.' };
       }
-      if (!state.projects.some((p) => p.id === projectId)) {
+      const targetProject = state.projects.find((p) => p.id === projectId);
+      if (!targetProject) {
         return { ok: false, error: 'Proyek tidak ditemukan.' };
+      }
+      const deadlineCheck = validateTaskDueDateAgainstProject(dueDate, targetProject.deadline);
+      if (deadlineCheck.isExceeding) {
+        return { ok: false, error: deadlineCheck.message };
       }
       if (!state.members.some((m) => m.id === assigneeId)) {
         return { ok: false, error: 'Penanggung jawab tidak ditemukan.' };
@@ -842,11 +910,34 @@ export function WorkspaceProvider({ children }) {
       if (!cleanTitle) {
         return { ok: false, error: 'Judul tugas tidak boleh kosong.' };
       }
-      if (!state.projects.some((p) => p.id === projectId)) {
+      const targetProject = state.projects.find((p) => p.id === projectId);
+      if (!targetProject) {
         return { ok: false, error: 'Proyek tidak ditemukan.' };
+      }
+      const deadlineCheck = validateTaskDueDateAgainstProject(dueDate, targetProject.deadline);
+      if (deadlineCheck.isExceeding) {
+        return { ok: false, error: deadlineCheck.message };
       }
       if (!state.members.some((m) => m.id === assigneeId)) {
         return { ok: false, error: 'Penanggung jawab tidak ditemukan.' };
+      }
+
+      const updates = {
+        projectId,
+        title: cleanTitle,
+        description: (description || '').trim(),
+        assigneeId,
+        dueDate,
+      };
+      if (
+        projectId !== task.projectId &&
+        Array.isArray(task.dependencies) &&
+        task.dependencies.length > 0
+      ) {
+        const targetProjectTaskIds = new Set(
+          state.tasks.filter((t) => t.projectId === projectId).map((t) => t.id)
+        );
+        updates.dependencies = task.dependencies.filter((depId) => targetProjectTaskIds.has(depId));
       }
 
       const activity = createActivity({
@@ -860,13 +951,7 @@ export function WorkspaceProvider({ children }) {
         type: 'UPDATE_TASK',
         payload: {
           taskId,
-          updates: {
-            projectId,
-            title: cleanTitle,
-            description: (description || '').trim(),
-            assigneeId,
-            dueDate,
-          },
+          updates,
           activity,
         },
       });
@@ -1023,6 +1108,9 @@ export function WorkspaceProvider({ children }) {
         notify(msg, 'warning');
         return { ok: false, error: msg };
       }
+      if (Boolean(blocked) && task.status === 'done') {
+        return { ok: false, error: 'Tugas yang sudah selesai tidak dapat ditandai terhambat.' };
+      }
       const validation = validateBlockerUpdate(blocked, blockerReason);
       if (!validation.valid) {
         return { ok: false, error: validation.error };
@@ -1071,6 +1159,19 @@ export function WorkspaceProvider({ children }) {
       const validation = validateDependencies(taskId, depIds, state.tasks);
       if (!validation.valid) {
         return { ok: false, error: validation.error };
+      }
+      if (task.status === 'done') {
+        const taskMap = new Map(state.tasks.map((t) => [t.id, t]));
+        const hasIncompleteDep = validation.normalizedDependencies.some((depId) => {
+          const depTask = taskMap.get(depId);
+          return depTask && depTask.status !== 'done';
+        });
+        if (hasIncompleteDep) {
+          return {
+            ok: false,
+            error: 'Tugas yang sudah selesai tidak dapat memiliki prasyarat yang belum selesai.',
+          };
+        }
       }
 
       const activity = createActivity({
@@ -1405,19 +1506,30 @@ export function WorkspaceProvider({ children }) {
 
   const importWorkspaceData = useCallback(
     (rawData) => {
+      if (!isLead) return requireLead('memulihkan backup JSON workspace');
       const normalized = normalizeState(rawData);
       if (!normalized) {
         const msg = 'Struktur backup SELARAS tidak lengkap atau tidak dikenali.';
         notify(msg, 'warning');
         return { ok: false, error: msg };
       }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        storageWarnedRef.current = false;
+      } catch {
+        const msg =
+          'Gagal memulihkan backup: penyimpanan browser penuh atau dibatasi.';
+        notify(msg, 'warning');
+        return { ok: false, error: msg };
+      }
+      skipNextPersistRef.current = true;
       setSelectedTaskId(null);
       clearAllAttachmentBlobs();
       dispatch({ type: 'SYNC_FROM_STORAGE', payload: normalized });
       notify('Data workspace berhasil dipulihkan dari backup JSON.', 'success');
       return { ok: true };
     },
-    [notify]
+    [isLead, requireLead, notify]
   );
 
   const toastValue = useMemo(

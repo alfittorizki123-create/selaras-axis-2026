@@ -51,8 +51,14 @@ export function registerPlugin(plugin) {
     id,
     name: typeof plugin.name === 'string' && plugin.name.trim() ? plugin.name.trim() : id,
     enabled: Boolean(plugin.enabled),
-    hooks: plugin.hooks && typeof plugin.hooks === 'object' ? { ...plugin.hooks } : {},
-    slots: plugin.slots && typeof plugin.slots === 'object' ? { ...plugin.slots } : {},
+    hooks:
+      plugin.hooks && typeof plugin.hooks === 'object'
+        ? Object.assign(Object.create(null), plugin.hooks)
+        : Object.create(null),
+    slots:
+      plugin.slots && typeof plugin.slots === 'object'
+        ? Object.assign(Object.create(null), plugin.slots)
+        : Object.create(null),
   };
 
   pluginsById.set(id, record);
@@ -107,20 +113,28 @@ export function getActivePlugins() {
 }
 
 /**
+ * Mengembalikan daftar entri slot ({ pluginId, Component }) milik plugin aktif untuk slotName tertentu.
+ * @param {string} slotName
+ */
+export function getSlotEntriesByName(slotName) {
+  if (typeof slotName !== 'string' || !slotName) return [];
+  const entries = [];
+  for (const plugin of pluginsById.values()) {
+    if (!plugin.enabled || !plugin.slots || !Object.hasOwn(plugin.slots, slotName)) continue;
+    const comp = plugin.slots[slotName];
+    if (comp) {
+      entries.push({ pluginId: plugin.id, Component: comp });
+    }
+  }
+  return entries;
+}
+
+/**
  * Mengembalikan daftar komponen slot milik plugin aktif untuk slotName tertentu.
  * @param {string} slotName
  */
 export function getSlotsByName(slotName) {
-  if (typeof slotName !== 'string' || !slotName) return [];
-  const components = [];
-  for (const plugin of pluginsById.values()) {
-    if (!plugin.enabled) continue;
-    const comp = plugin.slots?.[slotName];
-    if (comp) {
-      components.push(comp);
-    }
-  }
-  return components;
+  return getSlotEntriesByName(slotName).map((entry) => entry.Component);
 }
 
 /**
