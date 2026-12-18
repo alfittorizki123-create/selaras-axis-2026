@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emit, off, on } from '../../src/core/eventBus.js';
 import {
   getActivePlugins,
+  getSlotEntriesByName,
   getSlotsByName,
   registerPlugin,
   togglePlugin,
@@ -104,5 +105,49 @@ describe('Core Plugin System (EventBus & PluginRegistry)', () => {
     emit('task:created', { task: { id: 't-3' } });
     expect(firstHandler).toHaveBeenCalledTimes(0);
     expect(secondHandler).toHaveBeenCalledTimes(1);
+  });
+
+  it('Test Case 4: getSlotsByName dan getSlotEntriesByName aman terhadap kunci Object.prototype', () => {
+    const DummyComp = () => null;
+    registeredIds.add('proto-check');
+    registerPlugin({
+      id: 'proto-check',
+      name: 'Proto Check',
+      enabled: true,
+      slots: {
+        'taskDrawer.actions': DummyComp,
+      },
+    });
+
+    expect(getSlotsByName('toString')).toEqual([]);
+    expect(getSlotsByName('constructor')).toEqual([]);
+    expect(getSlotEntriesByName('toString')).toEqual([]);
+
+    const entries = getSlotEntriesByName('taskDrawer.actions');
+    expect(entries).toEqual([{ pluginId: 'proto-check', Component: DummyComp }]);
+  });
+
+  it('Test Case 5: togglePlugin(id, true) mengaktifkan kembali hook dan slot setelah dimatikan', () => {
+    const spyFn = vi.fn();
+    const DummyComp = () => null;
+
+    registeredIds.add('reenable-plugin');
+    registerPlugin({
+      id: 'reenable-plugin',
+      name: 'Re-enable Plugin',
+      enabled: true,
+      hooks: { 'task:reassigned': spyFn },
+      slots: { 'taskDrawer.actions': DummyComp },
+    });
+
+    togglePlugin('reenable-plugin', false);
+    emit('task:reassigned', { taskId: 't-off' });
+    expect(spyFn).toHaveBeenCalledTimes(0);
+    expect(getSlotsByName('taskDrawer.actions')).toEqual([]);
+
+    togglePlugin('reenable-plugin', true);
+    emit('task:reassigned', { taskId: 't-on' });
+    expect(spyFn).toHaveBeenCalledTimes(1);
+    expect(getSlotsByName('taskDrawer.actions')).toEqual([DummyComp]);
   });
 });

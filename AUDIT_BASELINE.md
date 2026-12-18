@@ -1,7 +1,9 @@
 # AUDIT BASELINE — SELARAS (AXIS 2026)
 
+> **Catatan Historis (Snapshot Pra-v1.0):** Dokumen ini adalah arsip audit read-only awal (**SLICE-00**) sebelum implementasi arsitektur plugin, Process Tree, task guards, JSON backup, dan unit test suite di rilis `v1.0`. Untuk status implementasi dan cakupan pengujian terkini, rujuk [`PROGRESS.md`](./PROGRESS.md), [`README.md`](./README.md), dan direktori [`tests/`](./tests/).
+
 > **Konteks:** Audit read-only (SLICE-00) terhadap codebase `selaras-axis-2026`.
-> **Status `PROGRESS.md`:** `PROGRESS.md: Tidak ditemukan` di root repositori.
+> **Status `PROGRESS.md` saat SLICE-00:** `PROGRESS.md: Tidak ditemukan` di root repositori (kini tersedia di root).
 
 ---
 

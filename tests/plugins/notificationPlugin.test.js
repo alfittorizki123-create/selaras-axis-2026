@@ -52,4 +52,21 @@ describe('Notification Smart Handoff Plugin Logic', () => {
     expect(msg).toContain('[SELARAS]');
     expect(msg).toContain('Menunggu aset');
   });
+
+  it('Test Case 4: mencegah injeksi header/parameter pada alamat email buildMailtoUrl (CWE-74)', () => {
+    const injected = buildMailtoUrl({
+      email: 'raka@selaras.id?bcc=attacker@evil.test',
+      subject: 'Update',
+      body: 'Halo',
+    });
+    expect(injected).toBe('mailto:?subject=Update&body=Halo');
+    expect(injected).not.toContain('bcc=');
+
+    const crlfInjected = buildMailtoUrl({
+      email: 'raka@selaras.id\r\nBcc:evil@test.com',
+      subject: 'Update',
+      body: 'Halo',
+    });
+    expect(crlfInjected).toBe('mailto:?subject=Update&body=Halo');
+  });
 });

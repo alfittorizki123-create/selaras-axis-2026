@@ -92,4 +92,37 @@ describe('Task Guards (Blocker, Dependency & Capacity Soft Guard)', () => {
     expect(noProjectDeadline.isExceeding).toBe(false);
     expect(noProjectDeadline.message).toBeNull();
   });
+
+  it('Test Case 6: mendeteksi circular dependency transitif 3-node (A -> B -> C -> A)', () => {
+    const chainTasks = [
+      { id: 'A', dependencies: ['B'] },
+      { id: 'B', dependencies: ['C'] },
+      { id: 'C', dependencies: [] },
+    ];
+
+    const cyclic = validateDependencies('C', ['A'], chainTasks);
+    expect(cyclic.valid).toBe(false);
+    expect(cyclic.error).toBeTruthy();
+
+    const acyclic = validateDependencies('D', ['A'], chainTasks);
+    expect(acyclic.valid).toBe(true);
+  });
+
+  it('Test Case 7: Capacity Soft Guard memicu warning saat ada tugas overdue dan menghormati excludeTaskId', () => {
+    const referenceDateISO = '2026-12-13';
+    const tasksWithOverdue = [
+      { id: 'o-1', assigneeId: 'm-3', status: 'active', dueDate: '2026-12-10' },
+    ];
+
+    const overdueWarning = evaluateCapacityGuard('m-3', tasksWithOverdue, referenceDateISO);
+    expect(overdueWarning.overdueCount).toBe(1);
+    expect(overdueWarning.isOverloaded).toBe(true);
+    expect(overdueWarning.level).toBe('warning');
+
+    const excludedSelf = evaluateCapacityGuard('m-3', tasksWithOverdue, referenceDateISO, 'o-1');
+    expect(excludedSelf.activeCount).toBe(0);
+    expect(excludedSelf.overdueCount).toBe(0);
+    expect(excludedSelf.isOverloaded).toBe(false);
+    expect(excludedSelf.level).toBe('safe');
+  });
 });

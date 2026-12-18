@@ -89,7 +89,7 @@ npm run preview
 | Coba fitur utama (CRUD proyek/tugas, filter, komentar, reset demo) | Data langsung terbarui, tersimpan di `localStorage`, dan notifikasi toast muncul | Penambahan, penyuntingan, perubahan status, komentar tugas, filter, ekspor Excel (`.xlsx`), dan reset data demo berjalan konsisten | Lulus |
 | Navigasi papan ketik & aksesibilitas | Skip-to-content, focus trap modal/laci, navigasi panah menu pengguna, dan tombol `Escape` berfungsi | Fokus terjaga di dalam modal/drawer, pemulihan fokus saat ditutup berjalan aman, dan navigasi keyboard dapat diikuti | Lulus |
 | Tampilan mobile (mulai `320px`) & mode gelap/terang | Tata letak responsif tanpa overflow horizontal, kontras terbaca, dan cetak tetap terang | Drawer mobile, dropdown pengguna responsif, grafik scrollable, mode gelap/terang, dan gaya cetak berfungsi baik | Lulus |
-| Unit Testing Otomatis (`npm run test`) | Seluruh kontrak logika core & plugin terverifikasi deterministik tanpa error | `16/16` test case lulus di 5 file uji (`pluginSystem`, `processTreePlugin`, `taskGuards`, `workspaceBackup`, `notificationPlugin`) | Lulus |
+| Unit Testing Otomatis (`npm run test`) | Seluruh kontrak logika core & plugin terverifikasi deterministik tanpa error | `26/26` test case lulus di 5 file uji (`pluginSystem`, `processTreePlugin`, `taskGuards`, `workspaceBackup`, `notificationPlugin`) | Lulus |
 
 ## 8. Tautan Karya
 

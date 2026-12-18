@@ -24,7 +24,11 @@ export function NotificationActions({ context }) {
 
   const handleWhatsApp = () => {
     const url = buildWhatsAppUrl(message, assignee?.phone || '');
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const opened = window.open(url, '_blank', 'noopener,noreferrer');
+    if (!opened) {
+      notify('Pop-up WhatsApp diblokir browser. Izinkan pop-up lalu coba lagi.', 'warning');
+      return;
+    }
     notify('Membuka WhatsApp dengan ringkasan tugas siap kirim.', 'info');
   };
 

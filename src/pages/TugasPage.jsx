@@ -168,8 +168,10 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
   const handleStatusChange = (taskId, nextStatus) => {
     const existing = tasks.find((t) => t.id === taskId);
     if (!existing || existing.status === nextStatus || !canManageTask(existing)) return;
-    setTaskStatus(taskId, nextStatus);
-    playSfx(nextStatus === 'done' ? 'complete' : 'tick');
+    const res = setTaskStatus(taskId, nextStatus);
+    if (res?.ok) {
+      playSfx(nextStatus === 'done' ? 'complete' : 'tick');
+    }
   };
 
   const handleQuickAddSubmit = (e) => {
@@ -424,7 +426,6 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <PluginSlot name="kanban.header.actions" context={{ tasks, activeUser }} />
           {isLead && (
             <Button onClick={() => setTaskModalOpen(true)} disabled={projects.length === 0} className="shrink-0">
               <Plus className="h-4 w-4" aria-hidden="true" />
