@@ -39,6 +39,7 @@ export function Modal({
       if (openModalStack[openModalStack.length - 1] !== token) return;
 
       if (e.key === 'Escape') {
+        e.preventDefault();
         e.stopPropagation();
         onCloseRef.current?.();
         return;
@@ -258,6 +259,8 @@ export function ConfirmDialog({
   onConfirm,
   title,
   message,
+  children,
+  cancelLabel = 'Batal',
   confirmLabel = 'Ya, Lanjutkan',
   confirmVariant = 'primary',
   holdToConfirm = confirmVariant === 'danger',
@@ -269,7 +272,10 @@ export function ConfirmDialog({
 
   return (
     <Modal open={open} onClose={onClose} title={title} maxWidth="max-w-md">
-      <p className="text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{message}</p>
+      {message && (
+        <p className="text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{message}</p>
+      )}
+      {children}
       {holdToConfirm && (
         <p className="mt-2.5 text-[11px] text-neutral-500 dark:text-neutral-400">
           Tekan dan tahan tombol konfirmasi selama 1 detik untuk mencegah klik tidak sengaja.
@@ -277,7 +283,7 @@ export function ConfirmDialog({
       )}
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onClose}>
-          Batal
+          {cancelLabel}
         </Button>
         {holdToConfirm ? (
           <HoldToConfirmButton

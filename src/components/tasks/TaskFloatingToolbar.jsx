@@ -100,32 +100,15 @@ export function TaskFloatingToolbar({
           )}
 
           {isLead && hasActive && members.length > 1 && (
-            <div className="relative inline-flex items-center">
-              <ArrowRightLeft
-                className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400"
-                aria-hidden="true"
-              />
-              <select
-                aria-label="Alihkan semua tugas terpilih ke anggota"
-                defaultValue=""
-                onChange={(e) => {
-                  const targetId = e.target.value;
-                  if (!targetId) return;
-                  onBatchReassign(targetId);
-                  e.target.value = '';
-                }}
-                className="!h-9 rounded-xl border border-neutral-200 bg-[#F4F4F4] pl-8 pr-3 text-xs font-medium text-[#1F1F1F] transition hover:bg-neutral-200/80 dark:border-neutral-700 dark:bg-[#242422] dark:text-[#F6F7ED] dark:hover:bg-[#2E2E2B] cursor-pointer"
-              >
-                <option value="" disabled>
-                  Alihkan ke...
-                </option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => onBatchReassign?.()}
+              aria-label="Alihkan semua tugas terpilih ke anggota"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Alihkan...</span>
+            </Button>
           )}
 
           <button

@@ -10,13 +10,14 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, isOverdue, offsetDate } from '../utils/format.js';
-import { getProjectProgress } from '../utils/summary.js';
+import { getProjectDeletionSummary, getProjectProgress } from '../utils/summary.js';
 import {
   Button,
   Card,
   EmptyState,
   ProgressBar,
   ProjectDot,
+  ProjectStatusBadge,
   RoleNoticeBanner,
   getProjectSwatch,
 } from '../components/ui/Primitives.jsx';
@@ -88,6 +89,8 @@ export function ProyekListPage({ onOpenProjectTasks }) {
 
     if (res.ok) {
       closeProjectModal();
+    } else if (res.error) {
+      setProjError(res.error);
     }
   };
 
@@ -249,12 +252,15 @@ export function ProyekListPage({ onOpenProjectTasks }) {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${swatch.pillClass}`}
-                    >
-                      <ProjectDot projectId={proj.id} />
-                      <span>{proj.categoryTag}</span>
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${swatch.pillClass}`}
+                      >
+                        <ProjectDot projectId={proj.id} />
+                        <span>{proj.categoryTag}</span>
+                      </span>
+                      <ProjectStatusBadge isCompleted={prog.isCompleted} />
+                    </div>
 
                     {isLead && (
                       <div className="flex items-center gap-1">
@@ -447,15 +453,46 @@ export function ProyekListPage({ onOpenProjectTasks }) {
         </form>
       </Modal>
 
-      <ConfirmDialog
-        open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => deleteTarget && deleteProject(deleteTarget.id)}
-        title="Hapus Proyek Ini?"
-        message={`Proyek "${deleteTarget?.name || ''}" beserta seluruh tugas di dalamnya akan dihapus permanen.`}
-        confirmLabel="Ya, Hapus Proyek"
-        confirmVariant="danger"
-      />
+      {(() => {
+        const delSummary = deleteTarget
+          ? getProjectDeletionSummary(deleteTarget, tasks)
+          : null;
+        return (
+          <ConfirmDialog
+            open={Boolean(deleteTarget)}
+            onClose={() => setDeleteTarget(null)}
+            onConfirm={() => deleteTarget && deleteProject(deleteTarget.id)}
+            title="Hapus Proyek Secara Permanen?"
+            message={
+              delSummary
+                ? `Proyek "${delSummary.projectName}" akan dihapus permanen beserta seluruh data terkait dan tidak dapat dibatalkan.`
+                : ''
+            }
+            confirmLabel="Ya, Hapus Proyek"
+            confirmVariant="danger"
+            holdToConfirm
+          >
+            {delSummary && (
+              <div className="rounded-xl border border-rose-200/80 bg-[#FFF1F2]/70 p-3 text-xs text-neutral-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-neutral-200">
+                <p className="font-semibold text-[#BE123C] dark:text-rose-300">
+                  Dampak Penghapusan ({delSummary.projectName}):
+                </p>
+                <ul className="mt-1.5 space-y-1 font-mono text-[11px] tabular-nums">
+                  <li>• Total tugas: {delSummary.totalTasks} tugas</li>
+                  <li>
+                    • Rincian status: {delSummary.activeTasks} tugas aktif, {delSummary.doneTasks}{' '}
+                    tugas selesai
+                  </li>
+                  <li>
+                    • Lampiran ikut terhapus: {delSummary.attachmentCount} lampiran (
+                    {delSummary.fileAttachmentCount} file lokal)
+                  </li>
+                </ul>
+              </div>
+            )}
+          </ConfirmDialog>
+        );
+      })()}
     </div>
   );
 }

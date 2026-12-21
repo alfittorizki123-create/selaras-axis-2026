@@ -22,13 +22,22 @@ import { generateId } from '../utils/format.js';
 import { eventBus } from '../core/eventBus.js';
 import {
   canCompleteTask,
+  canReopenTask,
+  canStartTask,
+  getIncompleteSubtasksInfo,
   validateBlockerUpdate,
   validateDependencies,
+  validateProjectDeadlineChange,
   validateTaskDueDateAgainstProject,
 } from '../utils/taskGuards.js';
+import {
+  isValidTaskStatus,
+  migrateTaskStatus,
+  TASK_STATUS,
+} from '../utils/taskStatus.js';
 
 export const STORAGE_KEY = 'selaras_v2_workspace';
-const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 const MAX_ACTIVITIES = 300;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -56,7 +65,7 @@ function sanitizeReadNotifMap(rawMap) {
 }
 
 function sanitizeTaskDependencies(tasks) {
-  const validIds = new Set(tasks.map((t) => t.id));
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
   const acceptedDepsByTask = new Map(tasks.map((t) => [t.id, []]));
 
   const canReach = (startId, targetId) => {
@@ -81,11 +90,11 @@ function sanitizeTaskDependencies(tasks) {
     const rawDeps = Array.isArray(task.dependencies) ? task.dependencies : [];
     const safeDeps = [];
     for (const depId of rawDeps) {
+      const depTask = typeof depId === 'string' ? taskById.get(depId) : null;
       if (
-        typeof depId !== 'string' ||
-        !depId.trim() ||
+        !depTask ||
         depId === task.id ||
-        !validIds.has(depId) ||
+        (task.projectId && depTask.projectId && depTask.projectId !== task.projectId) ||
         safeDeps.includes(depId)
       ) {
         continue;
@@ -99,8 +108,16 @@ function sanitizeTaskDependencies(tasks) {
   });
 }
 
-function normalizeState(raw) {
+export function normalizeState(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (
+    raw.schemaVersion !== undefined &&
+    (!Number.isInteger(raw.schemaVersion) ||
+      raw.schemaVersion < 1 ||
+      raw.schemaVersion > SCHEMA_VERSION)
+  ) {
+    return null;
+  }
   if (!Array.isArray(raw.members)) return null;
 
   const members = raw.members
@@ -142,11 +159,14 @@ function normalizeState(raw) {
           projectId: typeof t.projectId === 'string' ? t.projectId : '',
           title: t.title,
           description: typeof t.description === 'string' ? t.description : '',
-          status: t.status === 'done' ? 'done' : 'active',
+          status: migrateTaskStatus(t),
           assigneeId: typeof t.assigneeId === 'string' ? t.assigneeId : members[0].id,
           dueDate: typeof t.dueDate === 'string' ? t.dueDate : '',
           blocked: Boolean(t.blocked),
           blockerReason: typeof t.blockerReason === 'string' ? t.blockerReason : '',
+          ...(typeof t.startedAt === 'string' && t.startedAt.trim()
+            ? { startedAt: t.startedAt }
+            : {}),
           dependencies: Array.isArray(t.dependencies)
             ? [...new Set(t.dependencies.filter((id) => typeof id === 'string' && id.trim()))]
             : [],
@@ -184,6 +204,7 @@ function normalizeState(raw) {
           projectId: typeof a.projectId === 'string' ? a.projectId : null,
           taskId: typeof a.taskId === 'string' ? a.taskId : null,
           targetMemberId: typeof a.targetMemberId === 'string' ? a.targetMemberId : null,
+          ...(typeof a.kind === 'string' && a.kind.trim() ? { kind: a.kind.trim() } : {}),
           message: a.message,
         }))
     : [];
@@ -237,19 +258,46 @@ function buildFreshSeedState(theme = 'light') {
   });
 }
 
-function loadInitialState() {
+export function loadInitialStateResult(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      const normalized = normalizeState(parsed);
-      if (normalized) return normalized;
-    }
+    raw = storage ? storage.getItem(STORAGE_KEY) : null;
   } catch {
-    // Fallback bersih ke seedData jika penyimpanan lokal tidak terbaca
+    return {
+      state: buildFreshSeedState('light'),
+      migrationFailed: false,
+      migrationError: null,
+    };
   }
 
-  return buildFreshSeedState('light');
+  if (!raw) {
+    return {
+      state: buildFreshSeedState('light'),
+      migrationFailed: false,
+      migrationError: null,
+    };
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    const normalized = normalizeState(parsed);
+    if (normalized) {
+      return {
+        state: normalized,
+        migrationFailed: false,
+        migrationError: null,
+      };
+    }
+  } catch {
+    // Jangan menimpa data lama bila parsing/migrasi gagal
+  }
+
+  return {
+    state: buildFreshSeedState('light'),
+    migrationFailed: true,
+    migrationError:
+      'Data tersimpan tidak dapat dimigrasi otomatis. Data lama di browser tidak ditimpa demi keamanan.',
+  };
 }
 
 function prependActivity(activities, activity) {
@@ -257,7 +305,14 @@ function prependActivity(activities, activity) {
   return [activity, ...activities].slice(0, MAX_ACTIVITIES);
 }
 
-function createActivity({ actorId, projectId = null, taskId = null, targetMemberId = null, message }) {
+function createActivity({
+  actorId,
+  projectId = null,
+  taskId = null,
+  targetMemberId = null,
+  kind = null,
+  message,
+}) {
   return {
     id: generateId('act'),
     timestamp: new Date().toISOString(),
@@ -265,11 +320,12 @@ function createActivity({ actorId, projectId = null, taskId = null, targetMember
     projectId,
     taskId,
     targetMemberId,
+    ...(kind ? { kind } : {}),
     message,
   };
 }
 
-function workspaceReducer(state, action) {
+export function workspaceReducer(state, action) {
   switch (action.type) {
     case 'SWITCH_USER':
       return { ...state, activeUserId: action.memberId };
@@ -430,12 +486,19 @@ function workspaceReducer(state, action) {
 }
 
 export function WorkspaceProvider({ children }) {
-  const [state, dispatch] = useReducer(workspaceReducer, undefined, loadInitialState);
+  const initialLoadRef = useRef(null);
+  if (initialLoadRef.current === null) {
+    initialLoadRef.current = loadInitialStateResult();
+  }
+  const [state, dispatch] = useReducer(workspaceReducer, initialLoadRef.current.state);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [pendingSubtaskCompletion, setPendingSubtaskCompletion] = useState(null);
+  const pendingSubtaskCallbackRef = useRef(null);
   const [toasts, setToasts] = useState([]);
   const toastTimersRef = useRef(new Map());
   const storageWarnedRef = useRef(false);
   const skipNextPersistRef = useRef(false);
+  const persistBlockedRef = useRef(Boolean(initialLoadRef.current.migrationFailed));
 
   const dismissToast = useCallback((id) => {
     const timer = toastTimersRef.current.get(id);
@@ -477,6 +540,15 @@ export function WorkspaceProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (initialLoadRef.current?.migrationFailed && initialLoadRef.current?.migrationError) {
+      notify(initialLoadRef.current.migrationError, 'warning');
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    if (persistBlockedRef.current) {
+      return;
+    }
     if (skipNextPersistRef.current) {
       skipNextPersistRef.current = false;
       return;
@@ -594,6 +666,15 @@ export function WorkspaceProvider({ children }) {
       if (!isLead) return requireLead('mengubah proyek');
       const proj = state.projects.find((p) => p.id === projectId);
       if (!proj) return { ok: false };
+      const deadlineCheck = validateProjectDeadlineChange(projectId, deadline, state.tasks);
+      if (!deadlineCheck.valid) {
+        notify(deadlineCheck.error, 'warning');
+        return {
+          ok: false,
+          error: deadlineCheck.error,
+          conflictingTasks: deadlineCheck.conflictingTasks,
+        };
+      }
       const updates = {
         name: name.trim(),
         categoryTag: (categoryTag || 'Umum').trim(),
@@ -609,7 +690,7 @@ export function WorkspaceProvider({ children }) {
       notify(`Proyek "${updates.name}" berhasil diperbarui.`, 'success');
       return { ok: true };
     },
-    [isLead, requireLead, state.projects, activeUser, notify]
+    [isLead, requireLead, state.projects, state.tasks, activeUser, notify]
   );
 
   const deleteProject = useCallback(
@@ -869,7 +950,7 @@ export function WorkspaceProvider({ children }) {
         projectId,
         title: cleanTitle,
         description: (description || '').trim(),
-        status: 'active',
+        status: TASK_STATUS.TODO,
         assigneeId,
         dueDate,
         blocked: false,
@@ -887,6 +968,7 @@ export function WorkspaceProvider({ children }) {
         projectId,
         taskId: task.id,
         targetMemberId: assigneeId,
+        kind: 'task_assigned',
         message: `${activeUser.name} menambahkan tugas "${task.title}" untuk ${assigneeName}.`,
       });
       dispatch({ type: 'CREATE_TASK', payload: { task, activity } });
@@ -988,19 +1070,53 @@ export function WorkspaceProvider({ children }) {
   );
 
   const setTaskStatus = useCallback(
-    (taskId, nextStatus) => {
-      if (nextStatus !== 'active' && nextStatus !== 'done') return { ok: false };
+    (taskId, rawNextStatus, options = {}) => {
+      const silent = Boolean(options?.silent);
+      const referenceTasks = Array.isArray(options?.referenceTasks) ? options.referenceTasks : state.tasks;
       const task = state.tasks.find((t) => t.id === taskId);
-      if (!task || task.status === nextStatus) return { ok: false };
+      if (!task) return { ok: false };
+
+      let nextStatus = rawNextStatus === 'active' ? TASK_STATUS.IN_PROGRESS : rawNextStatus;
+      if (!isValidTaskStatus(nextStatus)) return { ok: false };
+      if (task.status === TASK_STATUS.DONE && nextStatus !== TASK_STATUS.DONE) {
+        nextStatus = TASK_STATUS.IN_PROGRESS;
+      }
+      if (task.status === nextStatus) return { ok: false };
+
       if (!canManageTask(task)) {
         const msg = 'Hanya Lead atau penanggung jawab tugas ini yang dapat mengubah statusnya.';
-        notify(msg, 'warning');
+        if (!silent) notify(msg, 'warning');
         return { ok: false, error: msg };
       }
-      if (nextStatus === 'done') {
-        const guard = canCompleteTask(task, state.tasks);
+
+      if (task.status === TASK_STATUS.DONE && nextStatus !== TASK_STATUS.DONE) {
+        const reopenGuard = canReopenTask(task.id, referenceTasks);
+        if (!reopenGuard.allowed) {
+          if (!silent) notify(reopenGuard.reason, 'warning');
+          return {
+            ok: false,
+            error: reopenGuard.reason,
+            dependentTaskIds: reopenGuard.dependentTaskIds,
+          };
+        }
+      }
+
+      if (task.status === TASK_STATUS.TODO && nextStatus === TASK_STATUS.IN_PROGRESS) {
+        const startGuard = canStartTask(task, referenceTasks);
+        if (!startGuard.allowed) {
+          if (!silent) notify(startGuard.reason, 'warning');
+          return {
+            ok: false,
+            error: startGuard.reason,
+            blockingTaskIds: startGuard.blockingTaskIds,
+          };
+        }
+      }
+
+      if (nextStatus === TASK_STATUS.DONE) {
+        const guard = canCompleteTask(task, referenceTasks);
         if (!guard.allowed) {
-          notify(guard.reason, 'warning');
+          if (!silent) notify(guard.reason, 'warning');
           return {
             ok: false,
             error: guard.reason,
@@ -1008,20 +1124,33 @@ export function WorkspaceProvider({ children }) {
           };
         }
       }
+
+      const nowIso = new Date().toISOString();
+      const updates = { status: nextStatus };
+      if (nextStatus === TASK_STATUS.IN_PROGRESS && !task.startedAt) {
+        updates.startedAt = nowIso;
+      }
+
+      const activityMessage =
+        nextStatus === TASK_STATUS.DONE
+          ? `${activeUser.name} menyelesaikan tugas "${task.title}".`
+          : task.status === TASK_STATUS.DONE
+            ? `${activeUser.name} membuka kembali tugas "${task.title}" (Sedang Dikerjakan).`
+            : nextStatus === TASK_STATUS.IN_PROGRESS
+              ? `${activeUser.name} mulai mengerjakan tugas "${task.title}".`
+              : `${activeUser.name} mengembalikan "${task.title}" ke Belum Dimulai.`;
+
       const activity = createActivity({
         actorId: activeUser.id,
         projectId: task.projectId,
         taskId: task.id,
-        message:
-          nextStatus === 'done'
-            ? `${activeUser.name} menyelesaikan tugas "${task.title}".`
-            : `${activeUser.name} mengaktifkan kembali tugas "${task.title}".`,
+        message: activityMessage,
       });
       dispatch({
         type: 'UPDATE_TASK',
         payload: {
           taskId,
-          updates: { status: nextStatus },
+          updates,
           activity,
         },
       });
@@ -1032,19 +1161,26 @@ export function WorkspaceProvider({ children }) {
         actorId: activeUser.id,
         timestamp: activity.timestamp,
       });
-      notify(
-        nextStatus === 'done'
-          ? `Tugas "${task.title}" ditandai Selesai.`
-          : `Tugas "${task.title}" kembali Aktif.`,
-        nextStatus === 'done' ? 'success' : 'info'
-      );
+      if (!silent) {
+        notify(
+          nextStatus === TASK_STATUS.DONE
+            ? `Tugas "${task.title}" ditandai Selesai.`
+            : nextStatus === TASK_STATUS.IN_PROGRESS
+              ? task.status === TASK_STATUS.DONE
+                ? `Tugas "${task.title}" dibuka kembali (Sedang Dikerjakan).`
+                : `Tugas "${task.title}" kini Sedang Dikerjakan.`
+              : `Tugas "${task.title}" dikembalikan ke Belum Dimulai.`,
+          nextStatus === TASK_STATUS.DONE ? 'success' : 'info'
+        );
+      }
       return { ok: true };
     },
     [state.tasks, activeUser, canManageTask, notify]
   );
 
   const reassignTask = useCallback(
-    (taskId, newAssigneeId, reason = '') => {
+    (taskId, newAssigneeId, reason = '', options = {}) => {
+      const silent = Boolean(options?.silent);
       if (!isLead) return requireLead('mengalihkan tugas antar anggota');
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task || task.assigneeId === newAssigneeId) return { ok: false };
@@ -1074,6 +1210,7 @@ export function WorkspaceProvider({ children }) {
         projectId: task.projectId,
         taskId: task.id,
         targetMemberId: newAssigneeId,
+        kind: 'task_reassigned',
         message: cleanReason
           ? `${activeUser.name} mengalihkan "${task.title}" dari ${oldName} ke ${newName} — Alasan: ${cleanReason}.`
           : `${activeUser.name} mengalihkan "${task.title}" dari ${oldName} ke ${newName}.`,
@@ -1093,10 +1230,48 @@ export function WorkspaceProvider({ children }) {
         actorId: activeUser.id,
         timestamp: activity.timestamp,
       });
-      notify(`Tugas dialihkan dari ${oldName} ke ${newName}.`, 'info');
+      if (!silent) notify(`Tugas dialihkan dari ${oldName} ke ${newName}.`, 'info');
       return { ok: true };
     },
     [isLead, requireLead, state.tasks, state.members, activeUser, getMemberName, notify]
+  );
+
+  const batchReassignTasks = useCallback(
+    (taskIds = [], newAssigneeId, reason = '') => {
+      if (!isLead) return requireLead('mengalihkan tugas secara massal');
+      const cleanReason = String(reason || '').trim();
+      if (!newAssigneeId || !state.members.some((m) => m.id === newAssigneeId)) {
+        return { ok: false, error: 'Pilih penanggung jawab tujuan yang valid.' };
+      }
+      if (cleanReason.length < 5) {
+        return { ok: false, error: 'Alasan serah terima wajib diisi minimal 5 karakter.' };
+      }
+
+      const uniqueIds = [...new Set(Array.isArray(taskIds) ? taskIds : [])];
+      const eligible = uniqueIds
+        .map((id) => state.tasks.find((t) => t.id === id))
+        .filter((t) => t && t.status !== TASK_STATUS.DONE && t.assigneeId !== newAssigneeId);
+
+      if (eligible.length === 0) {
+        return {
+          ok: false,
+          error: 'Semua tugas aktif terpilih sudah dipegang oleh anggota tujuan.',
+        };
+      }
+
+      const reassignedIds = [];
+      for (const task of eligible) {
+        const res = reassignTask(task.id, newAssigneeId, cleanReason, { silent: true });
+        if (res?.ok) reassignedIds.push(task.id);
+      }
+
+      const targetName = getMemberName(newAssigneeId);
+      if (reassignedIds.length > 0) {
+        notify(`${reassignedIds.length} tugas berhasil dialihkan ke ${targetName}.`, 'info');
+      }
+      return { ok: reassignedIds.length > 0, reassignedIds };
+    },
+    [isLead, requireLead, state.members, state.tasks, reassignTask, getMemberName, notify]
   );
 
   const updateTaskBlocker = useCallback(
@@ -1121,6 +1296,7 @@ export function WorkspaceProvider({ children }) {
         actorId: activeUser.id,
         projectId: task.projectId,
         taskId: task.id,
+        kind: nextBlocked ? 'blocker_reported' : 'blocker_cleared',
         message: nextBlocked
           ? `${activeUser.name} menandai "${task.title}" terhambat: ${validation.normalizedReason}.`
           : `${activeUser.name} menyelesaikan status hambatan pada "${task.title}".`,
@@ -1149,14 +1325,10 @@ export function WorkspaceProvider({ children }) {
 
   const updateTaskDependencies = useCallback(
     (taskId, depIds = []) => {
+      if (!isLead) return requireLead('mengatur prasyarat tugas');
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
-      if (!canManageTask(task)) {
-        const msg = 'Hanya Lead atau penanggung jawab tugas ini yang dapat mengatur prasyarat tugas.';
-        notify(msg, 'warning');
-        return { ok: false, error: msg };
-      }
-      const validation = validateDependencies(taskId, depIds, state.tasks);
+      const validation = validateDependencies(taskId, depIds, state.tasks, task.projectId);
       if (!validation.valid) {
         return { ok: false, error: validation.error };
       }
@@ -1191,7 +1363,7 @@ export function WorkspaceProvider({ children }) {
       notify('Prasyarat tugas diperbarui.', 'info');
       return { ok: true };
     },
-    [state.tasks, activeUser, canManageTask, notify]
+    [isLead, requireLead, state.tasks, activeUser, notify]
   );
 
   const addComment = useCallback(
@@ -1214,6 +1386,7 @@ export function WorkspaceProvider({ children }) {
         projectId: task.projectId,
         taskId: task.id,
         targetMemberId: task.assigneeId,
+        kind: 'task_comment',
         message: `${activeUser.name} menulis komentar pada "${task.title}".`,
       });
       const existingComments = Array.isArray(task.comments) ? task.comments : [];
@@ -1522,6 +1695,7 @@ export function WorkspaceProvider({ children }) {
         notify(msg, 'warning');
         return { ok: false, error: msg };
       }
+      persistBlockedRef.current = false;
       skipNextPersistRef.current = true;
       setSelectedTaskId(null);
       clearAllAttachmentBlobs();
@@ -1531,6 +1705,226 @@ export function WorkspaceProvider({ children }) {
     },
     [isLead, requireLead, notify]
   );
+
+  const requestTaskStatusChange = useCallback(
+    (taskId, rawNextStatus, onSuccess = null) => {
+      const task = state.tasks.find((t) => t.id === taskId);
+      if (!task) return { ok: false };
+
+      let nextStatus = rawNextStatus === 'active' ? TASK_STATUS.IN_PROGRESS : rawNextStatus;
+      if (nextStatus !== TASK_STATUS.DONE) {
+        const res = setTaskStatus(taskId, nextStatus);
+        if (res?.ok) onSuccess?.(res);
+        return res;
+      }
+
+      if (!canManageTask(task)) {
+        return setTaskStatus(taskId, nextStatus);
+      }
+
+      const completeGuard = canCompleteTask(task, state.tasks);
+      if (!completeGuard.allowed) {
+        return setTaskStatus(taskId, nextStatus);
+      }
+
+      const subInfo = getIncompleteSubtasksInfo(task);
+      if (subInfo.hasIncomplete) {
+        pendingSubtaskCallbackRef.current = typeof onSuccess === 'function' ? onSuccess : null;
+        setPendingSubtaskCompletion({
+          mode: 'single',
+          taskIds: [task.id],
+          taskTitle: task.title,
+          remainingCount: subInfo.remainingCount,
+          totalCount: subInfo.totalCount,
+        });
+        return { ok: false, pendingConfirmation: true };
+      }
+
+      const res = setTaskStatus(taskId, nextStatus);
+      if (res?.ok) onSuccess?.(res);
+      return res;
+    },
+    [state.tasks, canManageTask, setTaskStatus]
+  );
+
+  const requestBatchComplete = useCallback(
+    (taskIds = [], onSuccess = null) => {
+      const snapshotTasks = state.tasks;
+      const uniqueIds = [...new Set(Array.isArray(taskIds) ? taskIds : [])];
+      const candidates = uniqueIds
+        .map((id) => snapshotTasks.find((t) => t.id === id))
+        .filter((t) => t && t.status !== TASK_STATUS.DONE);
+
+      if (candidates.length === 0) {
+        return { ok: false, completedIds: [], failedIds: [], pendingIds: [] };
+      }
+
+      const completedIds = [];
+      const failedIds = [];
+      const needsConfirm = [];
+
+      for (const task of candidates) {
+        if (!canManageTask(task)) {
+          failedIds.push(task.id);
+          continue;
+        }
+        const completeGuard = canCompleteTask(task, snapshotTasks);
+        if (!completeGuard.allowed) {
+          failedIds.push(task.id);
+          continue;
+        }
+        const subInfo = getIncompleteSubtasksInfo(task);
+        if (subInfo.hasIncomplete) {
+          needsConfirm.push({ task, subInfo });
+        } else {
+          const res = setTaskStatus(task.id, TASK_STATUS.DONE, {
+            silent: true,
+            referenceTasks: snapshotTasks,
+          });
+          if (res?.ok) completedIds.push(task.id);
+          else failedIds.push(task.id);
+        }
+      }
+
+      const emitBatchSummary = (doneCount, failCount) => {
+        if (doneCount > 0 && failCount > 0) {
+          notify(
+            `${doneCount} tugas berhasil diselesaikan. ${failCount} tugas masih terhambat atau menunggu prasyarat.`,
+            'warning'
+          );
+        } else if (doneCount > 0) {
+          notify(`${doneCount} tugas berhasil diselesaikan.`, 'success');
+        } else if (failCount > 0) {
+          notify(
+            `${failCount} tugas belum dapat diselesaikan karena masih terhambat atau menunggu prasyarat.`,
+            'warning'
+          );
+        }
+      };
+
+      if (needsConfirm.length > 0) {
+        const pendingIds = needsConfirm.map((item) => item.task.id);
+        pendingSubtaskCallbackRef.current = typeof onSuccess === 'function' ? onSuccess : null;
+        if (needsConfirm.length === 1) {
+          const [{ task, subInfo }] = needsConfirm;
+          setPendingSubtaskCompletion({
+            mode: 'single',
+            fromBatch: true,
+            taskIds: pendingIds,
+            taskTitle: task.title,
+            remainingCount: subInfo.remainingCount,
+            totalCount: subInfo.totalCount,
+            priorCompletedIds: completedIds,
+            priorFailedIds: failedIds,
+          });
+        } else {
+          const totalRemaining = needsConfirm.reduce((sum, item) => sum + item.subInfo.remainingCount, 0);
+          const totalSubtasks = needsConfirm.reduce((sum, item) => sum + item.subInfo.totalCount, 0);
+          setPendingSubtaskCompletion({
+            mode: 'batch',
+            fromBatch: true,
+            taskIds: pendingIds,
+            taskCount: needsConfirm.length,
+            remainingCount: totalRemaining,
+            totalCount: totalSubtasks,
+            priorCompletedIds: completedIds,
+            priorFailedIds: failedIds,
+          });
+        }
+        if (completedIds.length > 0) {
+          onSuccess?.({ completedIds, failedIds, pendingIds });
+        }
+        return {
+          ok: completedIds.length > 0,
+          completedIds,
+          failedIds,
+          pendingIds,
+          pendingConfirmation: true,
+        };
+      }
+
+      emitBatchSummary(completedIds.length, failedIds.length);
+      if (completedIds.length > 0) {
+        onSuccess?.({ completedIds, failedIds, pendingIds: [] });
+      }
+      return { ok: completedIds.length > 0, completedIds, failedIds, pendingIds: [] };
+    },
+    [state.tasks, canManageTask, setTaskStatus, notify]
+  );
+
+  const cancelPendingSubtaskCompletion = useCallback(() => {
+    const pending = pendingSubtaskCompletion;
+    pendingSubtaskCallbackRef.current = null;
+    setPendingSubtaskCompletion(null);
+    if (pending?.fromBatch) {
+      const doneCount = pending.priorCompletedIds?.length || 0;
+      const failCount = pending.priorFailedIds?.length || 0;
+      if (doneCount > 0 && failCount > 0) {
+        notify(
+          `${doneCount} tugas berhasil diselesaikan. ${failCount} tugas masih terhambat atau menunggu prasyarat.`,
+          'warning'
+        );
+      } else if (doneCount > 0) {
+        notify(`${doneCount} tugas berhasil diselesaikan.`, 'success');
+      } else if (failCount > 0) {
+        notify(
+          `${failCount} tugas belum dapat diselesaikan karena masih terhambat atau menunggu prasyarat.`,
+          'warning'
+        );
+      }
+    }
+  }, [pendingSubtaskCompletion, notify]);
+
+  const confirmPendingSubtaskCompletion = useCallback(() => {
+    const pending = pendingSubtaskCompletion;
+    const cb = pendingSubtaskCallbackRef.current;
+    pendingSubtaskCallbackRef.current = null;
+    setPendingSubtaskCompletion(null);
+    if (!pending || !Array.isArray(pending.taskIds)) return { ok: false };
+
+    const snapshotTasks = state.tasks;
+    const newlyCompletedIds = [];
+    const newlyFailedIds = [];
+
+    for (const id of pending.taskIds) {
+      const res = setTaskStatus(id, TASK_STATUS.DONE, {
+        silent: Boolean(pending.fromBatch),
+        referenceTasks: snapshotTasks,
+      });
+      if (res?.ok) newlyCompletedIds.push(id);
+      else newlyFailedIds.push(id);
+    }
+
+    const totalCompletedIds = [...(pending.priorCompletedIds || []), ...newlyCompletedIds];
+    const totalFailedIds = [...(pending.priorFailedIds || []), ...newlyFailedIds];
+
+    if (pending.fromBatch) {
+      const doneCount = totalCompletedIds.length;
+      const failCount = totalFailedIds.length;
+      if (doneCount > 0 && failCount > 0) {
+        notify(
+          `${doneCount} tugas berhasil diselesaikan. ${failCount} tugas masih terhambat atau menunggu prasyarat.`,
+          'warning'
+        );
+      } else if (doneCount > 0) {
+        notify(`${doneCount} tugas berhasil diselesaikan.`, 'success');
+      } else if (failCount > 0) {
+        notify(
+          `${failCount} tugas belum dapat diselesaikan karena masih terhambat atau menunggu prasyarat.`,
+          'warning'
+        );
+      }
+    }
+
+    if (newlyCompletedIds.length > 0) {
+      cb?.({ ok: true, completedIds: newlyCompletedIds, failedIds: totalFailedIds });
+    }
+    return {
+      ok: newlyCompletedIds.length > 0,
+      completedIds: totalCompletedIds,
+      failedIds: totalFailedIds,
+    };
+  }, [pendingSubtaskCompletion, state.tasks, setTaskStatus, notify]);
 
   const toastValue = useMemo(
     () => ({
@@ -1566,7 +1960,13 @@ export function WorkspaceProvider({ children }) {
       updateTaskInfo,
       deleteTask,
       setTaskStatus,
+      requestTaskStatusChange,
+      requestBatchComplete,
+      pendingSubtaskCompletion,
+      confirmPendingSubtaskCompletion,
+      cancelPendingSubtaskCompletion,
       reassignTask,
+      batchReassignTasks,
       updateTaskBlocker,
       updateTaskDependencies,
       addComment,
@@ -1605,7 +2005,13 @@ export function WorkspaceProvider({ children }) {
       updateTaskInfo,
       deleteTask,
       setTaskStatus,
+      requestTaskStatusChange,
+      requestBatchComplete,
+      pendingSubtaskCompletion,
+      confirmPendingSubtaskCompletion,
+      cancelPendingSubtaskCompletion,
       reassignTask,
+      batchReassignTasks,
       updateTaskBlocker,
       updateTaskDependencies,
       addComment,

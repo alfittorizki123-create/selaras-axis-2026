@@ -6,6 +6,7 @@ import {
   ChevronRight,
   ListChecks,
   Paperclip,
+  Play,
   Plus,
   RotateCcw,
 } from 'lucide-react';
@@ -16,14 +17,18 @@ import {
   offsetDate,
 } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
+import { getUnmetDependencies } from '../../utils/taskGuards.js';
+import { getNextTaskStatus, TASK_STATUS } from '../../utils/taskStatus.js';
 import {
   Avatar,
+  BlockedBadge,
   Button,
   Card,
   EmptyState,
   OverdueBadge,
   ProjectDot,
   StatusBadge,
+  WaitingPrerequisiteBadge,
 } from '../ui/Primitives.jsx';
 
 const WEEKDAYS_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -58,6 +63,7 @@ function buildMonthGrid(year, monthIndex) {
 
 export function TaskCalendarView({
   tasks,
+  allTasks,
   projects,
   members,
   activeUser,
@@ -356,7 +362,9 @@ export function TaskCalendarView({
               {selectedTasks.map((task) => {
                 const owner = memberMap.get(task.assigneeId);
                 const overdue = isOverdue(task.dueDate, task.status);
-                const isDone = task.status === 'done';
+                const isDone = task.status === TASK_STATUS.DONE;
+                const isTodo = task.status === TASK_STATUS.TODO;
+                const unmetDeps = getUnmetDependencies(task, allTasks || tasks);
 
                 return (
                   <div
@@ -365,6 +373,10 @@ export function TaskCalendarView({
                   >
                     <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                       <StatusBadge status={task.status} />
+                      {!isDone && task.blocked && <BlockedBadge reason={task.blockerReason} />}
+                      {!isDone && unmetDeps.waiting && (
+                        <WaitingPrerequisiteBadge count={unmetDeps.blockingTaskIds.length} />
+                      )}
                       {overdue && <OverdueBadge />}
                     </div>
 
@@ -409,16 +421,23 @@ export function TaskCalendarView({
                         <button
                           type="button"
                           onClick={() => {
-                            const nextStatus = isDone ? 'active' : 'done';
-                            onToggleStatus(task.id, nextStatus);
-                            playSfx(nextStatus === 'done' ? 'complete' : 'tick');
+                            const nextStatus = getNextTaskStatus(task.status);
+                            const res = onToggleStatus(task.id, nextStatus);
+                            if (res?.ok && !res?.pendingConfirmation) {
+                              playSfx(nextStatus === TASK_STATUS.DONE ? 'complete' : 'tick');
+                            }
                           }}
                           className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F6F7ED] cursor-pointer"
                         >
                           {isDone ? (
                             <>
                               <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                              <span>Aktifkan</span>
+                              <span>Buka Kembali</span>
+                            </>
+                          ) : isTodo ? (
+                            <>
+                              <Play className="h-3 w-3" aria-hidden="true" />
+                              <span>Mulai</span>
                             </>
                           ) : (
                             <>

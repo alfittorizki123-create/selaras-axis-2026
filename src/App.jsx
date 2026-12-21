@@ -4,7 +4,7 @@ import { WorkspaceProvider, useWorkspace } from './store/WorkspaceContext.jsx';
 import { AppShell, NAV_ITEMS } from './components/layout/AppShell.jsx';
 import { TaskDetailDrawer } from './components/tasks/TaskDetailDrawer.jsx';
 import { Button } from './components/ui/Primitives.jsx';
-import { Modal } from './components/ui/Modal.jsx';
+import { ConfirmDialog, Modal } from './components/ui/Modal.jsx';
 import { RingkasanPage } from './pages/RingkasanPage.jsx';
 import { runPageTransition } from './utils/viewTransitions.js';
 
@@ -87,8 +87,17 @@ function clearInviteTokenFromUrl() {
 }
 
 function WorkspaceApp() {
-  const { projects, invitations, getMemberName, acceptInvitation, closeTaskDetail, notify } =
-    useWorkspace();
+  const {
+    projects,
+    invitations,
+    getMemberName,
+    acceptInvitation,
+    closeTaskDetail,
+    pendingSubtaskCompletion,
+    confirmPendingSubtaskCompletion,
+    cancelPendingSubtaskCompletion,
+    notify,
+  } = useWorkspace();
 
   const [currentPage, setCurrentPage] = useState(readPageFromHash);
   const [selectedProjectId, setSelectedProjectId] = useState('all');
@@ -340,6 +349,24 @@ function WorkspaceApp() {
       </Modal>
 
       <TaskDetailDrawer />
+
+      <ConfirmDialog
+        open={Boolean(pendingSubtaskCompletion)}
+        onClose={cancelPendingSubtaskCompletion}
+        onConfirm={confirmPendingSubtaskCompletion}
+        title="Sub-tugas belum selesai"
+        message={
+          pendingSubtaskCompletion?.mode === 'batch'
+            ? `Terdapat ${pendingSubtaskCompletion.taskCount} tugas terpilih yang masih memiliki ${pendingSubtaskCompletion.remainingCount} dari ${pendingSubtaskCompletion.totalCount} sub-tugas belum selesai. Apakah Anda tetap ingin menyelesaikan tugas-tugas ini?`
+            : pendingSubtaskCompletion
+              ? `Masih ada ${pendingSubtaskCompletion.remainingCount} dari ${pendingSubtaskCompletion.totalCount} sub-tugas yang belum selesai. Apakah Anda tetap ingin menyelesaikan tugas ini?`
+              : ''
+        }
+        cancelLabel="Kembali Mengerjakan"
+        confirmLabel="Tetap Selesaikan"
+        confirmVariant="primary"
+        holdToConfirm={false}
+      />
     </>
   );
 }

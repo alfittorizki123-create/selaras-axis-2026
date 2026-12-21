@@ -16,6 +16,7 @@ import {
   MessageSquare,
   Paperclip,
   Pencil,
+  Play,
   Plus,
   RotateCcw,
   Send,
@@ -35,15 +36,23 @@ import {
 import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { spawnCompletionBurst } from '../../utils/particleBurst.js';
-import { canCompleteTask, validateTaskDueDateAgainstProject } from '../../utils/taskGuards.js';
+import {
+  canCompleteTask,
+  canStartTask,
+  getUnmetDependencies,
+  validateTaskDueDateAgainstProject,
+} from '../../utils/taskGuards.js';
+import { getTaskStatusLabel, TASK_STATUS } from '../../utils/taskStatus.js';
 import {
   Avatar,
+  BlockedBadge,
   Button,
   OverdueBadge,
   ProgressBar,
   ProjectDot,
   RoleNoticeBanner,
   StatusBadge,
+  WaitingPrerequisiteBadge,
 } from '../ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../ui/Modal.jsx';
 import { PluginSlot } from '../ui/PluginSlot.jsx';
@@ -59,7 +68,7 @@ export function TaskDetailDrawer() {
     canManageTask,
     selectedTaskId,
     closeTaskDetail,
-    setTaskStatus,
+    requestTaskStatusChange,
     updateTaskInfo,
     updateTaskBlocker,
     updateTaskDependencies,
@@ -159,7 +168,9 @@ export function TaskDetailDrawer() {
   };
 
   const overdue = isOverdue(task.dueDate, task.status);
-  const isDone = task.status === 'done';
+  const isDone = task.status === TASK_STATUS.DONE;
+  const isTodo = task.status === TASK_STATUS.TODO;
+  const unmetDeps = getUnmetDependencies(task, tasks);
   const canWork = canManageTask(task);
   const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
   const subtasksDone = subtasks.filter((s) => s.done).length;
@@ -293,10 +304,10 @@ export function TaskDetailDrawer() {
 
   const handleTaskStatusChange = (nextStatus, event = null) => {
     if (!canWork) return;
-    const res = setTaskStatus(task.id, nextStatus);
-    if (res?.ok) {
-      playSfx(nextStatus === 'done' ? 'complete' : 'tick');
-      if (nextStatus === 'done') {
+    const res = requestTaskStatusChange(task.id, nextStatus);
+    if (res?.ok && !res?.pendingConfirmation) {
+      playSfx(nextStatus === TASK_STATUS.DONE ? 'complete' : 'tick');
+      if (nextStatus === TASK_STATUS.DONE) {
         spawnCompletionBurst(event);
       }
     }
@@ -381,6 +392,10 @@ export function TaskDetailDrawer() {
               </span>
             )}
             <StatusBadge status={task.status} />
+            {!isDone && task.blocked && <BlockedBadge reason={task.blockerReason} />}
+            {!isDone && unmetDeps.waiting && (
+              <WaitingPrerequisiteBadge count={unmetDeps.blockingTaskIds.length} />
+            )}
             {overdue ? (
               <OverdueBadge />
             ) : (
@@ -945,15 +960,40 @@ export function TaskDetailDrawer() {
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {isDone ? (
-                <Button size="sm" onClick={() => handleTaskStatusChange('active')}>
+                <Button size="sm" onClick={() => handleTaskStatusChange(TASK_STATUS.IN_PROGRESS)}>
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>Aktifkan Kembali</span>
+                  <span>Buka Kembali</span>
                 </Button>
+              ) : isTodo ? (
+                <>
+                  <Button size="sm" onClick={() => handleTaskStatusChange(TASK_STATUS.IN_PROGRESS)}>
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                    <span>Mulai Kerjakan</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={(e) => handleTaskStatusChange(TASK_STATUS.DONE, e)}
+                  >
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Tandai Selesai</span>
+                  </Button>
+                </>
               ) : (
-                <Button size="sm" onClick={(e) => handleTaskStatusChange('done', e)}>
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>Tandai Selesai</span>
-                </Button>
+                <>
+                  <Button size="sm" onClick={(e) => handleTaskStatusChange(TASK_STATUS.DONE, e)}>
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    <span>Tandai Selesai</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => handleTaskStatusChange(TASK_STATUS.TODO)}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Belum Dimulai</span>
+                  </Button>
+                </>
               )}
 
               {isLead && !isEditing && (
@@ -979,15 +1019,17 @@ export function TaskDetailDrawer() {
             </div>
 
             {!isDone && (() => {
+              const startGuard = isTodo ? canStartTask(task, tasks) : { allowed: true };
               const completeGuard = canCompleteTask(task, tasks);
-              if (completeGuard.allowed) return null;
+              const reason = !startGuard.allowed ? startGuard.reason : !completeGuard.allowed ? completeGuard.reason : '';
+              if (!reason) return null;
               return (
                 <div
                   role="status"
                   className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
                 >
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  <p className="leading-snug">{completeGuard.reason}</p>
+                  <p className="leading-snug">{reason}</p>
                 </div>
               );
             })()}
@@ -1090,9 +1132,16 @@ export function TaskDetailDrawer() {
               )}
 
               <div className="border-t border-neutral-200/70 pt-3 dark:border-neutral-800">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
-                  Prasyarat Proyek yang Harus Selesai Lebih Dulu
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                    Prasyarat Proyek yang Harus Selesai Lebih Dulu
+                  </p>
+                  {!isLead && (
+                    <span className="text-[10.5px] text-neutral-500 dark:text-neutral-400">
+                      Hanya diatur oleh Lead
+                    </span>
+                  )}
+                </div>
                 {(() => {
                   const sameProjectTasks = tasks.filter(
                     (t) => t.projectId === task.projectId && t.id !== task.id
@@ -1112,14 +1161,17 @@ export function TaskDetailDrawer() {
                         return (
                           <label
                             key={candidate.id}
-                            className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-neutral-200/70 bg-white px-2.5 py-1.5 text-xs dark:border-neutral-800 dark:bg-[#191918]"
+                            className={`flex items-center justify-between gap-2 rounded-lg border border-neutral-200/70 bg-white px-2.5 py-1.5 text-xs dark:border-neutral-800 dark:bg-[#191918] ${
+                              isLead ? 'cursor-pointer' : 'cursor-default opacity-85'
+                            }`}
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                disabled={!canWork}
+                                disabled={!isLead}
                                 onChange={(e) => {
+                                  if (!isLead) return;
                                   const nextDeps = e.target.checked
                                     ? [...currentDeps, candidate.id]
                                     : currentDeps.filter((id) => id !== candidate.id);
@@ -1130,7 +1182,7 @@ export function TaskDetailDrawer() {
                                     setDepError('');
                                   }
                                 }}
-                                className="h-3.5 w-3.5 rounded border-neutral-300 dark:border-neutral-600"
+                                className="h-3.5 w-3.5 rounded border-neutral-300 disabled:cursor-not-allowed dark:border-neutral-600"
                               />
                               <span className="truncate font-medium text-[#1F1F1F] dark:text-[#F6F7ED]">
                                 {candidate.title}
@@ -1140,10 +1192,12 @@ export function TaskDetailDrawer() {
                               className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
                                 candidate.status === 'done'
                                   ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
-                                  : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'
+                                  : candidate.status === 'in_progress'
+                                    ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300'
+                                    : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'
                               }`}
                             >
-                              {candidate.status === 'done' ? 'Selesai' : 'Aktif'}
+                              {getTaskStatusLabel(candidate.status)}
                             </span>
                           </label>
                         );

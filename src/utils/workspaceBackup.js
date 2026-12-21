@@ -1,5 +1,5 @@
 export const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 

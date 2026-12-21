@@ -16,6 +16,7 @@ import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isOverdue, offsetDate } from '../utils/format.js';
 import { playSfx } from '../utils/soundFx.js';
 import { getMemberTaskStats } from '../utils/summary.js';
+import { isActiveTaskStatus } from '../utils/taskStatus.js';
 import {
   Avatar,
   Button,
@@ -171,7 +172,7 @@ export function AnggotaTimPage() {
   }, [activities, tasks, last7Days]);
 
   const totalActive = useMemo(
-    () => tasks.filter((t) => t.status === 'active').length,
+    () => tasks.filter((t) => isActiveTaskStatus(t.status)).length,
     [tasks]
   );
 
@@ -930,6 +931,10 @@ export function AnggotaTimPage() {
               {formError}
             </p>
           )}
+
+          <p className="rounded-xl border border-neutral-200/80 bg-[#F6F7ED]/80 px-3 py-2 text-[11px] leading-relaxed text-neutral-600 dark:border-neutral-800 dark:bg-[#22221E] dark:text-neutral-300">
+            Mode simulasi lokal: undangan tersimpan di browser ini dan dapat langsung diuji lewat tombol Terima Undangan atau salin tautan.
+          </p>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={closeInviteModal}>

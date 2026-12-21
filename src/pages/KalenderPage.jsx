@@ -7,8 +7,16 @@ import { TaskCalendarView } from '../components/tasks/TaskCalendarView.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
 
 export function KalenderPage() {
-  const { projects, members, tasks, activeUser, isLead, canManageTask, openTaskDetail, setTaskStatus } =
-    useWorkspace();
+  const {
+    projects,
+    members,
+    tasks,
+    activeUser,
+    isLead,
+    canManageTask,
+    openTaskDetail,
+    requestTaskStatusChange,
+  } = useWorkspace();
 
   const [filterProject, setFilterProject] = useState('all');
   const [filterAssignee, setFilterAssignee] = useState('all');
@@ -188,6 +196,7 @@ export function KalenderPage() {
 
       <TaskCalendarView
         tasks={filteredTasks}
+        allTasks={tasks}
         projects={projects}
         members={members}
         activeUser={activeUser}
@@ -196,7 +205,7 @@ export function KalenderPage() {
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         onOpenTaskDetail={openTaskDetail}
-        onToggleStatus={setTaskStatus}
+        onToggleStatus={requestTaskStatusChange}
         onCreateTaskForDate={(isoDate) => openNewTaskModal(isoDate)}
       />
 

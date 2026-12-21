@@ -1,3 +1,5 @@
+import { getTaskStatusLabel } from '../../utils/taskStatus.js';
+
 /**
  * Menentukan apakah sebuah event termasuk High-Signal Event yang layak memicu notifikasi handoff.
  * @param {string} eventName
@@ -29,7 +31,7 @@ export function isHighSignalEvent(eventName, payload) {
  */
 export function buildNotificationMessage({ task, projectName = '', assigneeName = '' }) {
   const safeTask = task && typeof task === 'object' ? task : {};
-  const statusLabel = safeTask.status === 'done' ? 'Selesai' : 'Aktif';
+  const statusLabel = getTaskStatusLabel(safeTask.status);
   const lines = [
     `[SELARAS] Pembaruan Tugas`,
     `Proyek: ${projectName || '-'}`,

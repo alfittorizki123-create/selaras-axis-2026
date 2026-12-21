@@ -1,5 +1,6 @@
 import { formatDateID, isDueSoon, isOverdue, offsetDate } from './format.js';
 import { buildTeamSummary, getMemberTaskStats } from './summary.js';
+import { getTaskStatusLabel } from './taskStatus.js';
 
 const encoder = new TextEncoder();
 
@@ -247,19 +248,28 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
     24
   );
   const summaryRows = [
-    ['Cakupan Proyek', summary.stats.projectCount, 'Jumlah proyek dalam laporan'],
+    [
+      'Cakupan Proyek',
+      summary.stats.projectCount,
+      summary.stats.completedProjectCount > 0
+        ? `${summary.stats.activeProjectCount} aktif, ${summary.stats.completedProjectCount} selesai`
+        : 'Jumlah proyek dalam laporan',
+    ],
     ['Total Tugas', summary.stats.total, 'Seluruh tugas tercatat pada cakupan ini'],
     ['Tugas Selesai', `${summary.stats.done} (${summary.stats.percent}%)`, 'Persentase penyelesaian saat ini'],
-    ['Tugas Aktif', summary.stats.active, 'Sedang dikerjakan oleh anggota tim'],
+    ['Tugas Aktif', summary.stats.active, 'Belum dimulai & sedang dikerjakan'],
+    ['Tugas Terhambat', summary.stats.blockedCount, summary.stats.blockedCount > 0 ? 'Membutuhkan tindak lanjut Lead' : 'Tidak ada hambatan aktif'],
     ['Lewat Tenggat', summary.stats.overdueCount, summary.stats.overdueCount > 0 ? 'Perlu segera ditindaklanjuti' : 'Semua tenggat aman'],
   ];
   summaryRows.forEach(([label, val, note], idx) => {
     const striped = idx % 2 === 1;
-    const isOverdueRow = label === 'Lewat Tenggat' && summary.stats.overdueCount > 0;
+    const isAlertRow =
+      (label === 'Lewat Tenggat' && summary.stats.overdueCount > 0) ||
+      (label === 'Tugas Terhambat' && summary.stats.blockedCount > 0);
     pushRow(
       [
         { value: label, style: striped ? 7 : 5 },
-        { value: val, style: isOverdueRow ? 9 : striped ? 8 : 6 },
+        { value: val, style: isAlertRow ? 9 : striped ? 8 : 6 },
         { value: note, style: striped ? 7 : 5 },
       ],
       22
@@ -279,6 +289,7 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
       { value: 'Proyek', style: 4 },
       { value: 'Penanggung Jawab', style: 4 },
       { value: 'Status', style: 4 },
+      { value: 'Hambatan', style: 4 },
       { value: 'Sub-tugas', style: 4 },
       { value: 'Tenggat', style: 4 },
       { value: 'Keterangan Tenggat', style: 4 },
@@ -323,10 +334,15 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
 
       const attachmentCount = Array.isArray(task.attachments) ? task.attachments.length : 0;
       const commentCount = Array.isArray(task.comments) ? task.comments.length : 0;
+      const isBlockedActive = task.status !== 'done' && task.blocked === true;
+      const blockerText = isBlockedActive
+        ? `Terhambat: ${(task.blockerReason || '').trim() || 'Perlu koordinasi'}`
+        : '-';
+      const blockerStyle = isBlockedActive ? 9 : centerStyle;
       const descText = (task.description || '').trim() || '-';
       const estLines = Math.max(
         1,
-        Math.ceil(Math.max(String(task.title ?? '').length / 32, descText.length / 38))
+        Math.ceil(Math.max(String(task.title ?? '').length / 32, descText.length / 38, blockerText.length / 26))
       );
       const rowHeight = Math.min(68, Math.max(24, estLines * 15 + 6));
       const excelDueDate = isoDateToExcelSerial(task.dueDate);
@@ -338,7 +354,8 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
           { value: descText, style: leftStyle },
           { value: proj?.name || '-', style: leftStyle },
           { value: owner ? `${owner.name} (${owner.title})` : '-', style: leftStyle },
-          { value: task.status === 'done' ? 'Selesai' : 'Aktif', style: statusStyle },
+          { value: getTaskStatusLabel(task.status), style: statusStyle },
+          { value: blockerText, style: blockerStyle },
           { value: subSummary, style: centerStyle },
           excelDueDate !== null
             ? { value: excelDueDate, style: dateStyle }
@@ -390,7 +407,7 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
   });
 
   // Lebar kolom proporsional agar seluruh teks langsung rapi tanpa terpotong di Excel
-  const colWidths = [8, 34, 38, 28, 28, 12, 18, 15, 19, 11, 11];
+  const colWidths = [8, 34, 38, 28, 28, 16, 28, 18, 15, 19, 11, 11];
   const colsXml = colWidths
     .map((w, idx) => `<col min="${idx + 1}" max="${idx + 1}" width="${w}" customWidth="1"/>`)
     .join('');
@@ -398,12 +415,12 @@ function buildSheetXml({ projects, members, tasks, selectedProjectId = 'all' }) 
   const lastRowNum = Math.max(1, rowNum - 1);
   const autoFilterXml =
     scopedTasks.length > 0
-      ? `\n  <autoFilter ref="A${taskHeaderRowNum}:K${lastTaskRowNum}"/>`
+      ? `\n  <autoFilter ref="A${taskHeaderRowNum}:L${lastTaskRowNum}"/>`
       : '';
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-  <dimension ref="A1:K${lastRowNum}"/>
+  <dimension ref="A1:L${lastRowNum}"/>
   <sheetViews>
     <sheetView workbookViewId="0"/>
   </sheetViews>

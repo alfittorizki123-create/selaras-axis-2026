@@ -64,13 +64,13 @@ const DETAILED_GUIDES = [
     ctaLabel: 'Buka Semua Tugas',
     Icon: ListTodo,
     summary:
-      'Membuat tugas, memindahkan status Aktif ↔ Selesai, mencentang langkah sub-tugas, dan berdiskusi lewat komentar.',
+      'Membuat tugas, memindahkan 3 status (Belum Dimulai → Sedang Dikerjakan → Selesai), memantau Peta Proses dependensi, mencentang sub-tugas, dan berdiskusi.',
     steps: [
-      'Klik tombol "Tugas Baru", isi Judul Tugas, pilih Proyek tujuan, atur Tenggat Waktu, pilih Penanggung Jawab, dan tambahkan deskripsi jika perlu.',
-      'Gunakan bar filter untuk menyaring tugas berdasarkan kata kunci (bisa tekan tombol "/" di keyboard), Proyek, tombol "Tugas Saya", Anggota, atau status Tenggat ("Lewat Tenggat" / "Tenggat Dekat ≤ 3 hari").',
-      'Pilih mode tampilan "Papan" (2 kolom: Aktif dan Selesai) atau "Daftar" (tabel). Pindahkan status tugas dengan menyeret kartu antar kolom atau menekan tombol "Selesai" / "Aktifkan".',
+      'Klik tombol "Tugas Baru" (atau gunakan Quick-Add di kolom Belum Dimulai dengan memilih proyek tujuan terlebih dahulu), isi judul, tenggat, dan penanggung jawab.',
+      'Gunakan bar filter untuk menyaring tugas berdasarkan kata kunci (tekan "/" di keyboard), Proyek, tombol "Tugas Saya", Anggota, atau status Tenggat.',
+      'Pilih mode "Kanban" (3 kolom: Belum Dimulai, Sedang Dikerjakan, Selesai), "Daftar" (tabel), atau "Peta Proses" (graf ketergantungan berarah berbasis prasyarat nyata).',
       'Klik judul tugas mana saja untuk membuka Panel Detail Tugas di sisi kanan layar.',
-      'Di dalam Detail Tugas, Anda dapat menambah/mencentang/menghapus "Langkah Sub-tugas" (progres X/Y langkah otomatis terlihat di kartu), mengedit info tugas, mengirim "Komentar Tim", atau mengalihkan penanggung jawab.',
+      'Di dalam Detail Tugas, Anda dapat mengelola sub-tugas, mengunggah lampiran, melaporkan hambatan (notifikasi otomatis ke Lead), mengatur prasyarat (khusus Lead), atau berdiskusi di komentar.',
     ],
   },
   {
@@ -174,9 +174,9 @@ const HEADER_CONTROLS = [
 const FAQ_ITEMS = [
   {
     id: 'faq-status',
-    question: 'Mengapa status tugas hanya Aktif dan Selesai?',
+    question: 'Bagaimana pembagian 3 status tugas dan indikator kondisinya?',
     answer:
-      'Pendekatan 2 status menjaga papan kerja tetap ringkas dan cepat dipahami oleh seluruh tim tanpa memusingkan terlalu banyak kolom. Progres bertahap selama tugas masih Aktif dipantau lewat Checklist Sub-tugas (X/Y langkah) di detail tugas.',
+      'Setiap tugas memiliki 3 status utama: Belum Dimulai, Sedang Dikerjakan, dan Selesai. Kondisi khusus seperti Terhambat, Menunggu Prasyarat, dan Lewat Tenggat ditampilkan sebagai indikator terpisah agar prioritas dan kendala langsung terlihat tanpa membingungkan alur status.',
   },
   {
     id: 'faq-kolab',
@@ -192,9 +192,9 @@ const FAQ_ITEMS = [
   },
   {
     id: 'faq-storage',
-    question: 'Di mana data disimpan dan apakah aman jika halaman di-refresh?',
+    question: 'Bagaimana cara kerja Mode Demo Lokal dan penyimpanan browser?',
     answer:
-      'Seluruh data workspace tersimpan otomatis di penyimpanan lokal browser (localStorage), sehingga perubahan tetap bertahan setelah di-refresh. Jika ingin memulai ulang dengan contoh awal, cukup klik Reset Data Demo di bagian bawah sidebar.',
+      'SELARAS berjalan sepenuhnya di sisi browser (frontend-only) menggunakan localStorage untuk data ruang kerja dan IndexedDB untuk lampiran file unggahan. Pergantian akun di pojok kanan atas adalah simulasi peran Lead/Anggota secara lokal tanpa server. Gunakan Ekspor/Impor JSON untuk mencadangkan struktur data, atau Reset Data Demo untuk kembali ke data contoh awal.',
   },
 ];
 

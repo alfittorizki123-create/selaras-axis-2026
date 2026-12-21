@@ -1,7 +1,18 @@
 import { isValidElement, useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { CalendarClock, CheckCircle2, Circle, Info, ShieldCheck, User } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Info,
+  Link2,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { getInitials } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
+import { getTaskStatusLabel, TASK_STATUS } from '../../utils/taskStatus.js';
 
 const BUTTON_VARIANTS = {
   primary:
@@ -69,16 +80,65 @@ export function Card({
 }
 
 export function StatusBadge({ status }) {
-  const isDone = status === 'done';
-  const Icon = isDone ? CheckCircle2 : Circle;
+  const isDone = status === TASK_STATUS.DONE;
+  const isInProgress = status === TASK_STATUS.IN_PROGRESS;
+  const Icon = isDone ? CheckCircle2 : isInProgress ? Clock : Circle;
   const cls = isDone
     ? 'bg-[#F0FDF4] text-[#15803D] dark:bg-emerald-950/50 dark:text-emerald-300'
-    : 'bg-[#F4F4F4] text-neutral-700 dark:bg-[#242422] dark:text-neutral-200';
+    : isInProgress
+      ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
+      : 'bg-[#F4F4F4] text-neutral-700 dark:bg-[#242422] dark:text-neutral-200';
 
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{isDone ? 'Selesai' : 'Aktif'}</span>
+      <span>{getTaskStatusLabel(status)}</span>
+    </span>
+  );
+}
+
+export function BlockedBadge({ reason = '', inverted = false }) {
+  return (
+    <span
+      title={reason || 'Tugas sedang terhambat'}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        inverted
+          ? 'bg-amber-400/20 text-amber-200'
+          : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-950/60 dark:text-amber-200 dark:ring-amber-800/60'
+      }`}
+    >
+      <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>Terhambat</span>
+    </span>
+  );
+}
+
+export function WaitingPrerequisiteBadge({ count = 0, inverted = false }) {
+  const label = count > 1 ? `Menunggu ${count} Prasyarat` : 'Menunggu Prasyarat';
+  return (
+    <span
+      title={label}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        inverted
+          ? 'bg-indigo-400/20 text-indigo-200'
+          : 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-200 dark:ring-indigo-800/60'
+      }`}
+    >
+      <Link2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+    </span>
+  );
+}
+
+export function ProjectStatusBadge({ isCompleted = false }) {
+  const Icon = isCompleted ? CheckCircle2 : Clock;
+  const cls = isCompleted
+    ? 'bg-[#F0FDF4] text-[#15803D] ring-1 ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/60'
+    : 'bg-[#F4F4F4] text-neutral-700 dark:bg-[#242422] dark:text-neutral-200';
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${cls}`}>
+      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{isCompleted ? 'Selesai' : 'Aktif'}</span>
     </span>
   );
 }
@@ -115,7 +175,13 @@ export function Avatar({
   className = '',
 }) {
   const sizeClass =
-    size === 'sm' ? 'h-7 w-7 text-[11px]' : size === 'lg' ? 'h-11 w-11 text-sm' : 'h-9 w-9 text-xs';
+    size === 'xs'
+      ? 'h-5 w-5 text-[10px]'
+      : size === 'sm'
+        ? 'h-7 w-7 text-[11px]'
+        : size === 'lg'
+          ? 'h-11 w-11 text-sm'
+          : 'h-9 w-9 text-xs';
   const colorClass = highlight
     ? 'bg-[#1F1F1F] text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
     : 'bg-[#ECECE8] text-[#1F1F1F] dark:bg-[#2A2A28] dark:text-[#F4F4F0]';

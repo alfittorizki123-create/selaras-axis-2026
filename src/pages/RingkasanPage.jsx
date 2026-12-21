@@ -1,24 +1,32 @@
 import { useMemo } from 'react';
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
   CalendarClock,
   CheckCircle2,
   ListChecks,
   ListTodo,
   Paperclip,
+  Play,
 } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isOverdue } from '../utils/format.js';
-import { getMemberTaskStats } from '../utils/summary.js';
+import { getMemberTaskStats, getProjectProgress } from '../utils/summary.js';
+import { getUnmetDependencies } from '../utils/taskGuards.js';
+import { getNextTaskStatus, isActiveTaskStatus, TASK_STATUS } from '../utils/taskStatus.js';
 import { useCountUpRef } from '../hooks/useCountUpRef.js';
 import {
+  BlockedBadge,
   Button,
   Card,
   EmptyState,
   OverdueBadge,
   ProjectDot,
+  ProjectStatusBadge,
   RoleBadge,
+  StatusBadge,
+  WaitingPrerequisiteBadge,
 } from '../components/ui/Primitives.jsx';
 import {
   ActiveTaskBarChart,
@@ -35,22 +43,34 @@ export function RingkasanPage({ onNavigate }) {
     activeUser,
     isLead,
     openTaskDetail,
-    setTaskStatus,
+    requestTaskStatusChange,
   } = useWorkspace();
 
   const stats = useMemo(() => {
     const total = tasks.length;
-    const done = tasks.filter((t) => t.status === 'done').length;
-    const active = tasks.filter((t) => t.status === 'active');
+    const done = tasks.filter((t) => t.status === TASK_STATUS.DONE).length;
+    const active = tasks.filter((t) => isActiveTaskStatus(t.status));
     const overdue = active.filter((t) => isOverdue(t.dueDate, t.status));
+    const blocked = active.filter((t) => t.blocked === true);
     const percent = total === 0 ? 0 : Math.round((done / total) * 100);
-    return { total, done, active, overdue, percent };
+    return { total, done, active, overdue, blocked, percent };
   }, [tasks]);
+
+  const projectSummary = useMemo(() => {
+    let activeCount = 0;
+    let completedCount = 0;
+    for (const p of projects) {
+      const prog = getProjectProgress(p.id, tasks);
+      if (prog.isCompleted) completedCount += 1;
+      else activeCount += 1;
+    }
+    return { activeCount, completedCount };
+  }, [projects, tasks]);
 
   const myTasksStats = useMemo(() => {
     const mine = tasks.filter((t) => t.assigneeId === activeUser?.id);
     const active = mine
-      .filter((t) => t.status === 'active')
+      .filter((t) => isActiveTaskStatus(t.status))
       .sort((a, b) => {
         const aOver = isOverdue(a.dueDate, a.status) ? 0 : 1;
         const bOver = isOverdue(b.dueDate, b.status) ? 0 : 1;
@@ -58,7 +78,7 @@ export function RingkasanPage({ onNavigate }) {
         return String(a.dueDate || '').localeCompare(String(b.dueDate || ''));
       });
     const overdue = active.filter((t) => isOverdue(t.dueDate, t.status));
-    const doneCount = mine.filter((t) => t.status === 'done').length;
+    const doneCount = mine.filter((t) => t.status === TASK_STATUS.DONE).length;
     const total = mine.length;
     const percent = total === 0 ? 0 : Math.round((doneCount / total) * 100);
     return { active, overdue, doneCount, total, percent };
@@ -247,7 +267,7 @@ export function RingkasanPage({ onNavigate }) {
                         className="flex flex-col gap-2.5 rounded-xl border border-neutral-200/80 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800 dark:bg-[#191918]"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => openTaskDetail(task.id)}
@@ -255,6 +275,13 @@ export function RingkasanPage({ onNavigate }) {
                             >
                               {task.title}
                             </button>
+                            <StatusBadge status={task.status} />
+                            {task.blocked && <BlockedBadge reason={task.blockerReason} />}
+                            {getUnmetDependencies(task, tasks).waiting && (
+                              <WaitingPrerequisiteBadge
+                                count={getUnmetDependencies(task, tasks).blockingTaskIds.length}
+                              />
+                            )}
                             {overdue && <OverdueBadge />}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-neutral-600 dark:text-neutral-400">
@@ -294,10 +321,21 @@ export function RingkasanPage({ onNavigate }) {
                           </Button>
                           <Button
                             size="sm"
-                            onClick={() => setTaskStatus(task.id, 'done')}
+                            onClick={() =>
+                              requestTaskStatusChange(task.id, getNextTaskStatus(task.status))
+                            }
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Selesai</span>
+                            {task.status === TASK_STATUS.TODO ? (
+                              <>
+                                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Mulai</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Selesai</span>
+                              </>
+                            )}
                           </Button>
                         </div>
                       </div>
@@ -353,7 +391,10 @@ export function RingkasanPage({ onNavigate }) {
                 onClick={() => onNavigate('proyek')}
                 className="font-medium tabular-nums hover:text-[#1F1F1F] hover:underline dark:hover:text-[#F6F7ED] cursor-pointer"
               >
-                {projects.length} proyek aktif
+                {projectSummary.activeCount} proyek aktif
+                {projectSummary.completedCount > 0
+                  ? ` · ${projectSummary.completedCount} selesai`
+                  : ''}
               </button>
               <span>Total {stats.total} tugas</span>
             </div>
@@ -440,6 +481,44 @@ export function RingkasanPage({ onNavigate }) {
           </div>
         </div>
       </section>
+
+      {/* Pita Hambatan Aktif (jika ada) */}
+      {stats.blocked.length > 0 && (
+        <Card className="border-amber-300/80 bg-amber-50/40 p-4 sm:p-5 dark:border-amber-800/70 dark:bg-amber-950/20">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <span className="tabular-nums">Tugas Terhambat ({stats.blocked.length})</span>
+            </h3>
+            <span className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
+              Klik tugas untuk meninjau kendala atau mengalihkan penanggung jawab
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {stats.blocked.map((task) => (
+              <button
+                key={task.id}
+                type="button"
+                onClick={() => openTaskDetail(task.id)}
+                className="flex flex-col gap-1 rounded-xl border border-amber-200/90 bg-white/90 p-3 text-left transition hover:border-amber-400 dark:border-amber-900/60 dark:bg-[#191918] cursor-pointer"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                    {task.title}
+                  </span>
+                  <BlockedBadge reason={task.blockerReason} />
+                </div>
+                <p className="line-clamp-1 text-[11px] text-amber-900 dark:text-amber-200">
+                  Kendala: {task.blockerReason || 'Dilaporkan terhambat'}
+                </p>
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {getProjectName(task.projectId)} · {getMemberName(task.assigneeId)}
+                </p>
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Baris 2: Tugas Lewat Tenggat + Tugas Saya */}
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
@@ -552,7 +631,11 @@ export function RingkasanPage({ onNavigate }) {
                           <span className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                             {task.title}
                           </span>
-                          {overdue && <OverdueBadge />}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge status={task.status} />
+                            {task.blocked && <BlockedBadge reason={task.blockerReason} />}
+                            {overdue && <OverdueBadge />}
+                          </div>
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
                           <span className="inline-flex items-center gap-1.5">
@@ -579,10 +662,7 @@ export function RingkasanPage({ onNavigate }) {
             ) : (
               <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {projects.map((proj) => {
-                  const projTasks = tasks.filter((t) => t.projectId === proj.id);
-                  const projDone = projTasks.filter((t) => t.status === 'done').length;
-                  const pct =
-                    projTasks.length === 0 ? 0 : Math.round((projDone / projTasks.length) * 100);
+                  const prog = getProjectProgress(proj.id, tasks);
                   return (
                     <button
                       key={proj.id}
@@ -591,10 +671,13 @@ export function RingkasanPage({ onNavigate }) {
                       className="flex w-full items-center justify-between gap-3 px-2 py-3 text-left transition-colors first:pt-1.5 last:pb-1.5 hover:bg-[#F4F4F4]/70 dark:hover:bg-[#242422] cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <ProjectDot projectId={proj.id} />
-                          <span className="truncate">{proj.name}</span>
-                        </p>
+                          <span className="truncate text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                            {proj.name}
+                          </span>
+                          <ProjectStatusBadge isCompleted={prog.isCompleted} />
+                        </div>
                         <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
                           {proj.categoryTag} · Tenggat{' '}
                           <span className="font-mono tabular-nums">
@@ -603,7 +686,7 @@ export function RingkasanPage({ onNavigate }) {
                         </p>
                       </div>
                       <span className="shrink-0 rounded-full bg-[#F6F7ED] px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
-                        {projDone}/{projTasks.length} ({pct}%)
+                        {prog.done}/{prog.total} ({prog.percent}%)
                       </span>
                     </button>
                   );

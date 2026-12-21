@@ -1,15 +1,21 @@
 import { formatDateID, isDueSoon, isOverdue, offsetDate } from './format.js';
+import {
+  getTaskStatusLabel,
+  isActiveTaskStatus,
+  STATUS_META,
+  STATUS_ORDER,
+  TASK_STATUS,
+} from './taskStatus.js';
 
-export const STATUS_META = {
-  active: { id: 'active', label: 'Aktif' },
-  done: { id: 'done', label: 'Selesai' },
-};
-
-export const STATUS_ORDER = ['active', 'done'];
+export { STATUS_META, STATUS_ORDER };
 
 export function getMemberTaskStats(memberId, tasks) {
-  const activeTasks = tasks.filter((t) => t.assigneeId === memberId && t.status === 'active');
-  const doneTasks = tasks.filter((t) => t.assigneeId === memberId && t.status === 'done');
+  const activeTasks = tasks.filter(
+    (t) => t.assigneeId === memberId && isActiveTaskStatus(t.status)
+  );
+  const doneTasks = tasks.filter(
+    (t) => t.assigneeId === memberId && t.status === TASK_STATUS.DONE
+  );
   const overdueTasks = activeTasks.filter((t) => isOverdue(t.dueDate, t.status));
 
   return {
@@ -23,10 +29,40 @@ export function getMemberTaskStats(memberId, tasks) {
 export function getProjectProgress(projectId, tasks) {
   const scoped = tasks.filter((t) => t.projectId === projectId);
   const total = scoped.length;
-  const done = scoped.filter((t) => t.status === 'done').length;
+  const done = scoped.filter((t) => t.status === TASK_STATUS.DONE).length;
   const active = total - done;
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
-  return { total, done, active, percent };
+  const isCompleted = total > 0 && done === total;
+  const status = isCompleted ? 'completed' : 'active';
+  const statusLabel = isCompleted ? 'Selesai' : 'Aktif';
+  return { total, done, active, percent, isCompleted, status, statusLabel };
+}
+
+/**
+ * Menghitung ringkasan dampak penghapusan proyek secara dinamis (QA-009).
+ */
+export function getProjectDeletionSummary(project, tasks = []) {
+  const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const scoped = project?.id ? safeTasks.filter((t) => t.projectId === project.id) : [];
+  const totalTasks = scoped.length;
+  const doneTasks = scoped.filter((t) => t.status === TASK_STATUS.DONE).length;
+  const activeTasks = scoped.filter((t) => isActiveTaskStatus(t.status)).length;
+  let attachmentCount = 0;
+  let fileAttachmentCount = 0;
+  scoped.forEach((task) => {
+    const atts = Array.isArray(task.attachments) ? task.attachments : [];
+    attachmentCount += atts.length;
+    fileAttachmentCount += atts.filter((att) => att?.kind === 'file').length;
+  });
+
+  return {
+    projectName: project?.name || '',
+    totalTasks,
+    activeTasks,
+    doneTasks,
+    attachmentCount,
+    fileAttachmentCount,
+  };
 }
 
 export function buildTeamSummary({ projects, members, tasks, selectedProjectId = 'all' }) {
@@ -41,15 +77,29 @@ export function buildTeamSummary({ projects, members, tasks, selectedProjectId =
       : tasks.filter((t) => t.projectId === selectedProjectId);
 
   const total = scopedTasks.length;
-  const done = scopedTasks.filter((t) => t.status === 'done').length;
+  const done = scopedTasks.filter((t) => t.status === TASK_STATUS.DONE).length;
   const active = total - done;
   const percent = total === 0 ? 0 : Math.round((done / total) * 100);
   const overdueTasks = scopedTasks.filter((t) => isOverdue(t.dueDate, t.status));
+  const blockedTasks = scopedTasks.filter(
+    (t) => t.status !== TASK_STATUS.DONE && t.blocked === true
+  );
+
+  const projectStatuses = targetProjects.map((p) => getProjectProgress(p.id, tasks));
+  const completedProjectCount = projectStatuses.filter((p) => p.isCompleted).length;
+  const activeProjectCount = targetProjects.length - completedProjectCount;
+
+  const singleProjectStatus =
+    selectedProjectId !== 'all' && targetProjects[0]
+      ? getProjectProgress(targetProjects[0].id, tasks).statusLabel
+      : null;
 
   const scopeLabel =
     selectedProjectId === 'all'
-      ? `seluruh proyek (${projects.length} proyek aktif)`
-      : targetProjects[0]?.name || 'Proyek terpilih';
+      ? completedProjectCount > 0
+        ? `seluruh proyek (${activeProjectCount} aktif, ${completedProjectCount} selesai)`
+        : `seluruh proyek (${projects.length} proyek aktif)`
+      : `${targetProjects[0]?.name || 'Proyek terpilih'}${singleProjectStatus ? ` (${singleProjectStatus})` : ''}`;
 
   const memberMap = new Map(members.map((m) => [m.id, m]));
 
@@ -68,18 +118,31 @@ export function buildTeamSummary({ projects, members, tasks, selectedProjectId =
         )
       : ['- Tidak ada tugas yang melewati tenggat.'];
 
+  const blockedLines =
+    blockedTasks.length > 0
+      ? blockedTasks.map(
+          (t) =>
+            `- "${t.title}" (Penanggung jawab: ${
+              memberMap.get(t.assigneeId)?.name || '-'
+            }, alasan: ${t.blockerReason || 'Sedang terhambat'})`
+        )
+      : ['- Tidak ada tugas yang terhambat.'];
+
   const lines = [
     `RINGKASAN PROGRES TIM — SELARAS`,
     `Cakupan: ${scopeLabel}`,
     `Tanggal Rekap: ${formatDateID(offsetDate(0))}`,
     ``,
     `1. Progres Tugas:`,
-    `- Total ${total} tugas: ${done} selesai (${percent}%), ${active} masih aktif.`,
+    `- Total ${total} tugas: ${done} selesai (${percent}%), ${active} masih aktif, ${blockedTasks.length} terhambat.`,
     ``,
     `2. Tugas Lewat Tenggat (${overdueTasks.length}):`,
     ...overdueLines,
     ``,
-    `3. Pembagian Tugas Tim:`,
+    `3. Tugas Terhambat (${blockedTasks.length}):`,
+    ...blockedLines,
+    ``,
+    `4. Pembagian Tugas Tim:`,
     ...memberLines,
   ];
 
@@ -87,11 +150,14 @@ export function buildTeamSummary({ projects, members, tasks, selectedProjectId =
     scopeLabel,
     stats: {
       projectCount: targetProjects.length,
+      activeProjectCount,
+      completedProjectCount,
       total,
       done,
       active,
       percent,
       overdueCount: overdueTasks.length,
+      blockedCount: blockedTasks.length,
     },
     plainText: lines.join('\n'),
   };
@@ -108,9 +174,6 @@ function escapeCsvCell(value) {
   return raw;
 }
 
-/**
- * Membangun konten CSV ber-BOM UTF-8 agar kolom & karakter terbaca rapi di Excel.
- */
 export function buildTasksCsv({ projects, members, tasks, selectedProjectId = 'all' }) {
   const scopedTasks =
     selectedProjectId === 'all'
@@ -126,6 +189,7 @@ export function buildTasksCsv({ projects, members, tasks, selectedProjectId = 'a
     'Penanggung Jawab',
     'Jabatan',
     'Status',
+    'Hambatan',
     'Progres Sub-tugas',
     'Tenggat',
     'Keterangan Tenggat',
@@ -139,11 +203,15 @@ export function buildTasksCsv({ projects, members, tasks, selectedProjectId = 'a
     const subs = Array.isArray(task.subtasks) ? task.subtasks : [];
     const subDone = subs.filter((s) => s.done).length;
     const subSummary = subs.length > 0 ? `${subDone}/${subs.length}` : '-';
+    const blockerText =
+      task.status !== TASK_STATUS.DONE && task.blocked === true
+        ? `Terhambat: ${task.blockerReason || 'Perlu koordinasi'}`
+        : '-';
     const dueNote = isOverdue(task.dueDate, task.status)
       ? 'Lewat Tenggat'
       : isDueSoon(task.dueDate, task.status, 3)
         ? 'Tenggat Dekat'
-        : task.status === 'done'
+        : task.status === TASK_STATUS.DONE
           ? 'Selesai'
           : 'Sesuai Jadwal';
 
@@ -152,7 +220,8 @@ export function buildTasksCsv({ projects, members, tasks, selectedProjectId = 'a
       proj?.name || '-',
       owner?.name || '-',
       owner?.title || '-',
-      task.status === 'done' ? 'Selesai' : 'Aktif',
+      getTaskStatusLabel(task.status),
+      blockerText,
       subSummary,
       task.dueDate || '-',
       dueNote,

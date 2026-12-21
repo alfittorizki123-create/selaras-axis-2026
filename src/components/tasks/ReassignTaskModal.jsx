@@ -164,14 +164,16 @@ export function ReassignTaskModal({
                   className="mt-2 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
                 >
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  <p className="leading-snug">
-                    <strong>Capacity Soft Guard:</strong> {targetMember?.name || 'Penerima'} akan
-                    memegang <strong>{capacityGuard.projectedActive} tugas aktif</strong>
-                    {capacityGuard.overdueCount > 0
-                      ? ` (${capacityGuard.overdueCount} lewat tenggat)`
-                      : ''}
-                    .
-                  </p>
+                  <div className="space-y-1 leading-snug">
+                    <p className="font-semibold">
+                      Peringatan Kapasitas ({targetMember?.name || 'Penerima'}):
+                    </p>
+                    <ul className="list-disc space-y-0.5 pl-4">
+                      {capacityGuard.warnings.map((w, idx) => (
+                        <li key={w.code || idx}>{typeof w === 'string' ? w : w.message}</li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               )}
             </div>

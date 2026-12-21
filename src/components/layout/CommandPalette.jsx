@@ -12,6 +12,7 @@ import {
 import { usePresence } from '../../hooks/usePresence.js';
 import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { formatDateID, isOverdue } from '../../utils/format.js';
+import { getTaskStatusLabel, isActiveTaskStatus } from '../../utils/taskStatus.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { runThemeRippleTransition } from '../../utils/viewTransitions.js';
 import { Avatar, Kbd, OverdueBadge, ProjectDot, StatusBadge } from '../ui/Primitives.jsx';
@@ -282,8 +283,8 @@ export function CommandPalette({
     });
 
     const rankedTasks = [...tasks].sort((a, b) => {
-      const aOver = isOverdue(a.dueDate, a.status) ? 0 : a.status === 'active' ? 1 : 2;
-      const bOver = isOverdue(b.dueDate, b.status) ? 0 : b.status === 'active' ? 1 : 2;
+      const aOver = isOverdue(a.dueDate, a.status) ? 0 : isActiveTaskStatus(a.status) ? 1 : 2;
+      const bOver = isOverdue(b.dueDate, b.status) ? 0 : isActiveTaskStatus(b.status) ? 1 : 2;
       if (aOver !== bOver) return aOver - bOver;
       return String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999'));
     });
@@ -301,7 +302,7 @@ export function CommandPalette({
         dueLabel: formatDateID(task.dueDate),
         label: task.title,
         searchPrimary: task.title.toLowerCase(),
-        searchHaystack: `${task.title} ${projName} ${task.status === 'done' ? 'selesai' : 'aktif'} ${overdue ? 'lewat tenggat' : ''} tugas`.toLowerCase(),
+        searchHaystack: `${task.title} ${projName} ${getTaskStatusLabel(task.status)} ${task.blocked ? 'terhambat' : ''} ${overdue ? 'lewat tenggat' : ''} tugas`.toLowerCase(),
         onTrigger: () => {
           openTaskDetail(task.id);
         },

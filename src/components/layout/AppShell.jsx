@@ -51,7 +51,7 @@ function readInitialSidebarOpen() {
 }
 
 export const NAV_ITEMS = [
-  { id: 'ringkasan', label: 'Ringkasan', shortLabel: 'Ringkas', group: 'utama', Icon: LayoutDashboard },
+  { id: 'ringkasan', label: 'Ringkasan', shortLabel: 'Ringkasan', group: 'utama', Icon: LayoutDashboard },
   { id: 'proyek', label: 'Proyek', shortLabel: 'Proyek', group: 'utama', Icon: FolderKanban },
   { id: 'tugas', label: 'Semua Tugas', shortLabel: 'Tugas', group: 'utama', Icon: ListTodo },
   { id: 'kalender', label: 'Kalender', shortLabel: 'Kalender', group: 'utama', Icon: CalendarDays },
@@ -177,12 +177,14 @@ export function AppShell({
     mobileCloseBtnRef.current?.focus();
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         setMobileDrawerOpen(false);
         mobileMenuBtnRef.current?.focus();
       }
     };
-    document.addEventListener('keydown', handleEsc);
-    return () => document.removeEventListener('keydown', handleEsc);
+    document.addEventListener('keydown', handleEsc, true);
+    return () => document.removeEventListener('keydown', handleEsc, true);
   }, [mobileDrawerOpen]);
 
   useEffect(() => {
@@ -199,15 +201,17 @@ export function AppShell({
     };
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
         setUserMenuOpen(false);
         userMenuTriggerRef.current?.focus();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleEsc);
+    document.addEventListener('keydown', handleEsc, true);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEsc);
+      document.removeEventListener('keydown', handleEsc, true);
     };
   }, [userMenuOpen]);
 
@@ -273,6 +277,7 @@ export function AppShell({
       {/* Sidebar (Desktop collapsible editorial icon-rail <-> full & Mobile slide-over) */}
       <aside
         aria-label="Navigasi utama"
+        data-overlay-open={mobileDrawerOpen ? 'true' : undefined}
         className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-neutral-200/80 bg-white/95 backdrop-blur-xl transition-[transform,width,visibility] duration-250 ease-[var(--ease-out)] dark:border-neutral-800/90 dark:bg-[#161614]/95 lg:visible lg:pointer-events-auto lg:translate-x-0 lg:shadow-none print:hidden ${
           mobileDrawerOpen
             ? 'visible pointer-events-auto translate-x-0 shadow-2xl'
@@ -606,9 +611,9 @@ export function AppShell({
         }`}
       >
         <header className="topbar-scroll-elevate sticky top-0 z-20 border-b border-neutral-200/80 bg-white/85 backdrop-blur-md dark:border-neutral-800 dark:bg-[#191918]/85 print:hidden">
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-200/80 bg-[#F6F7ED] p-1.5 lg:hidden dark:border-neutral-700 dark:bg-[#22221E]">
+          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-200/80 bg-[#F6F7ED] p-1.5 max-[360px]:hidden lg:hidden dark:border-neutral-700 dark:bg-[#22221E]">
                 <SelarasLogoMark className="h-full w-full" />
               </div>
 
@@ -620,7 +625,7 @@ export function AppShell({
                   </span>{' '}
                   <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">{activeNav.label}</span>
                 </p>
-                <p className="truncate text-[15px] font-semibold text-[#1F1F1F] sm:text-base lg:hidden dark:text-[#F6F7ED]">
+                <p className="truncate text-sm font-semibold text-[#1F1F1F] sm:text-base lg:hidden dark:text-[#F6F7ED]">
                   <span className="sm:hidden">{activeNav.shortLabel}</span>
                   <span className="hidden sm:inline">{activeNav.label}</span>
                 </p>
@@ -669,7 +674,7 @@ export function AppShell({
                     <RoleBadge role={activeUser?.role} compact />
                   </span>
                   <ChevronDown
-                    className={`h-4 w-4 text-neutral-600 transition-transform duration-150 dark:text-neutral-400 ${
+                    className={`h-4 w-4 text-neutral-600 transition-transform duration-150 max-[360px]:hidden dark:text-neutral-400 ${
                       userMenuOpen ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
@@ -680,6 +685,7 @@ export function AppShell({
                   <div
                     ref={userMenuListRef}
                     role="listbox"
+                    data-overlay-open="true"
                     aria-label="Pilih pengguna aktif"
                     onKeyDown={handleUserMenuKeyDown}
                     className="popover-enter fixed inset-x-3 top-[70px] rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-72 dark:border-neutral-800 dark:bg-[#191918]"
@@ -729,6 +735,9 @@ export function AppShell({
                         );
                       })}
                     </div>
+                    <p className="mt-2 border-t border-neutral-200/80 px-2.5 pt-2 text-[10.5px] leading-snug text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+                      Mode simulasi lokal: ganti akun untuk mencoba hak akses Lead dan Anggota di browser ini.
+                    </p>
                   </div>
                 )}
               </div>

@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
-import { buildTeamSummary } from '../utils/summary.js';
+import { buildTeamSummary, getProjectProgress } from '../utils/summary.js';
+import { getUnmetDependencies } from '../utils/taskGuards.js';
 import {
   parseAndValidateWorkspaceBackup,
   serializeWorkspaceBackup,
@@ -21,15 +22,18 @@ import {
 import { ConfirmDialog } from '../components/ui/Modal.jsx';
 import {
   Avatar,
+  BlockedBadge,
   Button,
   Card,
   EmptyState,
   OverdueBadge,
   ProgressBar,
   ProjectDot,
+  ProjectStatusBadge,
   SegmentedTabs,
   SelarasLogoMark,
   StatusBadge,
+  WaitingPrerequisiteBadge,
 } from '../components/ui/Primitives.jsx';
 
 const MAX_BACKUP_FILE_BYTES = 2 * 1024 * 1024;
@@ -99,6 +103,19 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
   }, [projects]);
 
   const taskIdSet = useMemo(() => new Set(tasks.map((t) => t.id)), [tasks]);
+
+  const localFileAttachmentCount = useMemo(
+    () =>
+      tasks.reduce(
+        (sum, t) =>
+          sum +
+          (Array.isArray(t.attachments)
+            ? t.attachments.filter((a) => a && a.kind === 'file').length
+            : 0),
+        0
+      ),
+    [tasks]
+  );
 
   const scopedTasks = useMemo(
     () =>
@@ -372,7 +389,12 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                   link.click();
                   link.remove();
                   setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  notify('Backup JSON workspace berhasil diekspor.', 'success');
+                  notify(
+                    localFileAttachmentCount > 0
+                      ? `Backup JSON diekspor. Catatan: ${localFileAttachmentCount} file lampiran lokal (IndexedDB) tidak ikut tersimpan di file JSON.`
+                      : 'Backup JSON workspace berhasil diekspor.',
+                    'success'
+                  );
                 }}
                 className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
               >
@@ -467,11 +489,20 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
 
             <div className="py-3.5 pl-3 lg:pl-4">
               <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Cakupan Proyek</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
-                {summary.stats.projectCount}
-              </p>
+              <div className="mt-1 flex items-center gap-2">
+                <p className="text-xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  {summary.stats.projectCount}
+                </p>
+                {validReportScope !== 'all' && (
+                  <ProjectStatusBadge
+                    isCompleted={getProjectProgress(validReportScope, tasks).isCompleted}
+                  />
+                )}
+              </div>
               <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-                Proyek dalam laporan
+                {validReportScope === 'all'
+                  ? `${summary.stats.activeProjectCount} aktif · ${summary.stats.completedProjectCount} selesai`
+                  : 'Status proyek terpilih'}
               </p>
             </div>
           </div>
@@ -559,7 +590,18 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                               </span>
                             </td>
                             <td className="px-3 py-2.5 text-center">
-                              <StatusBadge status={task.status} />
+                              <div className="inline-flex flex-wrap items-center justify-center gap-1">
+                                <StatusBadge status={task.status} />
+                                {task.status !== 'done' && task.blocked && (
+                                  <BlockedBadge reason={task.blockerReason} />
+                                )}
+                                {task.status !== 'done' &&
+                                  getUnmetDependencies(task, tasks).waiting && (
+                                    <WaitingPrerequisiteBadge
+                                      count={getUnmetDependencies(task, tasks).blockingTaskIds.length}
+                                    />
+                                  )}
+                              </div>
                             </td>
                             <td className="px-3 py-2.5 text-center tabular-nums text-neutral-600 dark:text-neutral-300">
                               {subs.length > 0 ? `${subDone}/${subs.length}` : '-'}
@@ -618,7 +660,12 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                           >
                             {idx + 1}. {task.title}
                           </button>
-                          <StatusBadge status={task.status} />
+                          <div className="flex flex-wrap items-center justify-end gap-1">
+                            <StatusBadge status={task.status} />
+                            {task.status !== 'done' && task.blocked && (
+                              <BlockedBadge reason={task.blockerReason} />
+                            )}
+                          </div>
                         </div>
                         <p className="mt-1 flex items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
                           {task.projectId && <ProjectDot projectId={task.projectId} />}
@@ -799,24 +846,57 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
         </Card>
         </div>
       )}
-      <ConfirmDialog
-        open={Boolean(pendingImport)}
-        onClose={() => setPendingImport(null)}
-        onConfirm={() => {
-          if (pendingImport?.data) {
-            importWorkspaceData(pendingImport.data);
-          }
-          setPendingImport(null);
-        }}
-        title="Konfirmasi Impor Backup JSON"
-        message={
-          pendingImport?.data
-            ? `File "${pendingImport.fileName}" berisi ${pendingImport.data.projects.length} proyek, ${pendingImport.data.tasks.length} tugas, dan ${pendingImport.data.members.length} anggota. Melanjutkan impor akan menggantikan seluruh data workspace saat ini serta lampiran file lokal di browser.`
-            : ''
-        }
-        confirmLabel="Ya, Ganti Data Workspace"
-        confirmVariant="danger"
-      />
+      {(() => {
+        const importedFileMetaCount = pendingImport?.data
+          ? pendingImport.data.tasks.reduce(
+              (sum, t) =>
+                sum +
+                (Array.isArray(t.attachments)
+                  ? t.attachments.filter((a) => a && a.kind === 'file').length
+                  : 0),
+              0
+            )
+          : 0;
+        return (
+          <ConfirmDialog
+            open={Boolean(pendingImport)}
+            onClose={() => setPendingImport(null)}
+            onConfirm={() => {
+              if (pendingImport?.data) {
+                importWorkspaceData(pendingImport.data);
+              }
+              setPendingImport(null);
+            }}
+            title="Konfirmasi Impor Backup JSON"
+            message={
+              pendingImport?.data
+                ? `File "${pendingImport.fileName}" berisi ${pendingImport.data.projects.length} proyek, ${pendingImport.data.tasks.length} tugas, dan ${pendingImport.data.members.length} anggota. Melanjutkan impor akan menggantikan seluruh data workspace saat ini.`
+                : ''
+            }
+            confirmLabel="Ya, Ganti Data Workspace"
+            confirmVariant="danger"
+          >
+            {pendingImport?.data && (
+              <div className="rounded-xl border border-amber-200/90 bg-amber-50/80 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <p className="font-semibold">Perhatian Lampiran File Lokal (IndexedDB):</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
+                  <li>
+                    {localFileAttachmentCount > 0
+                      ? `${localFileAttachmentCount} file lampiran lokal di browser saat ini akan ikut terhapus setelah pemulihan berhasil.`
+                      : 'Tidak ada file lampiran lokal aktif yang terhapus saat ini.'}
+                  </li>
+                  <li>
+                    File JSON hanya menyimpan metadata &amp; tautan (bukan isi biner file unggahan).
+                    {importedFileMetaCount > 0
+                      ? ` Backup ini mencatat ${importedFileMetaCount} referensi file yang perlu diunggah ulang jika dibutuhkan.`
+                      : ''}
+                  </li>
+                </ul>
+              </div>
+            )}
+          </ConfirmDialog>
+        );
+      })()}
     </div>
   );
 }
