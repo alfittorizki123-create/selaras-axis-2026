@@ -142,6 +142,19 @@ export function TaskDetailDrawer() {
   }, [selectedTaskId]);
 
   useEffect(() => {
+    setIsEditing(false);
+    setEditError('');
+    setReassignModalOpen(false);
+    setDeleteConfirmOpen(false);
+    setDeleteAttachmentTarget(null);
+    setBlockerDraftOpen(false);
+    setBlockerError('');
+    setDepError('');
+    setShowLinkForm(false);
+    setAttachmentError('');
+  }, [activeUser?.id, isLead]);
+
+  useEffect(() => {
     setBlockerReasonDraft(task?.blockerReason || '');
     if (task?.blocked) {
       setBlockerDraftOpen(false);

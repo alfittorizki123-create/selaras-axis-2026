@@ -114,6 +114,13 @@ export function AppShell({
   const mobileCloseBtnRef = useRef(null);
 
   useEffect(() => {
+    if (!isLead) {
+      setQuickCreateTaskOpen(false);
+      setResetConfirmOpen(false);
+    }
+  }, [activeUser?.id, isLead]);
+
+  useEffect(() => {
     const handleGlobalKeyDown = (e) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -579,28 +586,30 @@ export function AppShell({
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setMobileDrawerOpen(false);
-              setResetConfirmOpen(true);
-            }}
-            aria-label="Reset Data Demo"
-            className={`group relative flex min-h-10 lg:min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
-              desktopSidebarOpen ? 'px-3' : 'px-3 lg:mx-auto lg:w-11 lg:px-0'
-            }`}
-          >
-            <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className={desktopSidebarOpen ? '' : 'lg:hidden'}>Reset Data Demo</span>
-            {!desktopSidebarOpen && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none invisible absolute left-[calc(100%+12px)] z-50 hidden -translate-x-1 whitespace-nowrap rounded-lg border border-neutral-800 bg-[#1F1F1F] px-2.5 py-1.5 text-xs font-medium text-[#F6F7ED] opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 lg:inline-flex dark:border-neutral-700 dark:bg-[#F6F7ED] dark:text-[#1F1F1F]"
-              >
-                Reset Data Demo
-              </span>
-            )}
-          </button>
+          {isLead && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                setResetConfirmOpen(true);
+              }}
+              aria-label="Reset Data Demo"
+              className={`group relative flex min-h-10 lg:min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
+                desktopSidebarOpen ? 'px-3' : 'px-3 lg:mx-auto lg:w-11 lg:px-0'
+              }`}
+            >
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className={desktopSidebarOpen ? '' : 'lg:hidden'}>Reset Data Demo</span>
+              {!desktopSidebarOpen && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none invisible absolute left-[calc(100%+12px)] z-50 hidden -translate-x-1 whitespace-nowrap rounded-lg border border-neutral-800 bg-[#1F1F1F] px-2.5 py-1.5 text-xs font-medium text-[#F6F7ED] opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 lg:inline-flex dark:border-neutral-700 dark:bg-[#F6F7ED] dark:text-[#1F1F1F]"
+                >
+                  Reset Data Demo
+                </span>
+              )}
+            </button>
+          )}
         </div>
       </aside>
 
@@ -813,7 +822,7 @@ export function AppShell({
         onClose={() => setResetConfirmOpen(false)}
         onConfirm={resetDemoData}
         title="Reset Data Demo?"
-        message="Seluruh perubahan akan dikembalikan ke data contoh awal (3 proyek, 5 anggota tim, dan daftar tugas demo)."
+        message="Seluruh proyek, tugas, komentar, lampiran file lokal di browser, dan linimasa akan dihapus permanen lalu dikembalikan ke data contoh awal (khusus Lead)."
         confirmLabel="Ya, Reset Data"
         holdToConfirm
       />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Calendar,
@@ -38,6 +38,15 @@ export function ProyekListPage({ onOpenProjectTasks }) {
   const [projDesc, setProjDesc] = useState('');
   const [projDeadline, setProjDeadline] = useState(offsetDate(14));
   const [projError, setProjError] = useState('');
+
+  useEffect(() => {
+    if (!isLead) {
+      setProjectModalOpen(false);
+      setEditingProject(null);
+      setDeleteTarget(null);
+      setProjError('');
+    }
+  }, [isLead]);
 
   const openCreateModal = () => {
     setEditingProject(null);

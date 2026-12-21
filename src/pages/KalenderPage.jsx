@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, RotateCcw } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
@@ -26,6 +26,13 @@ export function KalenderPage() {
 
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [modalDefaultDueDate, setModalDefaultDueDate] = useState(null);
+
+  useEffect(() => {
+    if (!isLead) {
+      setTaskModalOpen(false);
+      setModalDefaultDueDate(null);
+    }
+  }, [activeUser?.id, isLead]);
 
   const validProjectFilter =
     filterProject === 'all' || projects.some((p) => p.id === filterProject) ? filterProject : 'all';

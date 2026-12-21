@@ -4,12 +4,21 @@ import { TASK_STATUS } from './taskStatus.js';
 const MAX_PERSONAL_ACTIVITY_NOTIFS = 15;
 const MAX_TEAM_ACTIVITY_NOTIFS = 6;
 
-function classifyPersonalActivity(act) {
+function classifyPersonalActivity(act, isPreviousAssignee = false) {
   const kind = act?.kind || '';
   const msg = String(act?.message || '').toLowerCase();
 
+  if (kind === 'role_changed') {
+    return { tone: 'personal', badge: 'Perubahan Peran' };
+  }
+  if (kind === 'task_deleted') {
+    return { tone: 'overdue', badge: 'Tugas Dihapus' };
+  }
   if (kind === 'task_reassigned' || msg.includes('mengalihkan')) {
-    return { tone: 'assigned', badge: 'Pengalihan Tugas' };
+    return {
+      tone: 'assigned',
+      badge: isPreviousAssignee ? 'Tugas Dialihkan' : 'Pengalihan Tugas',
+    };
   }
   if (kind === 'task_assigned' || msg.includes('menambahkan tugas')) {
     return { tone: 'assigned', badge: 'Tugas Baru' };
@@ -20,12 +29,28 @@ function classifyPersonalActivity(act) {
   return { tone: 'personal', badge: 'Tugas Anda' };
 }
 
+function formatPersonalTitle(act, isPreviousAssignee = false) {
+  if (act?.kind === 'role_changed') {
+    return act.newRole === 'lead'
+      ? 'Peran Anda telah diubah menjadi Lead.'
+      : 'Peran Anda telah diubah menjadi Anggota.';
+  }
+  if (act?.kind === 'task_deleted' && act.taskTitle) {
+    return `Tugas "${act.taskTitle}" yang ditugaskan kepada Anda telah dihapus oleh ${act.actorName || 'Lead'}.`;
+  }
+  if (act?.kind === 'task_reassigned' && isPreviousAssignee && act.taskTitle) {
+    return `Tugas "${act.taskTitle}" telah dialihkan dari Anda kepada ${act.newAssigneeName || 'anggota lain'} oleh ${act.actorName || 'Lead'}.`;
+  }
+  return act?.message || '';
+}
+
 /**
  * Menyusun daftar notifikasi terpisah antara Notifikasi Personal dan Aktivitas Umum Tim.
  * - Hambatan aktif dikirim ke seluruh Lead (tidak bocor ke Member lain).
- * - Notifikasi personal tidak tergeser batas 6 aktivitas umum tim.
+ * - Pengalihan tugas mengirim notifikasi personal ke penerima baru dan pemilik lama.
+ * - Perubahan role dan penghapusan tugas mengirim notifikasi personal hanya ke pengguna terkait.
  * - Menggunakan key deterministik agar tidak duplikat saat render ulang/refresh.
- * - Tugas yang sudah dihapus tidak menghasilkan navigasi rusak.
+ * - Tugas yang sudah dihapus tidak menghasilkan navigasi rusak (taskId: null).
  */
 export function buildUserNotifications({
   activeUser,
@@ -112,7 +137,8 @@ export function buildUserNotifications({
     }
   });
 
-  // 3. Aktivitas personal untuk pengguna aktif (penugasan, pengalihan, komentar)
+  // 3. Aktivitas personal untuk pengguna aktif
+  //    (penugasan, pengalihan ke/dari pengguna, perubahan role, penghapusan tugas, komentar)
   let personalActCount = 0;
   for (const act of safeActivities) {
     if (personalActCount >= MAX_PERSONAL_ACTIVITY_NOTIFS) break;
@@ -120,25 +146,38 @@ export function buildUserNotifications({
     if (act.kind === 'blocker_reported') continue;
 
     const relatedTask = act.taskId ? taskMap.get(act.taskId) : null;
-    const isPersonalTarget =
-      act.targetMemberId === activeUser.id ||
-      (Boolean(relatedTask) && relatedTask.assigneeId === activeUser.id);
+    const isPreviousAssignee =
+      act.kind === 'task_reassigned' && act.previousAssigneeId === activeUser.id;
+    const isDirectTarget = act.targetMemberId === activeUser.id;
+    const isTaskOwnerForComment =
+      Boolean(relatedTask) &&
+      relatedTask.assigneeId === activeUser.id &&
+      act.kind !== 'role_changed' &&
+      act.kind !== 'task_deleted' &&
+      act.kind !== 'task_reassigned';
 
-    if (!isPersonalTarget) continue;
+    if (!isDirectTarget && !isPreviousAssignee && !isTaskOwnerForComment) continue;
 
-    const taskDeleted = Boolean(act.taskId) && !relatedTask;
-    const { tone, badge } = classifyPersonalActivity(act);
+    const taskDeleted =
+      act.kind === 'task_deleted' || (Boolean(act.taskId) && !relatedTask);
+    const { tone, badge } = classifyPersonalActivity(act, isPreviousAssignee);
+    const title = formatPersonalTitle(act, isPreviousAssignee);
     const timeLabel = formatDateTimeID(act.timestamp);
 
     usedActivityIds.add(act.id);
     personalActCount += 1;
     pushPersonal({
-      key: `act:${act.id}`,
+      key: isPreviousAssignee ? `act:${act.id}:from` : `act:${act.id}`,
       tone,
       badge,
-      title: act.message,
-      meta: taskDeleted ? `${timeLabel} · Tugas sudah dihapus` : timeLabel,
-      taskId: relatedTask ? relatedTask.id : null,
+      title,
+      meta:
+        act.kind === 'task_deleted'
+          ? `${timeLabel} · Tugas sudah dihapus`
+          : taskDeleted
+            ? `${timeLabel} · Tugas sudah dihapus`
+            : timeLabel,
+      taskId: taskDeleted ? null : relatedTask ? relatedTask.id : null,
       taskDeleted,
     });
   }
@@ -156,7 +195,8 @@ export function buildUserNotifications({
     seenKeys.add(key);
 
     const relatedTask = act.taskId ? taskMap.get(act.taskId) : null;
-    const taskDeleted = Boolean(act.taskId) && !relatedTask;
+    const taskDeleted =
+      act.kind === 'task_deleted' || (Boolean(act.taskId) && !relatedTask);
     const timeLabel = formatDateTimeID(act.timestamp);
 
     team.push({
@@ -166,7 +206,7 @@ export function buildUserNotifications({
       badge: 'Aktivitas Tim',
       title: act.message,
       meta: taskDeleted ? `${timeLabel} · Tugas sudah dihapus` : timeLabel,
-      taskId: relatedTask ? relatedTask.id : null,
+      taskId: taskDeleted ? null : relatedTask ? relatedTask.id : null,
       taskDeleted,
       read: readKeys.has(key),
     });

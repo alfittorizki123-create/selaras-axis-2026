@@ -15,10 +15,7 @@ import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
 import { buildTeamSummary, getProjectProgress } from '../utils/summary.js';
 import { getUnmetDependencies } from '../utils/taskGuards.js';
-import {
-  parseAndValidateWorkspaceBackup,
-  serializeWorkspaceBackup,
-} from '../utils/workspaceBackup.js';
+import { parseAndValidateWorkspaceBackup } from '../utils/workspaceBackup.js';
 import { ConfirmDialog } from '../components/ui/Modal.jsx';
 import {
   Avatar,
@@ -42,13 +39,11 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
   const {
     projects,
     members,
-    invitations,
     tasks,
     activities,
-    activeUser,
     isLead,
-    theme,
     openTaskDetail,
+    exportWorkspaceData,
     importWorkspaceData,
     notify,
   } = useWorkspace();
@@ -69,6 +64,12 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
       setActiveTab(initialTab);
     }
   }, [initialTab, tabRequestKey]);
+
+  useEffect(() => {
+    if (!isLead) {
+      setPendingImport(null);
+    }
+  }, [isLead]);
 
   const validReportScope =
     reportScope === 'all' || projects.some((p) => p.id === reportScope) ? reportScope : 'all';
@@ -368,42 +369,35 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                 <span>Unduh Excel (.xlsx)</span>
               </Button>
 
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  const jsonString = serializeWorkspaceBackup({
-                    members,
-                    invitations,
-                    projects,
-                    tasks,
-                    activities,
-                    activeUserId: activeUser?.id || '',
-                    theme,
-                  });
-                  const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
-                  const url = URL.createObjectURL(blob);
-                  const link = document.createElement('a');
-                  link.href = url;
-                  link.download = `selaras-backup-${offsetDate(0)}.json`;
-                  document.body.appendChild(link);
-                  link.click();
-                  link.remove();
-                  setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  notify(
-                    localFileAttachmentCount > 0
-                      ? `Backup JSON diekspor. Catatan: ${localFileAttachmentCount} file lampiran lokal (IndexedDB) tidak ikut tersimpan di file JSON.`
-                      : 'Backup JSON workspace berhasil diekspor.',
-                    'success'
-                  );
-                }}
-                className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
-              >
-                <FileJson className="h-4 w-4" aria-hidden="true" />
-                <span>Ekspor JSON</span>
-              </Button>
-
               {isLead && (
                 <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      const res = exportWorkspaceData();
+                      if (!res?.ok) return;
+                      const blob = new Blob([res.json], { type: 'application/json;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = `selaras-backup-${offsetDate(0)}.json`;
+                      document.body.appendChild(link);
+                      link.click();
+                      link.remove();
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
+                      notify(
+                        localFileAttachmentCount > 0
+                          ? `Backup JSON diekspor. Catatan: ${localFileAttachmentCount} file lampiran lokal (IndexedDB) tidak ikut tersimpan di file JSON.`
+                          : 'Backup JSON workspace berhasil diekspor.',
+                        'success'
+                      );
+                    }}
+                    className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
+                  >
+                    <FileJson className="h-4 w-4" aria-hidden="true" />
+                    <span>Ekspor JSON</span>
+                  </Button>
+
                   <Button
                     variant="secondary"
                     onClick={() => jsonInputRef.current?.click()}

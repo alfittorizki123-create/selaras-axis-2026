@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRightLeft,
   Check,
@@ -76,6 +76,18 @@ export function AnggotaTimPage() {
 
   const [copiedInviteId, setCopiedInviteId] = useState(null);
   const [toggledMembers, setToggledMembers] = useState({});
+
+  useEffect(() => {
+    if (!isLead) {
+      setInviteOpen(false);
+      setEditingMember(null);
+      setDeleteTarget(null);
+      setCancelInviteTarget(null);
+      setReassignState({ task: null, initialTargetMemberId: '', initialReason: '' });
+      setFormError('');
+      setEditError('');
+    }
+  }, [activeUser?.id, isLead]);
 
   const openReassignModal = (task, initialTargetMemberId = '', initialReason = '') => {
     setReassignState({ task, initialTargetMemberId, initialReason });

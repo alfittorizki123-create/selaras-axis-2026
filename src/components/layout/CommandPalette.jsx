@@ -211,6 +211,7 @@ export function CommandPalette({
     });
 
     const isDark = theme === 'dark';
+    const isLeadUser = activeUser?.role === 'lead';
 
     const actionItems = [
       {
@@ -241,20 +242,24 @@ export function CommandPalette({
           onOpenShortcuts?.();
         },
       },
-      {
-        id: 'action:reset',
-        group: 'Aksi Cepat',
-        kind: 'action',
-        label: 'Reset Data Demo',
-        subtitle: 'Kembalikan proyek, anggota, dan tugas contoh awal',
-        Icon: RotateCcw,
-        hint: 'Konfirmasi',
-        searchPrimary: 'reset data demo',
-        searchHaystack: 'reset data demo ulang contoh awal'.toLowerCase(),
-        onTrigger: () => {
-          onRequestReset?.();
-        },
-      },
+      ...(isLeadUser
+        ? [
+            {
+              id: 'action:reset',
+              group: 'Aksi Cepat',
+              kind: 'action',
+              label: 'Reset Data Demo',
+              subtitle: 'Kembalikan proyek, anggota, dan tugas contoh awal (Khusus Lead)',
+              Icon: RotateCcw,
+              hint: 'Konfirmasi',
+              searchPrimary: 'reset data demo',
+              searchHaystack: 'reset data demo ulang contoh awal'.toLowerCase(),
+              onTrigger: () => {
+                onRequestReset?.();
+              },
+            },
+          ]
+        : []),
     ];
 
     const projectItems = projects.map((proj) => {

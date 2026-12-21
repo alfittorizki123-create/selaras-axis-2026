@@ -19,6 +19,7 @@ import {
   validateAttachmentFile,
 } from '../utils/attachments.js';
 import { generateId } from '../utils/format.js';
+import { serializeWorkspaceBackup } from '../utils/workspaceBackup.js';
 import { eventBus } from '../core/eventBus.js';
 import {
   canCompleteTask,
@@ -204,7 +205,20 @@ export function normalizeState(raw) {
           projectId: typeof a.projectId === 'string' ? a.projectId : null,
           taskId: typeof a.taskId === 'string' ? a.taskId : null,
           targetMemberId: typeof a.targetMemberId === 'string' ? a.targetMemberId : null,
+          ...(typeof a.previousAssigneeId === 'string' && a.previousAssigneeId.trim()
+            ? { previousAssigneeId: a.previousAssigneeId.trim() }
+            : {}),
           ...(typeof a.kind === 'string' && a.kind.trim() ? { kind: a.kind.trim() } : {}),
+          ...(typeof a.taskTitle === 'string' && a.taskTitle.trim()
+            ? { taskTitle: a.taskTitle.trim() }
+            : {}),
+          ...(typeof a.newAssigneeName === 'string' && a.newAssigneeName.trim()
+            ? { newAssigneeName: a.newAssigneeName.trim() }
+            : {}),
+          ...(typeof a.actorName === 'string' && a.actorName.trim()
+            ? { actorName: a.actorName.trim() }
+            : {}),
+          ...(a.newRole === 'lead' || a.newRole === 'member' ? { newRole: a.newRole } : {}),
           message: a.message,
         }))
     : [];
@@ -310,7 +324,12 @@ function createActivity({
   projectId = null,
   taskId = null,
   targetMemberId = null,
+  previousAssigneeId = null,
   kind = null,
+  taskTitle = null,
+  newAssigneeName = null,
+  actorName = null,
+  newRole = null,
   message,
 }) {
   return {
@@ -320,7 +339,12 @@ function createActivity({
     projectId,
     taskId,
     targetMemberId,
+    ...(previousAssigneeId ? { previousAssigneeId } : {}),
     ...(kind ? { kind } : {}),
+    ...(taskTitle ? { taskTitle } : {}),
+    ...(newAssigneeName ? { newAssigneeName } : {}),
+    ...(actorName ? { actorName } : {}),
+    ...(newRole ? { newRole } : {}),
     message,
   };
 }
@@ -627,6 +651,8 @@ export function WorkspaceProvider({ children }) {
     (memberId) => {
       const target = state.members.find((m) => m.id === memberId);
       if (!target) return;
+      setPendingSubtaskCompletion(null);
+      pendingSubtaskCallbackRef.current = null;
       dispatch({ type: 'SWITCH_USER', memberId });
       const roleLabel = target.role === 'lead' ? 'Lead' : 'Anggota';
       notify(`Aktif sebagai ${target.name} (${roleLabel})`, 'info');
@@ -753,13 +779,20 @@ export function WorkspaceProvider({ children }) {
         email: cleanEmail,
         role: nextRole,
       };
-      const roleDesc =
-        nextRole !== target.role
-          ? ` — Peran: ${nextRole === 'lead' ? 'Lead' : 'Anggota'}`
-          : '';
+      const roleChanged = nextRole !== target.role;
+      const roleDesc = roleChanged
+        ? ` — Peran: ${nextRole === 'lead' ? 'Lead' : 'Anggota'}`
+        : '';
       const activity = createActivity({
         actorId: activeUser.id,
-        targetMemberId: memberId,
+        ...(roleChanged
+          ? {
+              targetMemberId: memberId,
+              kind: 'role_changed',
+              newRole: nextRole,
+              actorName: activeUser.name,
+            }
+          : {}),
         message: `${activeUser.name} memperbarui profil anggota ${updates.name} (${updates.title}${roleDesc}).`,
       });
       dispatch({ type: 'UPDATE_MEMBER', payload: { memberId, updates, activity } });
@@ -1060,6 +1093,9 @@ export function WorkspaceProvider({ children }) {
         projectId: task.projectId,
         taskId,
         targetMemberId: task.assigneeId,
+        kind: 'task_deleted',
+        taskTitle: task.title,
+        actorName: activeUser.name,
         message: `${activeUser.name} menghapus tugas "${task.title}".`,
       });
       dispatch({ type: 'DELETE_TASK', payload: { taskId, activity } });
@@ -1210,6 +1246,10 @@ export function WorkspaceProvider({ children }) {
         projectId: task.projectId,
         taskId: task.id,
         targetMemberId: newAssigneeId,
+        previousAssigneeId: task.assigneeId,
+        taskTitle: task.title,
+        newAssigneeName: newName,
+        actorName: activeUser.name,
         kind: 'task_reassigned',
         message: cleanReason
           ? `${activeUser.name} mengalihkan "${task.title}" dari ${oldName} ke ${newName} — Alasan: ${cleanReason}.`
@@ -1671,11 +1711,41 @@ export function WorkspaceProvider({ children }) {
   );
 
   const resetDemoData = useCallback(() => {
+    if (!isLead) return requireLead('mereset data demo workspace');
     setSelectedTaskId(null);
+    setPendingSubtaskCompletion(null);
+    pendingSubtaskCallbackRef.current = null;
     clearAllAttachmentBlobs();
     dispatch({ type: 'RESET_DEMO' });
     notify('Data demo dikembalikan ke kondisi awal.', 'success');
-  }, [notify]);
+    return { ok: true };
+  }, [isLead, requireLead, notify]);
+
+  const exportWorkspaceData = useCallback(() => {
+    if (!isLead) return requireLead('mengekspor backup JSON workspace');
+    const json = serializeWorkspaceBackup({
+      members: state.members,
+      invitations: state.invitations,
+      projects: state.projects,
+      tasks: state.tasks,
+      activities: state.activities,
+      readNotifKeysByUser: state.readNotifKeysByUser,
+      activeUserId: activeUser?.id || '',
+      theme: state.theme,
+    });
+    return { ok: true, json };
+  }, [
+    isLead,
+    requireLead,
+    state.members,
+    state.invitations,
+    state.projects,
+    state.tasks,
+    state.activities,
+    state.readNotifKeysByUser,
+    activeUser?.id,
+    state.theme,
+  ]);
 
   const importWorkspaceData = useCallback(
     (rawData) => {
@@ -1979,6 +2049,7 @@ export function WorkspaceProvider({ children }) {
       markNotificationRead,
       markAllNotificationsRead,
       resetDemoData,
+      exportWorkspaceData,
       importWorkspaceData,
     }),
     [
@@ -2024,6 +2095,7 @@ export function WorkspaceProvider({ children }) {
       markNotificationRead,
       markAllNotificationsRead,
       resetDemoData,
+      exportWorkspaceData,
       importWorkspaceData,
     ]
   );

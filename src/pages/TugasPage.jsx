@@ -84,7 +84,14 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
 
   useEffect(() => {
     setSelectedTaskIds([]);
-  }, [activeUser?.id]);
+    if (!isLead) {
+      setTaskModalOpen(false);
+      setReassignTarget(null);
+      setBatchReassignOpen(false);
+      setQuickTitle('');
+      setQuickError('');
+    }
+  }, [activeUser?.id, isLead]);
 
   useEffect(() => {
     if (selectedProjectId !== 'all') {
