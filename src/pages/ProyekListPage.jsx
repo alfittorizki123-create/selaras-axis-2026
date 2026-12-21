@@ -23,15 +23,36 @@ import {
 } from '../components/ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from '../components/ui/Modal.jsx';
 
-export function ProyekListPage({ onOpenProjectTasks }) {
+export function ProyekListPage({
+  onOpenProjectTasks,
+  filterState = null,
+  onFilterStateChange = null,
+  openCreateRequestKey = 0,
+}) {
   const { projects, tasks, isLead, createProject, updateProject, deleteProject } = useWorkspace();
 
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState('deadline-asc'); // 'deadline-asc' | 'progress-asc' | 'progress-desc' | 'name-asc'
+  const [internalSearch, setInternalSearch] = useState('');
+  const [internalSortBy, setInternalSortBy] = useState('deadline-asc');
+  const search = filterState ? filterState.search : internalSearch;
+  const sortBy = filterState ? filterState.sortBy : internalSortBy;
+  const setSearch = (next) => {
+    if (onFilterStateChange) {
+      onFilterStateChange((prev) => ({ ...prev, search: next }));
+    } else {
+      setInternalSearch(next);
+    }
+  };
+  const setSortBy = (next) => {
+    if (onFilterStateChange) {
+      onFilterStateChange((prev) => ({ ...prev, sortBy: next }));
+    } else {
+      setInternalSortBy(next);
+    }
+  };
 
   const [projName, setProjName] = useState('');
   const [projTag, setProjTag] = useState('');
@@ -47,6 +68,17 @@ export function ProyekListPage({ onOpenProjectTasks }) {
       setProjError('');
     }
   }, [isLead]);
+
+  useEffect(() => {
+    if (!openCreateRequestKey || !isLead) return;
+    setEditingProject(null);
+    setProjName('');
+    setProjTag('');
+    setProjDesc('');
+    setProjDeadline(offsetDate(14));
+    setProjError('');
+    setProjectModalOpen(true);
+  }, [openCreateRequestKey, isLead]);
 
   const openCreateModal = () => {
     setEditingProject(null);
@@ -341,7 +373,7 @@ export function ProyekListPage({ onOpenProjectTasks }) {
                       onClick={() => onOpenProjectTasks(proj.id)}
                       className="inline-flex items-center gap-1 font-medium text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                     >
-                      <span>Lihat tugas</span>
+                      <span>Buka proyek</span>
                       <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                     </button>
                   </div>

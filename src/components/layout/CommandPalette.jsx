@@ -263,25 +263,26 @@ export function CommandPalette({
     ];
 
     const projectItems = projects.map((proj) => {
-      const label = `Buka Tugas Proyek: ${proj.name}`;
-      const isSelected = currentPage === 'tugas' && selectedProjectId === proj.id;
+      const label = `Buka Proyek: ${proj.name}`;
+      const isSelected =
+        (currentPage === 'proyek' || currentPage === 'tugas') && selectedProjectId === proj.id;
       return {
         id: `project:${proj.id}`,
         group: 'Proyek',
         kind: 'project',
         projectId: proj.id,
-        pageId: 'tugas',
+        pageId: 'proyek',
         label,
         projectName: proj.name,
         categoryTag: proj.categoryTag,
         isCurrent: isSelected,
         searchPrimary: `${proj.name} ${label}`.toLowerCase(),
-        searchHaystack: `${label} ${proj.name} ${proj.categoryTag || ''} proyek tugas`.toLowerCase(),
+        searchHaystack: `${label} ${proj.name} ${proj.categoryTag || ''} proyek detail tugas`.toLowerCase(),
         onTrigger: () => {
           if (typeof onSelectProject === 'function') {
             onSelectProject(proj.id);
           } else {
-            onNavigate?.('tugas', { transitionType: 'drill-in', projectId: proj.id });
+            onNavigate?.('proyek', { transitionType: 'drill-in', projectDetailId: proj.id });
           }
         },
       };

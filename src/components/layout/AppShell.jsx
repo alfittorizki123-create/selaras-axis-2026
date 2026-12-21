@@ -40,20 +40,22 @@ function isEditableTarget(target) {
 
 const SIDEBAR_STORAGE_KEY = 'selaras_v2_sidebar_open';
 
-function readInitialSidebarOpen() {
+export function readInitialSidebarOpen(storage) {
   try {
-    const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    const store = storage || (typeof window !== 'undefined' ? window.localStorage : null);
+    const saved = store?.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved === 'false') return false;
     if (saved === 'true') return true;
-    return false;
+    return true;
   } catch {
-    return false;
+    return true;
   }
 }
 
 export const NAV_ITEMS = [
   { id: 'ringkasan', label: 'Ringkasan', shortLabel: 'Ringkasan', group: 'utama', Icon: LayoutDashboard },
   { id: 'proyek', label: 'Proyek', shortLabel: 'Proyek', group: 'utama', Icon: FolderKanban },
-  { id: 'tugas', label: 'Semua Tugas', shortLabel: 'Tugas', group: 'utama', Icon: ListTodo },
+  { id: 'tugas', label: 'Tugas', shortLabel: 'Tugas', group: 'utama', Icon: ListTodo },
   { id: 'kalender', label: 'Kalender', shortLabel: 'Kalender', group: 'utama', Icon: CalendarDays },
   { id: 'tim', label: 'Anggota Tim', shortLabel: 'Tim', group: 'kolaborasi', Icon: Users },
   { id: 'aktivitas', label: 'Aktivitas & Laporan', shortLabel: 'Laporan', group: 'kolaborasi', Icon: Activity },
@@ -69,6 +71,8 @@ const NAV_GROUPS = [
 export function AppShell({
   currentPage,
   selectedProjectId = 'all',
+  breadcrumbExtra = null,
+  onBreadcrumbParentClick = null,
   onNavigate,
   onPreloadPage,
   onSelectProject,
@@ -119,6 +123,18 @@ export function AppShell({
       setResetConfirmOpen(false);
     }
   }, [activeUser?.id, isLead]);
+
+  useEffect(() => {
+    const handleOpenSwitcher = () => {
+      setCommandPaletteOpen(false);
+      setShortcutsOpen(false);
+      setMobileDrawerOpen(false);
+      setUserMenuOpen(true);
+      playSfx('tick');
+    };
+    window.addEventListener('selaras:open-user-switcher', handleOpenSwitcher);
+    return () => window.removeEventListener('selaras:open-user-switcher', handleOpenSwitcher);
+  }, []);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
@@ -627,12 +643,30 @@ export function AppShell({
               </div>
 
               <div className="min-w-0">
-                <p className="hidden text-xs font-medium text-neutral-500 lg:block dark:text-neutral-400">
-                  Workspace{' '}
-                  <span className="mx-1 text-neutral-300 dark:text-neutral-600" aria-hidden="true">
+                <p className="hidden items-center text-xs font-medium text-neutral-500 lg:flex dark:text-neutral-400">
+                  <span>Workspace</span>
+                  <span className="mx-1.5 text-neutral-300 dark:text-neutral-600" aria-hidden="true">
                     /
-                  </span>{' '}
-                  <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">{activeNav.label}</span>
+                  </span>
+                  {breadcrumbExtra ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onBreadcrumbParentClick?.()}
+                        className="shrink-0 font-medium text-neutral-600 transition hover:text-[#1F1F1F] hover:underline dark:text-neutral-300 dark:hover:text-[#F6F7ED] cursor-pointer"
+                      >
+                        {activeNav.label}
+                      </button>
+                      <span className="mx-1.5 text-neutral-300 dark:text-neutral-600" aria-hidden="true">
+                        /
+                      </span>
+                      <span className="max-w-[280px] truncate font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                        {breadcrumbExtra}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">{activeNav.label}</span>
+                  )}
                 </p>
                 <p className="truncate text-sm font-semibold text-[#1F1F1F] sm:text-base lg:hidden dark:text-[#F6F7ED]">
                   <span className="sm:hidden">{activeNav.shortLabel}</span>

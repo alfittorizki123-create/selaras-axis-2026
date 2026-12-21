@@ -3,7 +3,6 @@ import {
   ArrowRightLeft,
   Check,
   CheckCircle2,
-  GitBranch,
   LayoutGrid,
   List,
   ListChecks,
@@ -40,10 +39,21 @@ import { BatchReassignModal } from '../components/tasks/BatchReassignModal.jsx';
 import { ReassignTaskModal } from '../components/tasks/ReassignTaskModal.jsx';
 import { TaskFloatingToolbar } from '../components/tasks/TaskFloatingToolbar.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
-import { PluginSlot } from '../components/ui/PluginSlot.jsx';
 import { SwipeableTaskCard } from '../components/ui/SwipeableTaskCard.jsx';
 
-export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavigate }) {
+export function getDefaultTaskScope(isLead) {
+  return isLead ? 'all' : 'mine';
+}
+
+export function TugasPage({
+  selectedProjectId = 'all',
+  embeddedProjectId = null,
+  scopeRequest = null,
+  onSelectProjectId,
+  onNavigate,
+}) {
+  const isEmbedded = Boolean(embeddedProjectId);
+  const effectiveProjectId = isEmbedded ? embeddedProjectId : selectedProjectId;
   const {
     projects,
     members,
@@ -59,12 +69,15 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     notify,
   } = useWorkspace();
 
-  const [viewMode, setViewMode] = useState('board'); // 'board' | 'list' | 'process'
+  const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
   const [mobileColumn, setMobileColumn] = useState(TASK_STATUS.TODO);
+  const [taskScope, setTaskScope] = useState(() => getDefaultTaskScope(isLead)); // 'mine' | 'all' (global)
   const [search, setSearch] = useState('');
   const [filterAssignee, setFilterAssignee] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all'); // 'all' | 'todo' | 'in_progress' | 'done'
   const [filterDue, setFilterDue] = useState('all'); // 'all' | 'overdue' | 'soon'
-  const [onlyMine, setOnlyMine] = useState(false);
+  const [onlyMine, setOnlyMine] = useState(false); // khusus mode embedded Detail Proyek
+  const prevUserIdRef = useRef(activeUser?.id);
 
   const [draggedTaskId, setDraggedTaskId] = useState(null);
   const [dragOverCol, setDragOverCol] = useState(null);
@@ -91,14 +104,45 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
       setQuickTitle('');
       setQuickError('');
     }
+    if (prevUserIdRef.current !== activeUser?.id) {
+      prevUserIdRef.current = activeUser?.id;
+      setTaskScope(getDefaultTaskScope(isLead));
+      setSearch('');
+      setFilterAssignee('all');
+      setFilterStatus('all');
+      setFilterDue('all');
+      setOnlyMine(false);
+    }
   }, [activeUser?.id, isLead]);
 
   useEffect(() => {
-    if (selectedProjectId !== 'all') {
-      setQuickProjectId(selectedProjectId);
+    if (isEmbedded || !scopeRequest?.key) return;
+    if (scopeRequest.scope === 'mine' || scopeRequest.scope === 'all') {
+      setTaskScope(scopeRequest.scope);
+      if (scopeRequest.scope === 'mine') {
+        setFilterAssignee('all');
+      }
+    }
+  }, [isEmbedded, scopeRequest?.key, scopeRequest?.scope]);
+
+  useEffect(() => {
+    if (effectiveProjectId !== 'all') {
+      setQuickProjectId(effectiveProjectId);
       setQuickError('');
     }
-  }, [selectedProjectId]);
+  }, [effectiveProjectId]);
+
+  useEffect(() => {
+    if (!isEmbedded) return;
+    setSelectedTaskIds([]);
+    setSearch('');
+    setFilterAssignee('all');
+    setFilterStatus('all');
+    setFilterDue('all');
+    setOnlyMine(false);
+    setQuickTitle('');
+    setQuickError('');
+  }, [isEmbedded, embeddedProjectId]);
 
   useEffect(() => {
     if (selectedTaskIds.length === 0) return;
@@ -176,6 +220,14 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
 
   const searchRef = useRef(null);
 
+  const scopeTabs = useMemo(
+    () => [
+      { id: 'mine', label: 'Tugas Saya' },
+      { id: 'all', label: 'Semua Tugas' },
+    ],
+    []
+  );
+
   const viewTabs = useMemo(
     () => [
       {
@@ -191,13 +243,6 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
         Icon: LayoutGrid,
         tabId: 'tugas-tab-board',
         controlsId: 'tugas-panel-board',
-      },
-      {
-        id: 'process',
-        label: 'Peta Proses',
-        Icon: GitBranch,
-        tabId: 'tugas-tab-process',
-        controlsId: 'tugas-panel-process',
       },
     ],
     []
@@ -217,10 +262,10 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
   }, []);
 
   useEffect(() => {
-    if (selectedProjectId !== 'all' && !projects.some((p) => p.id === selectedProjectId)) {
+    if (!isEmbedded && selectedProjectId !== 'all' && !projects.some((p) => p.id === selectedProjectId)) {
       onSelectProjectId('all');
     }
-  }, [projects, selectedProjectId, onSelectProjectId]);
+  }, [isEmbedded, projects, selectedProjectId, onSelectProjectId]);
 
   const validFilterAssignee = useMemo(() => {
     if (filterAssignee === 'all') return 'all';
@@ -228,16 +273,22 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
   }, [filterAssignee, members]);
 
   const activeProject =
-    selectedProjectId === 'all'
+    effectiveProjectId === 'all'
       ? null
-      : projects.find((p) => p.id === selectedProjectId) || null;
+      : projects.find((p) => p.id === effectiveProjectId) || null;
+
+  const isMyScope = !isEmbedded ? taskScope === 'mine' : onlyMine;
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
     return tasks.filter((t) => {
-      if (selectedProjectId !== 'all' && t.projectId !== selectedProjectId) return false;
-      if (validFilterAssignee !== 'all' && t.assigneeId !== validFilterAssignee) return false;
-      if (onlyMine && t.assigneeId !== activeUser?.id) return false;
+      if (effectiveProjectId !== 'all' && t.projectId !== effectiveProjectId) return false;
+      if (isMyScope) {
+        if (t.assigneeId !== activeUser?.id) return false;
+      } else if (validFilterAssignee !== 'all' && t.assigneeId !== validFilterAssignee) {
+        return false;
+      }
+      if (filterStatus !== 'all' && t.status !== filterStatus) return false;
       if (filterDue === 'overdue' && !isOverdue(t.dueDate, t.status)) return false;
       if (filterDue === 'soon' && !isDueSoon(t.dueDate, t.status, 3)) return false;
       if (q) {
@@ -246,14 +297,31 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
       }
       return true;
     });
-  }, [tasks, selectedProjectId, validFilterAssignee, filterDue, onlyMine, search, activeUser]);
+  }, [
+    tasks,
+    effectiveProjectId,
+    isMyScope,
+    validFilterAssignee,
+    filterStatus,
+    filterDue,
+    search,
+    activeUser,
+  ]);
 
   const hasActiveFilters =
     Boolean(search.trim()) ||
-    validFilterAssignee !== 'all' ||
+    (!isMyScope && validFilterAssignee !== 'all') ||
+    filterStatus !== 'all' ||
     filterDue !== 'all' ||
-    onlyMine ||
-    selectedProjectId !== 'all';
+    (isEmbedded && onlyMine) ||
+    (!isEmbedded && selectedProjectId !== 'all');
+
+  const handleScopeChange = (nextScope) => {
+    setTaskScope(nextScope);
+    if (nextScope === 'mine') {
+      setFilterAssignee('all');
+    }
+  };
 
   const handleToggleOnlyMine = () => {
     setOnlyMine((prev) => {
@@ -273,9 +341,10 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
   const resetFilters = () => {
     setSearch('');
     setFilterAssignee('all');
+    setFilterStatus('all');
     setFilterDue('all');
     setOnlyMine(false);
-    onSelectProjectId('all');
+    if (!isEmbedded) onSelectProjectId('all');
   };
 
   const getMember = (id) => members.find((m) => m.id === id);
@@ -304,7 +373,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
     if (projects.length === 0) return;
 
     const resolvedProjectId =
-      selectedProjectId !== 'all' ? selectedProjectId : quickProjectId;
+      effectiveProjectId !== 'all' ? effectiveProjectId : quickProjectId;
     const targetProject = projects.find((p) => p.id === resolvedProjectId);
     if (!targetProject) {
       setQuickError('Pilih proyek tujuan terlebih dahulu sebelum menambahkan tugas.');
@@ -591,59 +660,71 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
 
   return (
     <div className="space-y-5">
-      {/* Header + 1 Primary CTA */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
-            {activeProject
-              ? `Fokus Proyek · ${activeProject.categoryTag || 'Aktif'}`
-              : 'Eksekusi Harian'}
-          </p>
-          <h1 className="mt-1 flex flex-wrap items-baseline gap-2 text-2xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
-            {activeProject ? (
-              <>
-                <span className="inline-flex items-center gap-2">
-                  <ProjectDot projectId={activeProject.id} className="h-2.5 w-2.5" />
-                  <span>{activeProject.name}</span>
-                </span>
-                <span className="font-editorial-serif text-2xl font-normal text-neutral-500 dark:text-neutral-400">
-                  — Papan Tugas
-                </span>
-              </>
-            ) : (
-              <>
-                <span>Semua</span>
-                <span className="font-editorial-serif text-[1.7rem] leading-none font-normal">
-                  Tugas
-                </span>
-              </>
+      {/* Header + 1 Primary CTA (hanya pada menu Tugas global) */}
+      {!isEmbedded && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+              {activeProject
+                ? `Fokus Proyek · ${activeProject.categoryTag || 'Aktif'}`
+                : taskScope === 'mine'
+                  ? 'Fokus Pekerjaan Pribadi'
+                  : 'Eksekusi Lintas Proyek'}
+            </p>
+            <h1 className="mt-1 flex flex-wrap items-baseline gap-2 text-2xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
+              {activeProject ? (
+                <>
+                  <span className="inline-flex items-center gap-2">
+                    <ProjectDot projectId={activeProject.id} className="h-2.5 w-2.5" />
+                    <span>{activeProject.name}</span>
+                  </span>
+                  <span className="font-editorial-serif text-2xl font-normal text-neutral-500 dark:text-neutral-400">
+                    — Papan Tugas
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>Tugas</span>
+                  <span className="font-editorial-serif text-[1.7rem] leading-none font-normal">
+                    {taskScope === 'mine' ? 'Saya' : 'Tim'}
+                  </span>
+                </>
+              )}
+            </h1>
+            <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
+              {taskScope === 'mine'
+                ? 'Fokus pada daftar tugas yang menjadi tanggung jawab Anda di seluruh proyek.'
+                : isLead
+                  ? 'Kelola tugas lintas proyek, seret kartu Kanban, atau tambah cepat di kolom Belum Dimulai.'
+                  : 'Pantau seluruh tugas tim lintas proyek dan buka detail untuk berdiskusi di komentar.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <SegmentedTabs
+              tabs={scopeTabs}
+              activeId={taskScope}
+              onChange={handleScopeChange}
+              ariaLabel="Pilih cakupan tugas"
+            />
+            {isLead && (
+              <Button onClick={() => setTaskModalOpen(true)} disabled={projects.length === 0} className="shrink-0">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Tugas Baru</span>
+              </Button>
             )}
-          </h1>
-          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-            {isLead
-              ? 'Seret kartu, tambah cepat di kolom Aktif, atau tandai selesai dalam satu klik.'
-              : 'Kelola tugas milik Anda atau buka tugas rekan lain untuk berdiskusi di komentar.'}
-          </p>
+          </div>
         </div>
+      )}
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isLead && (
-            <Button onClick={() => setTaskModalOpen(true)} disabled={projects.length === 0} className="shrink-0">
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Tugas Baru</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {!isLead && (
+      {!isEmbedded && !isLead && (
         <RoleNoticeBanner>
           <strong>Mode Anggota:</strong> Anda dapat mengubah status, mengisi sub-tugas, dan mengunggah lampiran pada tugas milik Anda sendiri. Pengalihan tugas diatur oleh <strong>Lead</strong> (bila berhalangan, tulis di komentar), dan tugas rekan lain tetap bisa dibaca serta dikomentari.
         </RoleNoticeBanner>
       )}
 
-      {/* Info Ringkas Proyek Terpilih */}
-      {activeProject && (
+      {/* Info Ringkas Proyek Terpilih (hanya di Semua Tugas global) */}
+      {!isEmbedded && activeProject && (
         <Card className="p-4">
           {(() => {
             const prog = getProjectProgress(activeProject.id, tasks);
@@ -714,49 +795,76 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               )}
             </div>
 
-            <label htmlFor="v2-filter-project" className="sr-only">
-              Filter proyek
+            {!isEmbedded && (
+              <>
+                <label htmlFor="v2-filter-project" className="sr-only">
+                  Filter proyek
+                </label>
+                <select
+                  id="v2-filter-project"
+                  value={selectedProjectId}
+                  onChange={(e) => onSelectProjectId(e.target.value)}
+                  className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                >
+                  <option value="all">Semua Proyek</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+
+            {isEmbedded && (
+              <button
+                type="button"
+                aria-pressed={onlyMine}
+                onClick={handleToggleOnlyMine}
+                className={`min-h-10 w-full shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-medium transition sm:w-auto cursor-pointer ${
+                  onlyMine
+                    ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                    : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
+                }`}
+              >
+                Tugas Saya
+              </button>
+            )}
+
+            {!isMyScope && (
+              <>
+                <label htmlFor="v2-filter-assignee" className="sr-only">
+                  Filter anggota
+                </label>
+                <select
+                  id="v2-filter-assignee"
+                  value={validFilterAssignee}
+                  onChange={(e) => handleAssigneeChange(e.target.value)}
+                  className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                >
+                  <option value="all">Semua Anggota</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+
+            <label htmlFor="v2-filter-status" className="sr-only">
+              Filter status tugas
             </label>
             <select
-              id="v2-filter-project"
-              value={selectedProjectId}
-              onChange={(e) => onSelectProjectId(e.target.value)}
+              id="v2-filter-status"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
               className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
-              <option value="all">Semua Proyek</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              aria-pressed={onlyMine}
-              onClick={handleToggleOnlyMine}
-              className={`min-h-10 w-full shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-medium transition sm:w-auto cursor-pointer ${
-                onlyMine
-                  ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
-                  : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
-              }`}
-            >
-              Tugas Saya
-            </button>
-
-            <label htmlFor="v2-filter-assignee" className="sr-only">
-              Filter anggota
-            </label>
-            <select
-              id="v2-filter-assignee"
-              value={validFilterAssignee}
-              onChange={(e) => handleAssigneeChange(e.target.value)}
-              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
-            >
-              <option value="all">Semua Anggota</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
+              <option value="all">Semua Status</option>
+              {STATUS_ORDER.map((statusId) => (
+                <option key={statusId} value={statusId}>
+                  {STATUS_META[statusId].label}
                 </option>
               ))}
             </select>
@@ -794,15 +902,23 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
       </Card>
 
       {/* Konten Utama */}
-      {filteredTasks.length === 0 && !(viewMode === 'board' && isLead && projects.length > 0 && !search.trim() && validFilterAssignee === 'all' && filterDue === 'all' && !onlyMine) ? (
+      {filteredTasks.length === 0 && !(viewMode === 'board' && isLead && projects.length > 0 && !search.trim() && validFilterAssignee === 'all' && filterStatus === 'all' && filterDue === 'all' && !isMyScope) ? (
         <EmptyState
-          title="Belum ada tugas yang cocok"
+          title={
+            !isEmbedded && taskScope === 'mine' && !hasActiveFilters
+              ? 'Belum ada tugas untuk Anda'
+              : 'Belum ada tugas yang cocok'
+          }
           description={
             projects.length === 0
               ? 'Buat proyek terlebih dahulu di menu Proyek sebelum menambahkan tugas.'
               : hasActiveFilters
                 ? 'Coba ubah atau reset filter pencarian di atas.'
-                : 'Klik tombol "Tugas Baru" untuk menambahkan tugas pertama.'
+                : !isEmbedded && taskScope === 'mine'
+                  ? 'Anda dapat beralih ke "Semua Tugas" untuk melihat pekerjaan tim atau membuka proyek aktif.'
+                  : isLead
+                    ? 'Klik tombol "Tugas Baru" untuk menambahkan tugas pertama.'
+                    : 'Belum ada tugas yang tercatat pada cakupan ini.'
           }
           action={
             hasActiveFilters ? (
@@ -813,11 +929,15 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               <Button size="sm" onClick={() => onNavigate('proyek')}>
                 Buka Menu Proyek
               </Button>
-            ) : (
+            ) : !isEmbedded && taskScope === 'mine' ? (
+              <Button size="sm" variant="secondary" onClick={() => handleScopeChange('all')}>
+                Lihat Semua Tugas
+              </Button>
+            ) : isLead ? (
               <Button size="sm" onClick={() => setTaskModalOpen(true)}>
                 Buat Tugas Baru
               </Button>
-            )
+            ) : null
           }
         />
       ) : viewMode === 'board' ? (
@@ -903,7 +1023,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
 
                   {statusId === TASK_STATUS.TODO && isLead && projects.length > 0 && (
                     <form onSubmit={handleQuickAddSubmit} noValidate className="mb-2.5 space-y-1.5">
-                      {selectedProjectId === 'all' ? (
+                      {effectiveProjectId === 'all' ? (
                         <div>
                           <label htmlFor="v2-quick-add-project" className="sr-only">
                             Pilih proyek tujuan tugas cepat
@@ -984,18 +1104,6 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
               );
             })}
           </div>
-        </div>
-      ) : viewMode === 'process' ? (
-        <div id="tugas-panel-process" role="tabpanel" aria-labelledby="tugas-tab-process">
-          <PluginSlot
-            name="tugas.view.processTree"
-            context={{
-              tasks: filteredTasks,
-              project: activeProject,
-              members,
-              onSelectTask: openTaskDetail,
-            }}
-          />
         </div>
       ) : (
         <div id="tugas-panel-list" role="tabpanel" aria-labelledby="tugas-tab-list">
@@ -1180,7 +1288,7 @@ export function TugasPage({ selectedProjectId = 'all', onSelectProjectId, onNavi
       <TaskFormModal
         open={taskModalOpen}
         onClose={() => setTaskModalOpen(false)}
-        defaultProjectId={selectedProjectId}
+        defaultProjectId={effectiveProjectId}
       />
 
       <ReassignTaskModal

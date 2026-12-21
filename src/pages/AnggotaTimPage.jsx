@@ -565,7 +565,6 @@ export function AnggotaTimPage() {
       {/* Grid Kartu Anggota Tim */}
       <section aria-label="Daftar anggota tim" className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {memberStats.map(({ member, stat }) => {
-          const isExpanded = toggledMembers[member.id] ?? stat.activeTasks.length > 0;
           const loadTone =
             stat.overdueCount > 0 ||
             stat.activeCount >= 4 ||
@@ -574,6 +573,9 @@ export function AnggotaTimPage() {
               : stat.activeCount <= 1
                 ? 'light'
                 : 'balanced';
+          const defaultExpanded =
+            stat.activeTasks.length > 0 && (loadTone === 'heavy' || stat.overdueCount > 0);
+          const isExpanded = toggledMembers[member.id] ?? defaultExpanded;
 
           const loadMeta =
             loadTone === 'heavy'

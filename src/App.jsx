@@ -11,6 +11,8 @@ import { runPageTransition } from './utils/viewTransitions.js';
 const PAGE_LOADERS = {
   proyek: () =>
     import('./pages/ProyekListPage.jsx').then((m) => ({ default: m.ProyekListPage })),
+  proyekDetail: () =>
+    import('./pages/ProjectDetailPage.jsx').then((m) => ({ default: m.ProjectDetailPage })),
   tugas: () =>
     import('./pages/TugasPage.jsx').then((m) => ({ default: m.TugasPage })),
   kalender: () =>
@@ -41,6 +43,7 @@ function preloadPage(pageId) {
 }
 
 const ProyekListPage = lazy(() => preloadPage('proyek'));
+const ProjectDetailPage = lazy(() => preloadPage('proyekDetail'));
 const TugasPage = lazy(() => preloadPage('tugas'));
 const KalenderPage = lazy(() => preloadPage('kalender'));
 const AnggotaTimPage = lazy(() => preloadPage('tim'));
@@ -60,11 +63,67 @@ function PageLoadingFallback() {
 }
 
 const VALID_PAGES = new Set(NAV_ITEMS.map((item) => item.id));
+const VALID_PROJECT_TABS = new Set(['ringkasan', 'tugas', 'proses', 'aktivitas']);
 const NAV_INDEX_MAP = new Map(NAV_ITEMS.map((item, idx) => [item.id, idx]));
 
-function readPageFromHash() {
-  const cleaned = window.location.hash.replace(/^#\/?/, '').trim();
-  return VALID_PAGES.has(cleaned) ? cleaned : 'ringkasan';
+export function parseRouteFromHash(rawHash = '') {
+  const cleaned = String(rawHash || '').replace(/^#\/?/, '').trim();
+  const [pathPart, queryPart = ''] = cleaned.split('?');
+  const segments = pathPart.split('/').filter(Boolean);
+  const page = segments[0] || '';
+
+  if (page === 'proyek' && segments[1]) {
+    let projectId = segments[1];
+    try {
+      projectId = decodeURIComponent(segments[1]);
+    } catch {
+      projectId = segments[1];
+    }
+    const params = new URLSearchParams(queryPart);
+    const rawTab = (params.get('tab') || '').trim();
+    const projectTab = VALID_PROJECT_TABS.has(rawTab) ? rawTab : 'ringkasan';
+    return { page: 'proyek', projectDetailId: projectId, projectTab };
+  }
+
+  if (page === 'tugas') {
+    const params = new URLSearchParams(queryPart);
+    const rawView = (params.get('view') || '').trim().toLowerCase();
+    if (rawView === 'process' || rawView === 'proses') {
+      const legacyProjectId = (params.get('projectId') || params.get('project') || '').trim();
+      if (legacyProjectId) {
+        return {
+          page: 'proyek',
+          projectDetailId: legacyProjectId,
+          projectTab: 'proses',
+          legacyProcessRedirect: true,
+        };
+      }
+      return {
+        page: 'proyek',
+        projectDetailId: null,
+        projectTab: 'ringkasan',
+        legacyProcessRedirect: true,
+      };
+    }
+  }
+
+  return {
+    page: VALID_PAGES.has(page) ? page : 'ringkasan',
+    projectDetailId: null,
+    projectTab: 'ringkasan',
+  };
+}
+
+function buildProjectDetailHash(projectId, tab = 'ringkasan') {
+  const encodedId = encodeURIComponent(projectId);
+  const safeTab = VALID_PROJECT_TABS.has(tab) ? tab : 'ringkasan';
+  return safeTab === 'ringkasan'
+    ? `#/proyek/${encodedId}`
+    : `#/proyek/${encodedId}?tab=${safeTab}`;
+}
+
+function readRouteFromHash() {
+  return parseRouteFromHash(window.location.hash);
 }
 
 function readInviteTokenFromSearch() {
@@ -99,17 +158,41 @@ function WorkspaceApp() {
     notify,
   } = useWorkspace();
 
-  const [currentPage, setCurrentPage] = useState(readPageFromHash);
+  const initialRoute = useRef(null);
+  if (initialRoute.current === null) {
+    initialRoute.current = readRouteFromHash();
+  }
+
+  const [currentPage, setCurrentPage] = useState(() => initialRoute.current.page);
+  const [projectDetailId, setProjectDetailId] = useState(
+    () => initialRoute.current.projectDetailId
+  );
+  const [projectDetailTab, setProjectDetailTab] = useState(
+    () => initialRoute.current.projectTab
+  );
+  const [projectListFilter, setProjectListFilter] = useState({
+    search: '',
+    sortBy: 'deadline-asc',
+  });
   const [selectedProjectId, setSelectedProjectId] = useState('all');
   const [aktivitasTabRequest, setAktivitasTabRequest] = useState({ tab: 'laporan', key: 0 });
+  const [tugasScopeRequest, setTugasScopeRequest] = useState({ scope: null, key: 0 });
+  const [proyekCreateRequestKey, setProyekCreateRequestKey] = useState(0);
   const [urlInviteToken, setUrlInviteToken] = useState(readInviteTokenFromSearch);
   const invalidInviteNotifiedRef = useRef('');
+  const invalidProjectNotifiedRef = useRef('');
+  const intentionalDeleteProjectIdRef = useRef('');
   const currentPageRef = useRef(currentPage);
+  const projectDetailIdRef = useRef(projectDetailId);
   const pendingProgrammaticHashRef = useRef('');
 
   useEffect(() => {
     currentPageRef.current = currentPage;
   }, [currentPage]);
+
+  useEffect(() => {
+    projectDetailIdRef.current = projectDetailId;
+  }, [projectDetailId]);
 
   useEffect(() => {
     const warmPages = () => {
@@ -139,30 +222,79 @@ function WorkspaceApp() {
       }
       pendingProgrammaticHashRef.current = '';
 
-      const nextPage = readPageFromHash();
-      if (nextPage === currentPageRef.current) {
+      const nextRoute = readRouteFromHash();
+      if (nextRoute.legacyProcessRedirect) {
+        if (!nextRoute.projectDetailId) {
+          notify('Peta Proses tersedia di dalam halaman Detail Proyek. Pilih proyek terlebih dahulu.', 'info');
+        }
+        const targetHash = nextRoute.projectDetailId
+          ? buildProjectDetailHash(nextRoute.projectDetailId, 'proses')
+          : '#/proyek';
+        try {
+          const url = new URL(window.location.href);
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${targetHash}`);
+        } catch {
+          pendingProgrammaticHashRef.current = targetHash;
+          window.location.hash = targetHash;
+        }
+      }
+
+      const samePageAndDetail =
+        nextRoute.page === currentPageRef.current &&
+        nextRoute.projectDetailId === projectDetailIdRef.current;
+
+      if (samePageAndDetail) {
+        if (nextRoute.projectDetailId) {
+          setProjectDetailTab(nextRoute.projectTab);
+        }
         closeTaskDetail();
         return;
       }
 
       const oldIdx = NAV_INDEX_MAP.get(currentPageRef.current) ?? 0;
-      const newIdx = NAV_INDEX_MAP.get(nextPage) ?? 0;
-      const type = newIdx >= oldIdx ? 'nav-down' : 'nav-up';
+      const newIdx = NAV_INDEX_MAP.get(nextRoute.page) ?? 0;
+      const type =
+        nextRoute.projectDetailId && !projectDetailIdRef.current
+          ? 'drill-in'
+          : newIdx >= oldIdx
+            ? 'nav-down'
+            : 'nav-up';
 
       runPageTransition({
-        preload: () => preloadPage(nextPage),
+        preload: () =>
+          preloadPage(nextRoute.projectDetailId ? 'proyekDetail' : nextRoute.page),
         type,
         update: () => {
           closeTaskDetail();
-          currentPageRef.current = nextPage;
-          setCurrentPage(nextPage);
+          currentPageRef.current = nextRoute.page;
+          projectDetailIdRef.current = nextRoute.projectDetailId;
+          setCurrentPage(nextRoute.page);
+          setProjectDetailId(nextRoute.projectDetailId);
+          setProjectDetailTab(nextRoute.projectTab);
         },
       });
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [closeTaskDetail]);
+  }, [closeTaskDetail, notify]);
+
+  useEffect(() => {
+    if (!initialRoute.current?.legacyProcessRedirect) return;
+    if (!initialRoute.current.projectDetailId) {
+      notify('Peta Proses tersedia di dalam halaman Detail Proyek. Pilih proyek terlebih dahulu.', 'info');
+    }
+    const targetHash = initialRoute.current.projectDetailId
+      ? buildProjectDetailHash(initialRoute.current.projectDetailId, 'proses')
+      : '#/proyek';
+    try {
+      const url = new URL(window.location.href);
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${targetHash}`);
+    } catch {
+      pendingProgrammaticHashRef.current = targetHash;
+      window.location.hash = targetHash;
+    }
+  }, [notify]);
 
   useEffect(() => {
     if (selectedProjectId === 'all') return;
@@ -171,6 +303,33 @@ function WorkspaceApp() {
       setSelectedProjectId('all');
     }
   }, [projects, selectedProjectId]);
+
+  // Fallback ramah jika URL detail proyek tidak valid atau proyek baru dihapus
+  useEffect(() => {
+    if (!projectDetailId) return;
+    const exists = projects.some((p) => p.id === projectDetailId);
+    if (exists) {
+      invalidProjectNotifiedRef.current = '';
+      return;
+    }
+
+    const wasDeletedIntentionally = intentionalDeleteProjectIdRef.current === projectDetailId;
+    intentionalDeleteProjectIdRef.current = '';
+    if (!wasDeletedIntentionally && invalidProjectNotifiedRef.current !== projectDetailId) {
+      invalidProjectNotifiedRef.current = projectDetailId;
+      notify('Proyek tidak ditemukan atau sudah dihapus. Dialihkan ke Daftar Proyek.', 'info');
+    }
+    projectDetailIdRef.current = null;
+    setProjectDetailId(null);
+    setProjectDetailTab('ringkasan');
+    try {
+      const url = new URL(window.location.href);
+      window.history.replaceState({}, '', `${url.pathname}${url.search}#/proyek`);
+    } catch {
+      pendingProgrammaticHashRef.current = '#/proyek';
+      window.location.hash = '#/proyek';
+    }
+  }, [projects, projectDetailId, notify]);
 
   const matchedInvite = urlInviteToken
     ? (invitations || []).find((inv) => inv.token === urlInviteToken) || null
@@ -190,7 +349,17 @@ function WorkspaceApp() {
     (pageId, options) => {
       if (!VALID_PAGES.has(pageId)) return;
 
-      const targetHash = `#/${pageId}`;
+      const nextDetailId =
+        pageId === 'proyek' && options?.projectDetailId ? options.projectDetailId : null;
+      const nextDetailTab =
+        nextDetailId && VALID_PROJECT_TABS.has(options?.projectTab)
+          ? options.projectTab
+          : 'ringkasan';
+
+      const targetHash = nextDetailId
+        ? buildProjectDetailHash(nextDetailId, nextDetailTab)
+        : `#/${pageId}`;
+
       const syncHash = () => {
         if (window.location.hash !== targetHash) {
           pendingProgrammaticHashRef.current = targetHash;
@@ -205,15 +374,32 @@ function WorkspaceApp() {
             key: prev.key + 1,
           }));
         }
+        if (pageId === 'tugas' && options?.scope) {
+          setTugasScopeRequest((prev) => ({
+            scope: options.scope,
+            key: prev.key + 1,
+          }));
+        }
+        if (pageId === 'proyek' && options?.openCreateProject) {
+          setProyekCreateRequestKey((prev) => prev + 1);
+        }
         if (options?.projectId !== undefined) {
           setSelectedProjectId(options.projectId);
         }
         closeTaskDetail();
         currentPageRef.current = pageId;
+        projectDetailIdRef.current = nextDetailId;
         setCurrentPage(pageId);
+        setProjectDetailId(nextDetailId);
+        setProjectDetailTab(nextDetailTab);
       };
 
-      if (pageId === currentPageRef.current && options?.transitionType !== 'drill-in') {
+      const isSameDestination =
+        pageId === currentPageRef.current &&
+        nextDetailId === projectDetailIdRef.current &&
+        options?.transitionType !== 'drill-in';
+
+      if (isSameDestination) {
         commitState();
         syncHash();
         window.scrollTo(0, 0);
@@ -230,7 +416,7 @@ function WorkspaceApp() {
             : 'nav-up';
 
       runPageTransition({
-        preload: () => preloadPage(pageId),
+        preload: () => preloadPage(nextDetailId ? 'proyekDetail' : pageId),
         type,
         update: () => {
           commitState();
@@ -242,12 +428,45 @@ function WorkspaceApp() {
     [closeTaskDetail]
   );
 
-  const openProjectTasks = useCallback(
-    (projectId) => {
-      navigate('tugas', { transitionType: 'drill-in', projectId });
+  const openProjectDetail = useCallback(
+    (projectId, tab = 'ringkasan') => {
+      if (!projectId) return;
+      navigate('proyek', {
+        transitionType: 'drill-in',
+        projectDetailId: projectId,
+        projectTab: tab,
+      });
     },
     [navigate]
   );
+
+  const handleProjectTabChange = useCallback(
+    (nextTab) => {
+      if (!projectDetailId || !VALID_PROJECT_TABS.has(nextTab)) return;
+      setProjectDetailTab(nextTab);
+      const nextHash = buildProjectDetailHash(projectDetailId, nextTab);
+      try {
+        const url = new URL(window.location.href);
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${nextHash}`);
+      } catch {
+        pendingProgrammaticHashRef.current = nextHash;
+        window.location.hash = nextHash;
+      }
+    },
+    [projectDetailId]
+  );
+
+  const handleProjectDeletedFromDetail = useCallback(() => {
+    if (projectDetailId) {
+      intentionalDeleteProjectIdRef.current = projectDetailId;
+    }
+    navigate('proyek');
+  }, [projectDetailId, navigate]);
+
+  const activeDetailProject =
+    currentPage === 'proyek' && projectDetailId
+      ? projects.find((p) => p.id === projectDetailId) || null
+      : null;
 
   const handleDismissInvite = () => {
     clearInviteTokenFromUrl();
@@ -266,22 +485,40 @@ function WorkspaceApp() {
     <>
       <AppShell
         currentPage={currentPage}
-        selectedProjectId={selectedProjectId}
+        selectedProjectId={activeDetailProject ? activeDetailProject.id : selectedProjectId}
+        breadcrumbExtra={activeDetailProject?.name || null}
+        onBreadcrumbParentClick={activeDetailProject ? () => navigate('proyek') : null}
         onNavigate={navigate}
         onPreloadPage={preloadPage}
-        onSelectProject={openProjectTasks}
+        onSelectProject={openProjectDetail}
       >
         {currentPage === 'ringkasan' && <RingkasanPage onNavigate={navigate} />}
         {currentPage !== 'ringkasan' && (
           <Suspense fallback={<PageLoadingFallback />}>
-            {currentPage === 'proyek' && (
-              <ProyekListPage onOpenProjectTasks={openProjectTasks} />
+            {currentPage === 'proyek' && !activeDetailProject && (
+              <ProyekListPage
+                onOpenProjectTasks={openProjectDetail}
+                filterState={projectListFilter}
+                onFilterStateChange={setProjectListFilter}
+                openCreateRequestKey={proyekCreateRequestKey}
+              />
+            )}
+            {currentPage === 'proyek' && activeDetailProject && (
+              <ProjectDetailPage
+                projectId={activeDetailProject.id}
+                activeTab={projectDetailTab}
+                onTabChange={handleProjectTabChange}
+                onBackToProjects={() => navigate('proyek')}
+                onProjectDeleted={handleProjectDeletedFromDetail}
+                onNavigate={navigate}
+              />
             )}
             {currentPage === 'tugas' && (
               <TugasPage
                 selectedProjectId={selectedProjectId}
                 onSelectProjectId={setSelectedProjectId}
                 onNavigate={navigate}
+                scopeRequest={tugasScopeRequest}
               />
             )}
             {currentPage === 'kalender' && <KalenderPage />}

@@ -37,8 +37,6 @@ import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js
 import { playSfx } from '../../utils/soundFx.js';
 import { spawnCompletionBurst } from '../../utils/particleBurst.js';
 import {
-  canCompleteTask,
-  canStartTask,
   getUnmetDependencies,
   validateTaskDueDateAgainstProject,
 } from '../../utils/taskGuards.js';
@@ -418,6 +416,50 @@ export function TaskDetailDrawer() {
               </span>
             )}
           </div>
+
+          {/* Ringkasan Cepat Hambatan / Prasyarat Belum Terpenuhi */}
+          {!isDone && (task.blocked || unmetDeps.waiting) && (
+            <div
+              role="status"
+              className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/90 p-3 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200"
+            >
+              {task.blocked && (
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <AlertTriangle
+                      className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                      aria-hidden="true"
+                    />
+                    <p className="leading-snug">
+                      <strong className="font-semibold">Tugas terhambat:</strong>{' '}
+                      {task.blockerReason || 'Kendala belum dirinci.'} Cabut hambatan terlebih dahulu sebelum menyelesaikan tugas.
+                    </p>
+                  </div>
+                  {canWork && (
+                    <button
+                      type="button"
+                      onClick={() => updateTaskBlocker(task.id, false, '')}
+                      className="shrink-0 rounded-lg border border-amber-300 bg-white px-2 py-1 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100/70 dark:border-amber-800 dark:bg-[#191918] dark:text-amber-200 dark:hover:bg-amber-950/60 cursor-pointer"
+                    >
+                      Cabut Hambatan
+                    </button>
+                  )}
+                </div>
+              )}
+              {unmetDeps.waiting && (
+                <div className="flex items-start gap-2">
+                  <AlertTriangle
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                    aria-hidden="true"
+                  />
+                  <p className="leading-snug">
+                    <strong className="font-semibold">Menunggu prasyarat selesai:</strong>{' '}
+                    {unmetDeps.blockingTaskTitles.join(', ')}. Tugas baru dapat dimulai atau diselesaikan setelah prasyarat tersebut selesai.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Mode Edit atau Tampilan Deskripsi */}
           {isLead && isEditing ? (
@@ -1009,6 +1051,27 @@ export function TaskDetailDrawer() {
                 </>
               )}
 
+              {!isDone && !task.blocked && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setBlockerDraftOpen(true);
+                    setBlockerError('');
+                    window.requestAnimationFrame(() => {
+                      blockerInputRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      });
+                      blockerInputRef.current?.focus();
+                    });
+                  }}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Lapor Hambatan</span>
+                </Button>
+              )}
+
               {isLead && !isEditing && (
                 <Button size="sm" variant="secondary" onClick={openEditMode}>
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1030,22 +1093,6 @@ export function TaskDetailDrawer() {
                 </Button>
               )}
             </div>
-
-            {!isDone && (() => {
-              const startGuard = isTodo ? canStartTask(task, tasks) : { allowed: true };
-              const completeGuard = canCompleteTask(task, tasks);
-              const reason = !startGuard.allowed ? startGuard.reason : !completeGuard.allowed ? completeGuard.reason : '';
-              if (!reason) return null;
-              return (
-                <div
-                  role="status"
-                  className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-                >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  <p className="leading-snug">{reason}</p>
-                </div>
-              );
-            })()}
           </section>
           )}
 
