@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { usePresence } from '../../hooks/usePresence.js';
+import { lockBodyScroll, unlockBodyScroll } from '../../utils/scrollLock.js';
 import { Button } from './Primitives.jsx';
 
 const openModalStack = [];
@@ -74,16 +75,14 @@ export function Modal({
       }
     };
     document.addEventListener('keydown', handleKeyDown);
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
 
     return () => {
       const idx = openModalStack.lastIndexOf(token);
       if (idx !== -1) openModalStack.splice(idx, 1);
 
       document.removeEventListener('keydown', handleKeyDown);
-      if (openModalStack.length === 0) {
-        document.body.style.overflow = '';
-      }
+      unlockBodyScroll();
       if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') {
         prevFocus.focus();
       } else {
@@ -138,7 +137,7 @@ export function Modal({
             : `max-h-[90dvh] rounded-t-2xl sm:rounded-2xl ${maxWidth}`
         } ${panelMotionClass}`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-neutral-200/80 px-5 py-4 dark:border-neutral-800">
+        <div className="flex items-start justify-between gap-3 border-b border-neutral-200/80 px-4 py-3.5 sm:px-5 sm:py-4 dark:border-neutral-800">
           <div className="min-w-0">
             <h2
               id={titleId}
@@ -153,14 +152,26 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition-[background-color,color,transform] duration-150 hover:bg-[#F4F4F4] hover:text-[#1F1F1F] active:scale-[0.96] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
+            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition-[background-color,color,transform] duration-150 hover:bg-[#F4F4F4] hover:text-[#1F1F1F] active:scale-[0.96] dark:text-neutral-400 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer"
             aria-label="Tutup panel"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div
+          className="flex-1 overflow-y-auto overscroll-contain scroll-pb-24 px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-5"
+          onFocusCapture={(e) => {
+            const tag = e.target?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+              window.setTimeout(() => {
+                e.target?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+              }, 120);
+            }
+          }}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

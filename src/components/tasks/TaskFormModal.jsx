@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { useWorkspace } from '../../store/WorkspaceContext.jsx';
+import { useUnsavedDraft, useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { offsetDate } from '../../utils/format.js';
 import { evaluateCapacityGuard, validateTaskDueDateAgainstProject } from '../../utils/taskGuards.js';
 import { Button } from '../ui/Primitives.jsx';
@@ -21,6 +21,24 @@ export function TaskFormModal({
   const [dueDate, setDueDate] = useState(defaultDueDate || offsetDate(4));
   const [errors, setErrors] = useState({});
   const [shakeCount, setShakeCount] = useState(0);
+  const prevUserIdRef = useRef(activeUser?.id);
+
+  useUnsavedDraft(
+    'task-form-modal',
+    open && Boolean(title.trim().length > 0 || description.trim().length > 0)
+  );
+
+  useEffect(() => {
+    if (prevUserIdRef.current !== activeUser?.id) {
+      prevUserIdRef.current = activeUser?.id;
+      if (open) {
+        setTitle('');
+        setDescription('');
+        setErrors({});
+        onClose?.();
+      }
+    }
+  }, [activeUser?.id, open, onClose]);
 
   useEffect(() => {
     if (!open) return;

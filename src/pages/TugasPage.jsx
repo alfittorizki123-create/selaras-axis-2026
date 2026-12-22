@@ -1,24 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowRightLeft,
   Check,
   CheckCircle2,
   LayoutGrid,
   List,
   ListChecks,
+  Lock,
   Paperclip,
   Play,
   Plus,
   RotateCcw,
   Search,
+  SlidersHorizontal,
 } from 'lucide-react';
-import { useWorkspace } from '../store/WorkspaceContext.jsx';
+import { useUnsavedDraft, useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
 import { playSfx } from '../utils/soundFx.js';
 import { spawnCompletionBurst } from '../utils/particleBurst.js';
 import { getProjectProgress, STATUS_META, STATUS_ORDER } from '../utils/summary.js';
-import { getUnmetDependencies, validateTaskDueDateAgainstProject } from '../utils/taskGuards.js';
-import { getNextTaskStatus, isActiveTaskStatus, TASK_STATUS } from '../utils/taskStatus.js';
+import {
+  getTaskPrimaryAction,
+  getUnmetDependencies,
+  validateTaskDueDateAgainstProject,
+} from '../utils/taskGuards.js';
+import { isActiveTaskStatus, TASK_STATUS } from '../utils/taskStatus.js';
 import {
   Avatar,
   BlockedBadge,
@@ -39,10 +46,54 @@ import { BatchReassignModal } from '../components/tasks/BatchReassignModal.jsx';
 import { ReassignTaskModal } from '../components/tasks/ReassignTaskModal.jsx';
 import { TaskFloatingToolbar } from '../components/tasks/TaskFloatingToolbar.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
+import { Modal } from '../components/ui/Modal.jsx';
 import { SwipeableTaskCard } from '../components/ui/SwipeableTaskCard.jsx';
 
 export function getDefaultTaskScope(isLead) {
   return isLead ? 'all' : 'mine';
+}
+
+export function resolveMobileFilterDecision(applied, draft, decision) {
+  if (decision === 'apply' && draft) {
+    return {
+      projectId: draft.projectId ?? applied.projectId ?? 'all',
+      assignee: draft.onlyMine ? 'all' : (draft.assignee ?? applied.assignee ?? 'all'),
+      status: draft.status ?? applied.status ?? 'all',
+      due: draft.due ?? applied.due ?? 'all',
+      onlyMine: Boolean(draft.onlyMine),
+    };
+  }
+  if (decision === 'reset') {
+    return {
+      projectId: 'all',
+      assignee: 'all',
+      status: 'all',
+      due: 'all',
+      onlyMine: false,
+    };
+  }
+  return {
+    projectId: applied.projectId ?? 'all',
+    assignee: applied.assignee ?? 'all',
+    status: applied.status ?? 'all',
+    due: applied.due ?? 'all',
+    onlyMine: Boolean(applied.onlyMine),
+  };
+}
+
+export function pickDefaultMobileKanbanColumn(taskList = [], explicitStatusFilter = 'all') {
+  if (
+    explicitStatusFilter === TASK_STATUS.TODO ||
+    explicitStatusFilter === TASK_STATUS.IN_PROGRESS ||
+    explicitStatusFilter === TASK_STATUS.DONE
+  ) {
+    return explicitStatusFilter;
+  }
+  const safe = Array.isArray(taskList) ? taskList : [];
+  if (safe.some((t) => t.status === TASK_STATUS.IN_PROGRESS)) return TASK_STATUS.IN_PROGRESS;
+  if (safe.some((t) => t.status === TASK_STATUS.TODO)) return TASK_STATUS.TODO;
+  if (safe.some((t) => t.status === TASK_STATUS.DONE)) return TASK_STATUS.DONE;
+  return TASK_STATUS.IN_PROGRESS;
 }
 
 export function TugasPage({
@@ -70,7 +121,11 @@ export function TugasPage({
   } = useWorkspace();
 
   const [viewMode, setViewMode] = useState('board'); // 'board' | 'list'
-  const [mobileColumn, setMobileColumn] = useState(TASK_STATUS.TODO);
+  const [mobileColumn, setMobileColumn] = useState(TASK_STATUS.IN_PROGRESS);
+  const mobileColumnManualRef = useRef(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [mobileFilterDraft, setMobileFilterDraft] = useState(null);
+  const [mobileQuickAddOpen, setMobileQuickAddOpen] = useState(false);
   const [taskScope, setTaskScope] = useState(() => getDefaultTaskScope(isLead)); // 'mine' | 'all' (global)
   const [search, setSearch] = useState('');
   const [filterAssignee, setFilterAssignee] = useState('all');
@@ -95,17 +150,29 @@ export function TugasPage({
     [tasks, selectedTaskIds, canManageTask]
   );
 
+  useUnsavedDraft(
+    isEmbedded ? `tugas-quick-add-${embeddedProjectId}` : 'tugas-quick-add',
+    Boolean(quickTitle.trim())
+  );
+
   useEffect(() => {
     setSelectedTaskIds([]);
     if (!isLead) {
       setTaskModalOpen(false);
       setReassignTarget(null);
       setBatchReassignOpen(false);
-      setQuickTitle('');
-      setQuickError('');
     }
     if (prevUserIdRef.current !== activeUser?.id) {
       prevUserIdRef.current = activeUser?.id;
+      mobileColumnManualRef.current = false;
+      setMobileFilterOpen(false);
+      setMobileFilterDraft(null);
+      setMobileQuickAddOpen(false);
+      setTaskModalOpen(false);
+      setReassignTarget(null);
+      setBatchReassignOpen(false);
+      setQuickTitle('');
+      setQuickError('');
       setTaskScope(getDefaultTaskScope(isLead));
       setSearch('');
       setFilterAssignee('all');
@@ -117,13 +184,35 @@ export function TugasPage({
 
   useEffect(() => {
     if (isEmbedded || !scopeRequest?.key) return;
+    mobileColumnManualRef.current = false;
     if (scopeRequest.scope === 'mine' || scopeRequest.scope === 'all') {
       setTaskScope(scopeRequest.scope);
       if (scopeRequest.scope === 'mine') {
         setFilterAssignee('all');
       }
     }
-  }, [isEmbedded, scopeRequest?.key, scopeRequest?.scope]);
+    if (
+      scopeRequest.filterDue === 'all' ||
+      scopeRequest.filterDue === 'overdue' ||
+      scopeRequest.filterDue === 'soon'
+    ) {
+      setFilterDue(scopeRequest.filterDue);
+    }
+    if (
+      scopeRequest.filterStatus === 'all' ||
+      scopeRequest.filterStatus === TASK_STATUS.TODO ||
+      scopeRequest.filterStatus === TASK_STATUS.IN_PROGRESS ||
+      scopeRequest.filterStatus === TASK_STATUS.DONE
+    ) {
+      setFilterStatus(scopeRequest.filterStatus);
+    }
+  }, [
+    isEmbedded,
+    scopeRequest?.key,
+    scopeRequest?.scope,
+    scopeRequest?.filterDue,
+    scopeRequest?.filterStatus,
+  ]);
 
   useEffect(() => {
     if (effectiveProjectId !== 'all') {
@@ -169,15 +258,18 @@ export function TugasPage({
     if (activeIds.length === 0) return;
 
     const applyResult = (res) => {
-      if (res?.succeededIds?.length > 0) {
+      if (res?.completedIds?.length > 0) {
         playSfx('complete');
         spawnCompletionBurst(event);
       }
-      const failedSet = new Set(res?.failedIds || []);
-      setSelectedTaskIds((prev) => prev.filter((id) => failedSet.has(id)));
+      const remainingSet = new Set([
+        ...(res?.failedIds || []),
+        ...(res?.pendingIds || []),
+      ]);
+      setSelectedTaskIds((prev) => prev.filter((id) => remainingSet.has(id)));
     };
 
-    const res = requestBatchComplete(activeIds, { onAfterExecute: applyResult });
+    const res = requestBatchComplete(activeIds, applyResult);
     if (!res?.pendingConfirmation) {
       applyResult(res);
     }
@@ -186,12 +278,31 @@ export function TugasPage({
   const handleBatchActivate = () => {
     const doneTasks = selectedTasks.filter((t) => t.status === TASK_STATUS.DONE);
     if (doneTasks.length === 0) return;
+    // Urutkan agar tugas turunan dibuka kembali lebih dulu sebelum prasyaratnya (FLOW-003)
+    const doneIds = new Set(doneTasks.map((t) => t.id));
+    const orderedDone = [...doneTasks].sort((a, b) => {
+      const aDepsInBatch = (Array.isArray(a.dependencies) ? a.dependencies : []).filter((id) =>
+        doneIds.has(id)
+      ).length;
+      const bDepsInBatch = (Array.isArray(b.dependencies) ? b.dependencies : []).filter((id) =>
+        doneIds.has(id)
+      ).length;
+      return bDepsInBatch - aDepsInBatch;
+    });
+
+    let simulatedTasks = tasks;
     const failedIds = [];
     let reopened = 0;
-    for (const t of doneTasks) {
-      const res = setTaskStatus(t.id, TASK_STATUS.IN_PROGRESS, { silent: true });
+    for (const t of orderedDone) {
+      const res = setTaskStatus(t.id, TASK_STATUS.IN_PROGRESS, {
+        silent: true,
+        referenceTasks: simulatedTasks,
+      });
       if (res?.ok) {
         reopened += 1;
+        simulatedTasks = simulatedTasks.map((item) =>
+          item.id === t.id ? { ...item, status: TASK_STATUS.IN_PROGRESS } : item
+        );
       } else {
         failedIds.push(t.id);
       }
@@ -202,12 +313,12 @@ export function TugasPage({
     } else if (reopened > 0 && failedIds.length > 0) {
       playSfx('tick');
       notify(
-        `${reopened} tugas dibuka kembali. ${failedIds.length} tugas tetap Selesai karena menjadi prasyarat tugas lain yang sudah selesai.`,
+        `${reopened} tugas dibuka kembali. ${failedIds.length} tugas tetap Selesai karena menjadi prasyarat tugas lain yang berjalan atau sudah selesai.`,
         'warning'
       );
     } else if (failedIds.length > 0) {
       notify(
-        `${failedIds.length} tugas tidak dapat dibuka kembali karena menjadi prasyarat tugas lain yang sudah selesai.`,
+        `${failedIds.length} tugas tidak dapat dibuka kembali karena menjadi prasyarat tugas lain yang berjalan atau sudah selesai.`,
         'warning'
       );
     }
@@ -308,15 +419,34 @@ export function TugasPage({
     activeUser,
   ]);
 
-  const hasActiveFilters =
-    Boolean(search.trim()) ||
-    (!isMyScope && validFilterAssignee !== 'all') ||
-    filterStatus !== 'all' ||
-    filterDue !== 'all' ||
-    (isEmbedded && onlyMine) ||
-    (!isEmbedded && selectedProjectId !== 'all');
+  const activeFilterCount =
+    (!isEmbedded && selectedProjectId !== 'all' ? 1 : 0) +
+    (!isMyScope && validFilterAssignee !== 'all' ? 1 : 0) +
+    (filterStatus !== 'all' ? 1 : 0) +
+    (filterDue !== 'all' ? 1 : 0) +
+    (isEmbedded && onlyMine ? 1 : 0);
+
+  const hasActiveFilters = Boolean(search.trim()) || activeFilterCount > 0;
+
+  // Prioritaskan tab Kanban mobile terisi (Sedang Dikerjakan -> Belum Dimulai -> Selesai)
+  // tanpa memindahkan tab yang sudah dipilih manual oleh pengguna (MOB-004)
+  useEffect(() => {
+    if (
+      filterStatus === TASK_STATUS.TODO ||
+      filterStatus === TASK_STATUS.IN_PROGRESS ||
+      filterStatus === TASK_STATUS.DONE
+    ) {
+      mobileColumnManualRef.current = false;
+      setMobileColumn(filterStatus);
+      return;
+    }
+    if (!mobileColumnManualRef.current) {
+      setMobileColumn(pickDefaultMobileKanbanColumn(filteredTasks, filterStatus));
+    }
+  }, [filteredTasks, filterStatus, taskScope, filterDue, effectiveProjectId]);
 
   const handleScopeChange = (nextScope) => {
+    mobileColumnManualRef.current = false;
     setTaskScope(nextScope);
     if (nextScope === 'mine') {
       setFilterAssignee('all');
@@ -336,6 +466,103 @@ export function TugasPage({
     if (nextAssignee !== 'all' && nextAssignee !== activeUser?.id) {
       setOnlyMine(false);
     }
+  };
+
+  useEffect(() => {
+    if (!mobileFilterOpen || typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia('(min-width: 768px)');
+    if (mq.matches) {
+      setMobileFilterOpen(false);
+      setMobileFilterDraft(null);
+      return undefined;
+    }
+    const handleChange = (e) => {
+      if (e.matches) {
+        setMobileFilterOpen(false);
+        setMobileFilterDraft(null);
+      }
+    };
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handleChange);
+    } else if (typeof mq.addListener === 'function') {
+      mq.addListener(handleChange);
+    }
+    return () => {
+      if (typeof mq.removeEventListener === 'function') {
+        mq.removeEventListener('change', handleChange);
+      } else if (typeof mq.removeListener === 'function') {
+        mq.removeListener(handleChange);
+      }
+    };
+  }, [mobileFilterOpen]);
+
+  const openMobileFilter = () => {
+    setMobileFilterDraft({
+      projectId: selectedProjectId,
+      assignee: validFilterAssignee,
+      status: filterStatus,
+      due: filterDue,
+      onlyMine,
+    });
+    setMobileFilterOpen(true);
+  };
+
+  const closeMobileFilter = () => {
+    setMobileFilterOpen(false);
+    setMobileFilterDraft(null);
+  };
+
+  const activeMobileDraft = mobileFilterDraft || {
+    projectId: selectedProjectId,
+    assignee: validFilterAssignee,
+    status: filterStatus,
+    due: filterDue,
+    onlyMine,
+  };
+
+  const hasMobileDraftOrAppliedFilters =
+    activeFilterCount > 0 ||
+    (!isEmbedded && activeMobileDraft.projectId !== 'all') ||
+    (!isMyScope && activeMobileDraft.assignee !== 'all') ||
+    activeMobileDraft.status !== 'all' ||
+    activeMobileDraft.due !== 'all' ||
+    (isEmbedded && activeMobileDraft.onlyMine);
+
+  const applyMobileFilter = () => {
+    const next = resolveMobileFilterDecision(
+      {
+        projectId: selectedProjectId,
+        assignee: validFilterAssignee,
+        status: filterStatus,
+        due: filterDue,
+        onlyMine,
+      },
+      activeMobileDraft,
+      'apply'
+    );
+    if (!isEmbedded) onSelectProjectId(next.projectId);
+    if (isEmbedded) {
+      setOnlyMine(next.onlyMine);
+      setFilterAssignee(next.assignee);
+    } else if (!isMyScope) {
+      setFilterAssignee(next.assignee);
+    }
+    setFilterStatus(next.status);
+    setFilterDue(next.due);
+    setMobileFilterOpen(false);
+    setMobileFilterDraft(null);
+  };
+
+  const resetMobileFilter = () => {
+    const next = resolveMobileFilterDecision(activeMobileDraft, null, 'reset');
+    if (!isEmbedded) onSelectProjectId(next.projectId);
+    setFilterAssignee(next.assignee);
+    setFilterStatus(next.status);
+    setFilterDue(next.due);
+    setOnlyMine(next.onlyMine);
+    setMobileFilterDraft(next);
   };
 
   const resetFilters = () => {
@@ -444,15 +671,26 @@ export function TugasPage({
     const isMine = task.assigneeId === activeUser?.id;
     const canManage = canManageTask(task);
     const isDone = task.status === TASK_STATUS.DONE;
-    const isTodo = task.status === TASK_STATUS.TODO;
     const isBlocked = !isDone && task.blocked === true;
     const unmetDeps = isDone ? { waiting: false, blockingTaskIds: [] } : getUnmetDependencies(task, tasks);
+    const primaryAction = getTaskPrimaryAction(task, tasks, canManage);
     const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
     const subtasksDone = subtasks.filter((s) => s.done).length;
     const attachments = Array.isArray(task.attachments) ? task.attachments : [];
     const subtaskRatio = subtasks.length > 0 ? subtasksDone / subtasks.length : 0;
     const isSelected = selectedTaskIds.includes(task.id);
     const hasAnySelection = selectedTasks.length > 0;
+
+    const executePrimaryAction = (event = null) => {
+      if (primaryAction.targetStatus) {
+        handleStatusChange(task.id, primaryAction.targetStatus, event);
+        return;
+      }
+      if (primaryAction.kind === 'reopen_locked' && primaryAction.reason) {
+        notify(primaryAction.reason, 'warning');
+      }
+      openTaskDetail(task.id, { focusSection: primaryAction.focusSection });
+    };
 
     const cardSurfaceClass = isSelected
       ? 'border-[#1F1F1F] ring-2 ring-[#1F1F1F]/15 bg-[#F6F7ED]/65 dark:border-[#F6F7ED] dark:ring-[#F6F7ED]/20 dark:bg-[#23241F]'
@@ -467,9 +705,11 @@ export function TugasPage({
     return (
       <SwipeableTaskCard
         key={task.id}
-        canManage={canManage}
+        canManage={Boolean(primaryAction.targetStatus)}
         isDone={isDone}
-        onToggleStatus={(pos) => handleStatusChange(task.id, getNextTaskStatus(task.status), pos)}
+        actionKind={primaryAction.kind}
+        actionLabel={primaryAction.label}
+        onToggleStatus={(pos) => executePrimaryAction(pos)}
         onOpenDetail={() => openTaskDetail(task.id)}
       >
         <article
@@ -491,7 +731,7 @@ export function TugasPage({
             draggedTaskId === task.id ? 'opacity-45 scale-[0.98]' : ''
           }`}
         >
-          {(overdue || isBlocked || unmetDeps.waiting || isMine || canManage) && (
+          {(overdue || isBlocked || unmetDeps.waiting || (!isMyScope && isMine) || canManage) && (
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {isBlocked && <BlockedBadge reason={task.blockerReason} />}
@@ -499,7 +739,7 @@ export function TugasPage({
                   <WaitingPrerequisiteBadge count={unmetDeps.blockingTaskIds.length} />
                 )}
                 {overdue && <OverdueBadge />}
-                {isMine && (
+                {!isMyScope && isMine && (
                   <span className="rounded-full bg-[#F6F7ED] px-2 py-0.5 text-[10px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
                     Tugas Anda
                   </span>
@@ -582,23 +822,35 @@ export function TugasPage({
         )}
 
         <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-neutral-200/70 pt-3 dark:border-neutral-800">
-          <div className="flex min-w-0 items-center gap-2">
-            <Avatar name={owner?.name} highlight={isMine} size="sm" />
-            <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-neutral-700 dark:text-neutral-200">
-                {owner?.name?.split(' ')[0] || '-'}
-              </p>
-              <p
-                className={`font-mono text-[11px] tabular-nums ${
-                  overdue
-                    ? 'font-semibold text-[#BE123C] dark:text-rose-300'
-                    : 'text-neutral-500 dark:text-neutral-400'
-                }`}
-              >
-                {formatDateID(task.dueDate)}
-              </p>
+          {isMyScope ? (
+            <p
+              className={`font-mono text-[11px] tabular-nums ${
+                overdue
+                  ? 'font-semibold text-[#BE123C] dark:text-rose-300'
+                  : 'text-neutral-500 dark:text-neutral-400'
+              }`}
+            >
+              Tenggat {formatDateID(task.dueDate)}
+            </p>
+          ) : (
+            <div className="flex min-w-0 items-center gap-2">
+              <Avatar name={owner?.name} highlight={isMine} size="sm" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-neutral-700 dark:text-neutral-200">
+                  {owner?.name?.split(' ')[0] || '-'}
+                </p>
+                <p
+                  className={`font-mono text-[11px] tabular-nums ${
+                    overdue
+                      ? 'font-semibold text-[#BE123C] dark:text-rose-300'
+                      : 'text-neutral-500 dark:text-neutral-400'
+                  }`}
+                >
+                  {formatDateID(task.dueDate)}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-1">
             {isLead && !isDone && members.length > 1 && (
@@ -613,32 +865,48 @@ export function TugasPage({
               </button>
             )}
 
-            {canManage ? (
+            {primaryAction.kind !== 'detail' ? (
               <button
                 type="button"
-                onClick={(e) => handleStatusChange(task.id, getNextTaskStatus(task.status), e)}
+                title={primaryAction.reason || undefined}
+                onClick={(e) => executePrimaryAction(e)}
                 className={`inline-flex min-h-10 sm:min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition active:scale-[0.98] cursor-pointer ${
-                  overdue
-                    ? 'border-rose-200 bg-[#FFF1F2] text-[#BE123C] hover:bg-rose-100/80 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/50'
-                    : isDone
-                      ? 'border-neutral-200 bg-white text-neutral-700 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200'
-                      : 'border-neutral-200 bg-[#F4F4F4] text-[#1F1F1F] hover:bg-neutral-200/80 dark:border-neutral-700 dark:bg-[#242422] dark:text-[#F6F7ED]'
+                  primaryAction.kind === 'view_blocker' ||
+                  primaryAction.kind === 'view_prerequisites'
+                    ? 'border-amber-200 bg-amber-50/90 text-amber-900 hover:bg-amber-100/80 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
+                    : primaryAction.kind === 'reopen_locked'
+                      ? 'border-neutral-200 bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/70 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-300'
+                      : overdue
+                        ? 'border-rose-200 bg-[#FFF1F2] text-[#BE123C] hover:bg-rose-100/80 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/50'
+                        : isDone
+                          ? 'border-neutral-200 bg-white text-neutral-700 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200'
+                          : 'border-neutral-200 bg-[#F4F4F4] text-[#1F1F1F] hover:bg-neutral-200/80 dark:border-neutral-700 dark:bg-[#242422] dark:text-[#F6F7ED]'
                 }`}
               >
-                {isDone ? (
+                {primaryAction.kind === 'reopen' ? (
                   <>
                     <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                    <span>Buka Kembali</span>
+                    <span>{primaryAction.label}</span>
                   </>
-                ) : isTodo ? (
+                ) : primaryAction.kind === 'start' ? (
                   <>
                     <Play className="h-3 w-3" aria-hidden="true" />
-                    <span>Mulai</span>
+                    <span>{primaryAction.label}</span>
+                  </>
+                ) : primaryAction.kind === 'complete' ? (
+                  <>
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    <span>{primaryAction.label}</span>
+                  </>
+                ) : primaryAction.kind === 'reopen_locked' ? (
+                  <>
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    <span>{primaryAction.label}</span>
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                    <span>Selesai</span>
+                    <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                    <span>{primaryAction.label}</span>
                   </>
                 )}
               </button>
@@ -659,45 +927,60 @@ export function TugasPage({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 sm:space-y-5">
       {/* Header + 1 Primary CTA (hanya pada menu Tugas global) */}
       {!isEmbedded && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
-              {activeProject
-                ? `Fokus Proyek · ${activeProject.categoryTag || 'Aktif'}`
-                : taskScope === 'mine'
-                  ? 'Fokus Pekerjaan Pribadi'
-                  : 'Eksekusi Lintas Proyek'}
-            </p>
-            <h1 className="mt-1 flex flex-wrap items-baseline gap-2 text-2xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
-              {activeProject ? (
-                <>
-                  <span className="inline-flex items-center gap-2">
-                    <ProjectDot projectId={activeProject.id} className="h-2.5 w-2.5" />
-                    <span>{activeProject.name}</span>
-                  </span>
-                  <span className="font-editorial-serif text-2xl font-normal text-neutral-500 dark:text-neutral-400">
-                    — Papan Tugas
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span>Tugas</span>
-                  <span className="font-editorial-serif text-[1.7rem] leading-none font-normal">
-                    {taskScope === 'mine' ? 'Saya' : 'Tim'}
-                  </span>
-                </>
-              )}
-            </h1>
-            <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-              {taskScope === 'mine'
-                ? 'Fokus pada daftar tugas yang menjadi tanggung jawab Anda di seluruh proyek.'
-                : isLead
-                  ? 'Kelola tugas lintas proyek, seret kartu Kanban, atau tambah cepat di kolom Belum Dimulai.'
-                  : 'Pantau seluruh tugas tim lintas proyek dan buka detail untuk berdiskusi di komentar.'}
-            </p>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+          <div className="flex items-start justify-between gap-2 sm:block">
+            <div className="min-w-0">
+              <p className="editorial-eyebrow hidden text-neutral-500 sm:block dark:text-neutral-400">
+                {activeProject
+                  ? `Fokus Proyek · ${activeProject.categoryTag || 'Aktif'}`
+                  : taskScope === 'mine'
+                    ? 'Fokus Pekerjaan Pribadi'
+                    : 'Eksekusi Lintas Proyek'}
+              </p>
+              <h1 className="flex flex-wrap items-baseline gap-1.5 text-xl font-semibold tracking-tight text-[#1F1F1F] sm:mt-1 sm:gap-2 sm:text-2xl dark:text-[#F6F7ED]">
+                {activeProject ? (
+                  <>
+                    <span className="inline-flex items-center gap-2">
+                      <ProjectDot projectId={activeProject.id} className="h-2.5 w-2.5" />
+                      <span>{activeProject.name}</span>
+                    </span>
+                    <span className="font-editorial-serif text-xl font-normal text-neutral-500 sm:text-2xl dark:text-neutral-400">
+                      — Papan Tugas
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>Tugas</span>
+                    <span className="font-editorial-serif text-[1.45rem] leading-none font-normal sm:text-[1.7rem]">
+                      {taskScope === 'mine' ? 'Saya' : 'Tim'}
+                    </span>
+                  </>
+                )}
+              </h1>
+              <p className="mt-1 hidden text-sm text-neutral-600 sm:block dark:text-neutral-400">
+                {taskScope === 'mine'
+                  ? 'Fokus pada daftar tugas yang menjadi tanggung jawab Anda di seluruh proyek.'
+                  : isLead
+                    ? 'Kelola tugas lintas proyek, seret kartu Kanban, atau tambah cepat di kolom Belum Dimulai.'
+                    : 'Pantau seluruh tugas tim lintas proyek dan buka detail untuk berdiskusi di komentar.'}
+              </p>
+            </div>
+
+            {isLead && (
+              <Button
+                size="sm"
+                onClick={() => setTaskModalOpen(true)}
+                disabled={projects.length === 0}
+                title="Buka formulir lengkap untuk atur deskripsi, penanggung jawab, dan tenggat"
+                className="shrink-0 sm:hidden"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Tugas Baru</span>
+              </Button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -706,9 +989,15 @@ export function TugasPage({
               activeId={taskScope}
               onChange={handleScopeChange}
               ariaLabel="Pilih cakupan tugas"
+              className="w-full justify-center sm:w-auto"
             />
             {isLead && (
-              <Button onClick={() => setTaskModalOpen(true)} disabled={projects.length === 0} className="shrink-0">
+              <Button
+                onClick={() => setTaskModalOpen(true)}
+                disabled={projects.length === 0}
+                title="Buka formulir lengkap untuk atur deskripsi, penanggung jawab, dan tenggat"
+                className="hidden shrink-0 sm:inline-flex"
+              >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Tugas Baru</span>
               </Button>
@@ -719,7 +1008,7 @@ export function TugasPage({
 
       {!isEmbedded && !isLead && (
         <RoleNoticeBanner>
-          <strong>Mode Anggota:</strong> Anda dapat mengubah status, mengisi sub-tugas, dan mengunggah lampiran pada tugas milik Anda sendiri. Pengalihan tugas diatur oleh <strong>Lead</strong> (bila berhalangan, tulis di komentar), dan tugas rekan lain tetap bisa dibaca serta dikomentari.
+          <strong>Mode Anggota:</strong> Anda dapat mengerjakan tugas milik Anda dan berkomentar pada tugas tim; pembuatan serta pengalihan tugas diatur oleh <strong>Lead</strong>.
         </RoleNoticeBanner>
       )}
 
@@ -767,11 +1056,62 @@ export function TugasPage({
         </Card>
       )}
 
-      {/* Toolbar Pencarian, Filter & Toggle Papan ↔ Daftar */}
-      <Card className="p-3 sm:p-3.5">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-2.5 xl:items-center">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-1 sm:flex-wrap sm:items-center">
-            <div className="relative col-span-2 sm:min-w-[160px] sm:flex-1 lg:max-w-[210px] xl:max-w-[260px]">
+      {/* Toolbar Pencarian, Filter (Ringkas di Mobile, Inline di Desktop) & Toggle Papan ↔ Daftar */}
+      <Card className="p-2.5 sm:p-3.5">
+        {/* Mobile Bar (< md): 1 baris pencarian + tombol Filter (badge jumlah) + toggle Daftar/Kanban */}
+        <div className="flex flex-col gap-2 md:hidden">
+          <div className="flex items-center gap-1.5">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                aria-hidden="true"
+              />
+              <label htmlFor="v2-task-search-mobile" className="sr-only">
+                Cari tugas
+              </label>
+              <input
+                id="v2-task-search-mobile"
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari tugas..."
+                className="min-h-11 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={openMobileFilter}
+              aria-label={`Buka filter tugas${activeFilterCount > 0 ? ` (${activeFilterCount} aktif)` : ''}`}
+              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
+                activeFilterCount > 0
+                  ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                  : 'border-neutral-200 bg-white text-neutral-700 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-200'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#1F1F1F] px-1.5 font-mono text-[10px] font-bold tabular-nums text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+
+            <SegmentedTabs
+              tabs={viewTabs.map((t) => ({ ...t, tabId: `${t.tabId}-m` }))}
+              activeId={viewMode}
+              onChange={setViewMode}
+              ariaLabel="Pilih mode tampilan mobile"
+              className="shrink-0"
+            />
+          </div>
+        </div>
+
+        {/* Desktop Bar (>= md): seluruh kontrol filter inline existing tidak berubah */}
+        <div className="hidden md:flex md:flex-col md:gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-2.5 xl:items-center">
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            <div className="relative min-w-[160px] flex-1 lg:max-w-[210px] xl:max-w-[260px]">
               <Search
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
                 aria-hidden="true"
@@ -786,10 +1126,10 @@ export function TugasPage({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari tugas..."
-                className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 sm:pr-9 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-9 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               />
               {!search && (
-                <span className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 sm:inline-flex">
+                <span className="pointer-events-none absolute top-1/2 right-2.5 inline-flex -translate-y-1/2">
                   <Kbd>/</Kbd>
                 </span>
               )}
@@ -804,7 +1144,7 @@ export function TugasPage({
                   id="v2-filter-project"
                   value={selectedProjectId}
                   onChange={(e) => onSelectProjectId(e.target.value)}
-                  className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                  className="h-10 w-auto max-w-[165px] min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                 >
                   <option value="all">Semua Proyek</option>
                   {projects.map((p) => (
@@ -821,7 +1161,7 @@ export function TugasPage({
                 type="button"
                 aria-pressed={onlyMine}
                 onClick={handleToggleOnlyMine}
-                className={`min-h-10 w-full shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-medium transition sm:w-auto cursor-pointer ${
+                className={`min-h-10 shrink-0 whitespace-nowrap rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
                   onlyMine
                     ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
                     : 'border-neutral-200 bg-white text-neutral-600 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-300'
@@ -840,7 +1180,7 @@ export function TugasPage({
                   id="v2-filter-assignee"
                   value={validFilterAssignee}
                   onChange={(e) => handleAssigneeChange(e.target.value)}
-                  className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                  className="h-10 w-auto max-w-[165px] min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                 >
                   <option value="all">Semua Anggota</option>
                   {members.map((m) => (
@@ -859,7 +1199,7 @@ export function TugasPage({
               id="v2-filter-status"
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-auto max-w-[165px] min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Status</option>
               {STATUS_ORDER.map((statusId) => (
@@ -876,7 +1216,7 @@ export function TugasPage({
               id="v2-filter-due"
               value={filterDue}
               onChange={(e) => setFilterDue(e.target.value)}
-              className="h-10 w-full min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] sm:w-auto sm:max-w-[165px] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              className="h-10 w-auto max-w-[165px] min-w-0 rounded-xl border border-neutral-200 bg-[#F4F4F4]/70 px-2.5 text-xs font-medium text-[#1F1F1F] xl:max-w-[190px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             >
               <option value="all">Semua Tenggat</option>
               <option value="overdue">Lewat Tenggat</option>
@@ -884,7 +1224,7 @@ export function TugasPage({
             </select>
 
             {hasActiveFilters && (
-              <Button size="sm" variant="ghost" onClick={resetFilters} className="col-span-2 sm:col-span-1">
+              <Button size="sm" variant="ghost" onClick={resetFilters}>
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Reset</span>
               </Button>
@@ -896,7 +1236,7 @@ export function TugasPage({
             activeId={viewMode}
             onChange={setViewMode}
             ariaLabel="Pilih mode tampilan"
-            className="w-full shrink-0 justify-center sm:w-auto sm:self-start lg:self-start xl:self-center"
+            className="w-auto shrink-0 self-start xl:self-center"
           />
         </div>
       </Card>
@@ -961,8 +1301,11 @@ export function TugasPage({
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setMobileColumn(statusId)}
-                  className={`min-h-10 rounded-lg px-2 py-1.5 text-[11px] leading-tight transition cursor-pointer ${
+                  onClick={() => {
+                    mobileColumnManualRef.current = true;
+                    setMobileColumn(statusId);
+                  }}
+                  className={`min-h-11 rounded-lg px-2 py-1.5 text-[11px] leading-tight transition cursor-pointer ${
                     active
                       ? 'bg-[#1F1F1F] font-semibold text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
                       : 'font-medium text-neutral-600 dark:text-neutral-300'
@@ -1022,7 +1365,22 @@ export function TugasPage({
                   </div>
 
                   {statusId === TASK_STATUS.TODO && isLead && projects.length > 0 && (
-                    <form onSubmit={handleQuickAddSubmit} noValidate className="mb-2.5 space-y-1.5">
+                    <div className="mb-2.5">
+                      {!mobileQuickAddOpen && (
+                        <button
+                          type="button"
+                          onClick={() => setMobileQuickAddOpen(true)}
+                          className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-300 bg-white/80 px-3 text-xs font-medium text-neutral-700 transition hover:bg-white md:hidden dark:border-neutral-700 dark:bg-[#191918]/80 dark:text-neutral-200 cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Tambah tugas cepat</span>
+                        </button>
+                      )}
+                      <form
+                        onSubmit={handleQuickAddSubmit}
+                        noValidate
+                        className={`space-y-1.5 ${mobileQuickAddOpen ? 'block' : 'hidden md:block'}`}
+                      >
                       {effectiveProjectId === 'all' ? (
                         <div>
                           <label htmlFor="v2-quick-add-project" className="sr-only">
@@ -1067,7 +1425,8 @@ export function TugasPage({
                             setQuickTitle(e.target.value);
                             if (quickError) setQuickError('');
                           }}
-                          placeholder="Tambah tugas cepat…"
+                          placeholder="Tambah cepat (judul saja, default ke Anda)…"
+                          title="Tambahkan tugas cepat langsung ke kolom Belum Dimulai; gunakan Tugas Baru untuk atur penanggung jawab, tenggat khusus, & deskripsi."
                           className="min-h-10 w-full rounded-xl border border-neutral-200/90 bg-white/95 pr-14 pl-8 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 transition focus:bg-white dark:border-neutral-700/90 dark:bg-[#191918]/95 dark:text-[#F4F4F0] dark:focus:bg-[#191918]"
                         />
                         {quickTitle.trim().length > 0 ? (
@@ -1088,7 +1447,8 @@ export function TugasPage({
                           {quickError}
                         </p>
                       )}
-                    </form>
+                      </form>
+                    </div>
                   )}
 
                   <div className="flex-1 space-y-2.5">
@@ -1152,6 +1512,7 @@ export function TugasPage({
                   const isDone = task.status === 'done';
                   const canManage = canManageTask(task);
                   const isSelected = selectedTaskIds.includes(task.id);
+                  const rowAction = getTaskPrimaryAction(task, tasks, canManage);
                   return (
                     <tr
                       key={task.id}
@@ -1250,17 +1611,23 @@ export function TugasPage({
                               <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                             </Button>
                           )}
-                          {canManageTask(task) ? (
+                          {rowAction.kind !== 'detail' ? (
                             <Button
                               size="sm"
                               variant="secondary"
-                              onClick={(e) => handleStatusChange(task.id, getNextTaskStatus(task.status), e)}
+                              title={rowAction.reason || undefined}
+                              onClick={(e) => {
+                                if (rowAction.targetStatus) {
+                                  handleStatusChange(task.id, rowAction.targetStatus, e);
+                                } else {
+                                  if (rowAction.kind === 'reopen_locked' && rowAction.reason) {
+                                    notify(rowAction.reason, 'warning');
+                                  }
+                                  openTaskDetail(task.id, { focusSection: rowAction.focusSection });
+                                }
+                              }}
                             >
-                              {isDone
-                                ? 'Buka Kembali'
-                                : task.status === TASK_STATUS.TODO
-                                  ? 'Mulai'
-                                  : 'Tandai Selesai'}
+                              {rowAction.label}
                             </Button>
                           ) : (
                             <Button
@@ -1284,6 +1651,174 @@ export function TugasPage({
           </Card>
         </div>
       )}
+
+      <Modal
+        open={mobileFilterOpen}
+        onClose={closeMobileFilter}
+        title="Filter Tugas"
+        subtitle="Saring daftar berdasarkan proyek, anggota, status, atau tenggat."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-3.5">
+          {!isEmbedded && (
+            <div>
+              <label
+                htmlFor="v2-mobile-filter-project"
+                className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+              >
+                Proyek
+              </label>
+              <select
+                id="v2-mobile-filter-project"
+                value={activeMobileDraft.projectId}
+                onChange={(e) =>
+                  setMobileFilterDraft((prev) => ({
+                    ...(prev || activeMobileDraft),
+                    projectId: e.target.value,
+                  }))
+                }
+                className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              >
+                <option value="all">Semua Proyek</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {isEmbedded && (
+            <div className="flex items-center justify-between rounded-xl border border-neutral-200 px-3 py-2.5 dark:border-neutral-700">
+              <span className="text-xs font-medium text-[#1F1F1F] dark:text-[#F6F7ED]">
+                Hanya tampilkan tugas saya
+              </span>
+              <button
+                type="button"
+                aria-pressed={activeMobileDraft.onlyMine}
+                onClick={() =>
+                  setMobileFilterDraft((prev) => {
+                    const base = prev || activeMobileDraft;
+                    const nextMine = !base.onlyMine;
+                    return {
+                      ...base,
+                      onlyMine: nextMine,
+                      assignee: nextMine ? 'all' : base.assignee,
+                    };
+                  })
+                }
+                className={`min-h-9 rounded-lg border px-3 text-xs font-medium transition cursor-pointer ${
+                  activeMobileDraft.onlyMine
+                    ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
+                    : 'border-neutral-200 bg-white text-neutral-600 dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-300'
+                }`}
+              >
+                {activeMobileDraft.onlyMine ? 'Aktif' : 'Nonaktif'}
+              </button>
+            </div>
+          )}
+
+          {!(isEmbedded ? activeMobileDraft.onlyMine : isMyScope) && (
+            <div>
+              <label
+                htmlFor="v2-mobile-filter-assignee"
+                className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+              >
+                Penanggung Jawab
+              </label>
+              <select
+                id="v2-mobile-filter-assignee"
+                value={activeMobileDraft.assignee}
+                onChange={(e) => {
+                  const nextAssignee = e.target.value;
+                  setMobileFilterDraft((prev) => {
+                    const base = prev || activeMobileDraft;
+                    return {
+                      ...base,
+                      assignee: nextAssignee,
+                      onlyMine:
+                        nextAssignee !== 'all' && nextAssignee !== activeUser?.id
+                          ? false
+                          : base.onlyMine,
+                    };
+                  });
+                }}
+                className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+              >
+                <option value="all">Semua Anggota</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label
+              htmlFor="v2-mobile-filter-status"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+            >
+              Status Tugas
+            </label>
+            <select
+              id="v2-mobile-filter-status"
+              value={activeMobileDraft.status}
+              onChange={(e) =>
+                setMobileFilterDraft((prev) => ({
+                  ...(prev || activeMobileDraft),
+                  status: e.target.value,
+                }))
+              }
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            >
+              <option value="all">Semua Status</option>
+              {STATUS_ORDER.map((statusId) => (
+                <option key={statusId} value={statusId}>
+                  {STATUS_META[statusId].label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="v2-mobile-filter-due"
+              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+            >
+              Tenggat Waktu
+            </label>
+            <select
+              id="v2-mobile-filter-due"
+              value={activeMobileDraft.due}
+              onChange={(e) =>
+                setMobileFilterDraft((prev) => ({
+                  ...(prev || activeMobileDraft),
+                  due: e.target.value,
+                }))
+              }
+              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            >
+              <option value="all">Semua Tenggat</option>
+              <option value="overdue">Lewat Tenggat</option>
+              <option value="soon">Tenggat Dekat (≤ 3 hari)</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 border-t border-neutral-200/80 pt-3 sm:flex-row sm:justify-end dark:border-neutral-800">
+            <Button
+              variant="secondary"
+              onClick={resetMobileFilter}
+              disabled={!hasMobileDraftOrAppliedFilters}
+            >
+              Reset Filter
+            </Button>
+            <Button onClick={applyMobileFilter}>Terapkan</Button>
+          </div>
+        </div>
+      </Modal>
 
       <TaskFormModal
         open={taskModalOpen}

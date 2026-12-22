@@ -149,12 +149,16 @@ function WorkspaceApp() {
   const {
     projects,
     invitations,
+    activeUser,
     getMemberName,
     acceptInvitation,
     closeTaskDetail,
     pendingSubtaskCompletion,
     confirmPendingSubtaskCompletion,
     cancelPendingSubtaskCompletion,
+    pendingUserSwitch,
+    confirmPendingUserSwitch,
+    cancelPendingUserSwitch,
     notify,
   } = useWorkspace();
 
@@ -176,7 +180,12 @@ function WorkspaceApp() {
   });
   const [selectedProjectId, setSelectedProjectId] = useState('all');
   const [aktivitasTabRequest, setAktivitasTabRequest] = useState({ tab: 'laporan', key: 0 });
-  const [tugasScopeRequest, setTugasScopeRequest] = useState({ scope: null, key: 0 });
+  const [tugasScopeRequest, setTugasScopeRequest] = useState({
+    scope: null,
+    filterDue: null,
+    filterStatus: null,
+    key: 0,
+  });
   const [proyekCreateRequestKey, setProyekCreateRequestKey] = useState(0);
   const [urlInviteToken, setUrlInviteToken] = useState(readInviteTokenFromSearch);
   const invalidInviteNotifiedRef = useRef('');
@@ -185,6 +194,10 @@ function WorkspaceApp() {
   const currentPageRef = useRef(currentPage);
   const projectDetailIdRef = useRef(projectDetailId);
   const pendingProgrammaticHashRef = useRef('');
+
+  useEffect(() => {
+    setTugasScopeRequest({ scope: null, filterDue: null, filterStatus: null, key: 0 });
+  }, [activeUser?.id]);
 
   useEffect(() => {
     currentPageRef.current = currentPage;
@@ -374,11 +387,17 @@ function WorkspaceApp() {
             key: prev.key + 1,
           }));
         }
-        if (pageId === 'tugas' && options?.scope) {
-          setTugasScopeRequest((prev) => ({
-            scope: options.scope,
-            key: prev.key + 1,
-          }));
+        if (pageId === 'tugas') {
+          if (options?.scope || options?.filterDue || options?.filterStatus) {
+            setTugasScopeRequest((prev) => ({
+              scope: options.scope || null,
+              filterDue: options.filterDue || null,
+              filterStatus: options.filterStatus || null,
+              key: prev.key + 1,
+            }));
+          } else {
+            setTugasScopeRequest({ scope: null, filterDue: null, filterStatus: null, key: 0 });
+          }
         }
         if (pageId === 'proyek' && options?.openCreateProject) {
           setProyekCreateRequestKey((prev) => prev + 1);
@@ -538,7 +557,7 @@ function WorkspaceApp() {
         open={Boolean(matchedInvite)}
         onClose={handleDismissInvite}
         title="Undangan Bergabung ke Tim SELARAS"
-        subtitle="Konfirmasi keikutsertaan Anda melalui tautan undangan."
+        subtitle="Simulasi penerimaan undangan lokal di browser ini (tidak tersinkronisasi antarperangkat)."
         maxWidth="max-w-md"
       >
         {matchedInvite && (
@@ -601,6 +620,22 @@ function WorkspaceApp() {
         }
         cancelLabel="Kembali Mengerjakan"
         confirmLabel="Tetap Selesaikan"
+        confirmVariant="primary"
+        holdToConfirm={false}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingUserSwitch)}
+        onClose={cancelPendingUserSwitch}
+        onConfirm={confirmPendingUserSwitch}
+        title="Buang perubahan yang belum disimpan?"
+        message={
+          pendingUserSwitch
+            ? `Anda masih memiliki isian formulir yang belum disimpan. Jika berganti ke ${pendingUserSwitch.memberName} (${pendingUserSwitch.memberRole === 'lead' ? 'Lead' : 'Anggota'}), perubahan sementara tersebut akan dibuang.`
+            : ''
+        }
+        cancelLabel="Tetap Mengedit"
+        confirmLabel="Buang Perubahan"
         confirmVariant="primary"
         holdToConfirm={false}
       />

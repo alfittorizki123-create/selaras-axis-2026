@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRightLeft } from 'lucide-react';
-import { useWorkspace } from '../../store/WorkspaceContext.jsx';
+import { useUnsavedDraft, useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { offsetDate } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
@@ -16,7 +16,7 @@ const REASON_PRESETS = [
 ];
 
 export function BatchReassignModal({ open, selectedTasks = [], onClose, onSuccess }) {
-  const { members, tasks, batchReassignTasks } = useWorkspace();
+  const { members, tasks, activeUser, batchReassignTasks } = useWorkspace();
 
   const activeSelectedTasks = useMemo(
     () => selectedTasks.filter((t) => isActiveTaskStatus(t.status)),
@@ -30,6 +30,20 @@ export function BatchReassignModal({ open, selectedTasks = [], onClose, onSucces
   const [targetMemberId, setTargetMemberId] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const prevUserIdRef = useRef(activeUser?.id);
+
+  useUnsavedDraft('batch-reassign-modal', open && reason.trim().length > 0);
+
+  useEffect(() => {
+    if (prevUserIdRef.current !== activeUser?.id) {
+      prevUserIdRef.current = activeUser?.id;
+      if (open) {
+        setReason('');
+        setError('');
+        onClose?.();
+      }
+    }
+  }, [activeUser?.id, open, onClose]);
 
   useEffect(() => {
     if (!open) return;

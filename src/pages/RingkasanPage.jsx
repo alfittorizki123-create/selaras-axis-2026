@@ -16,8 +16,8 @@ import {
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isOverdue } from '../utils/format.js';
 import { getMemberTaskStats, getProjectProgress } from '../utils/summary.js';
-import { getUnmetDependencies } from '../utils/taskGuards.js';
-import { getNextTaskStatus, isActiveTaskStatus, TASK_STATUS } from '../utils/taskStatus.js';
+import { getTaskPrimaryAction, getUnmetDependencies } from '../utils/taskGuards.js';
+import { isActiveTaskStatus, TASK_STATUS } from '../utils/taskStatus.js';
 import { useCountUpRef } from '../hooks/useCountUpRef.js';
 import {
   BlockedBadge,
@@ -212,7 +212,18 @@ export function RingkasanPage({ onNavigate }) {
           <div className="grid grid-cols-2 gap-4">
             <button
               type="button"
-              onClick={() => onNavigate('tugas', { scope: isLead ? 'all' : 'mine' })}
+              onClick={() =>
+                onNavigate('tugas', {
+                  scope: isLead ? 'all' : 'mine',
+                  filterDue: 'all',
+                  filterStatus: 'all',
+                })
+              }
+              title={
+                isLead
+                  ? 'Buka daftar semua tugas tim'
+                  : 'Buka daftar tugas Anda'
+              }
               className="group flex flex-col justify-between rounded-xl py-1 text-left transition-colors cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
@@ -238,10 +249,18 @@ export function RingkasanPage({ onNavigate }) {
             <button
               type="button"
               onClick={() =>
-                document
-                  .getElementById('ringkasan-overdue')
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                onNavigate('tugas', {
+                  scope: isLead ? 'all' : 'mine',
+                  filterDue: 'overdue',
+                  filterStatus: 'all',
+                })
               }
+              title={
+                stats.overdue.length > 0
+                  ? 'Titik merah menandakan ada tugas melewati tenggat — klik untuk memfilter daftar tugas terlambat'
+                  : 'Buka daftar tugas dengan filter lewat tenggat'
+              }
+              aria-label={`Lewat Tenggat: ${stats.overdue.length} tugas. Klik untuk membuka daftar tugas terlambat.`}
               className="group flex flex-col justify-between border-l border-neutral-200/80 py-1 pl-4 text-left transition-colors dark:border-neutral-800 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
@@ -249,6 +268,7 @@ export function RingkasanPage({ onNavigate }) {
                   <span ref={overdueCountRef}>{stats.overdue.length}</span>
                   {stats.overdue.length > 0 && (
                     <span
+                      title="Ada tugas aktif yang melewati tenggat"
                       className="h-2 w-2 rounded-full bg-[#BE123C] animate-pulse-dot"
                       aria-hidden="true"
                     />
@@ -263,33 +283,37 @@ export function RingkasanPage({ onNavigate }) {
                 Lewat Tenggat
               </p>
               <p className="mt-0.5 text-[11px] text-neutral-600 dark:text-neutral-400">
-                Perlu segera ditangani
+                {stats.blocked.length > 0
+                  ? `${stats.blocked.length} terhambat · cek prioritas`
+                  : 'Perlu segera ditangani'}
               </p>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Sub-Pita Ritme Aktivitas 7 Hari */}
-      <div className="mt-5 border-t border-neutral-200/80 pt-4 dark:border-neutral-800">
-        <div className="grid grid-cols-1 items-center gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-4">
-            <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
-              Ritme Mingguan
-            </p>
-            <h2 className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-              <Activity className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" aria-hidden="true" />
-              <span>Denyut Aktivitas 7 Hari</span>
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
-              Geser kursor di sepanjang kurva untuk memeriksa kepadatan aksi tim harian.
-            </p>
-          </div>
-          <div className="lg:col-span-8">
-            <ActivitySparkline activities={activities} tasks={tasks} />
+      {/* Sub-Pita Ritme Aktivitas 7 Hari (Ringkas untuk Lead; disembunyikan di blok tim Member agar ringkas) */}
+      {isLead && (
+        <div className="mt-4 border-t border-neutral-200/80 pt-3.5 dark:border-neutral-800">
+          <div className="grid grid-cols-1 items-center gap-3 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+                Ritme Mingguan
+              </p>
+              <h2 className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                <Activity className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" aria-hidden="true" />
+                <span>Denyut Aktivitas 7 Hari</span>
+              </h2>
+              <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
+                Arahkan kursor pada kurva untuk melihat aktivitas harian tim.
+              </p>
+            </div>
+            <div className="lg:col-span-8">
+              <ActivitySparkline activities={activities} tasks={tasks} />
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 
@@ -298,43 +322,53 @@ export function RingkasanPage({ onNavigate }) {
       aria-label={`Fokus kerja pribadi ${activeUser?.name || ''}`}
       className="grid grid-cols-1 gap-6 lg:grid-cols-12"
     >
-      {/* Kiri: KPI Pribadi */}
-      <div className="flex flex-col justify-between gap-4 border-b border-neutral-200/80 pb-5 lg:col-span-4 lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0 dark:border-neutral-800">
-        <div className="flex items-center justify-between gap-4">
+      {/* Kiri: Progres Pribadi Ringkas Tanpa Ruang Kosong Berlebih */}
+      <div className="flex flex-col justify-center gap-3 border-b border-neutral-200/80 pb-4 lg:col-span-4 lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0 dark:border-neutral-800">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
               Fokus Anggota
             </p>
-            <h2 className="mt-1 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-              Progres Tugas {firstName}
+            <h2 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+              Progres {firstName}
             </h2>
-            <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
-              Selesaikan sub-tugas, unggah lampiran hasil kerja, atau laporkan kendala ke Lead di komentar.
-            </p>
           </div>
-          <TickGauge
-            percent={myTasksStats.percent}
-            label="Selesai"
-            sublabel={`${myTasksStats.doneCount}/${myTasksStats.total}`}
-          />
+          {myTasksStats.overdue.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                onNavigate('tugas', { scope: 'mine', filterDue: 'overdue', filterStatus: 'all' })
+              }
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF1F2] px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-[#BE123C] transition hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 cursor-pointer"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C]" aria-hidden="true" />
+              <span>{myTasksStats.overdue.length} lewat tenggat</span>
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-3 gap-3 border-t border-neutral-200/80 pt-4 text-left dark:border-neutral-800">
+        <TickGauge
+          percent={myTasksStats.percent}
+          label="Tugas selesai"
+          sublabel={`${myTasksStats.doneCount} dari ${myTasksStats.total} tugas`}
+        />
+
+        <div className="grid grid-cols-3 gap-2 border-t border-neutral-200/80 pt-3 text-center dark:border-neutral-800">
           <div>
             <p
               ref={myActiveCountRef}
-              className="text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]"
+              className="text-xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]"
             >
               {myActiveTasks.length}
             </p>
             <p className="text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
-              Tugas Aktif
+              Aktif
             </p>
           </div>
           <div>
             <p
               ref={myOverdueCountRef}
-              className={`text-2xl font-bold tabular-nums ${
+              className={`text-xl font-bold tabular-nums ${
                 myTasksStats.overdue.length > 0
                   ? 'text-[#BE123C] dark:text-rose-400'
                   : 'text-[#1F1F1F] dark:text-[#F6F7ED]'
@@ -343,13 +377,13 @@ export function RingkasanPage({ onNavigate }) {
               {myTasksStats.overdue.length}
             </p>
             <p className="text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
-              Lewat Tenggat
+              Terlambat
             </p>
           </div>
           <div>
             <p
               ref={myDoneCountRef}
-              className="text-2xl font-bold tabular-nums text-[#15803D] dark:text-emerald-400"
+              className="text-xl font-bold tabular-nums text-[#15803D] dark:text-emerald-400"
             >
               {myTasksStats.doneCount}
             </p>
@@ -394,6 +428,16 @@ export function RingkasanPage({ onNavigate }) {
               const subs = Array.isArray(task.subtasks) ? task.subtasks : [];
               const subDone = subs.filter((s) => s.done).length;
               const attCount = Array.isArray(task.attachments) ? task.attachments.length : 0;
+              const unmetDeps = getUnmetDependencies(task, tasks);
+              const primaryAction = getTaskPrimaryAction(task, tasks, true);
+
+              const handlePrimaryAction = () => {
+                if (primaryAction.targetStatus) {
+                  requestTaskStatusChange(task.id, primaryAction.targetStatus);
+                } else {
+                  openTaskDetail(task.id, { focusSection: primaryAction.focusSection });
+                }
+              };
 
               return (
                 <div
@@ -411,9 +455,9 @@ export function RingkasanPage({ onNavigate }) {
                       </button>
                       <StatusBadge status={task.status} />
                       {task.blocked && <BlockedBadge reason={task.blockerReason} />}
-                      {getUnmetDependencies(task, tasks).waiting && (
+                      {unmetDeps.waiting && (
                         <WaitingPrerequisiteBadge
-                          count={getUnmetDependencies(task, tasks).blockingTaskIds.length}
+                          count={unmetDeps.blockingTaskIds.length}
                         />
                       )}
                       {overdue && <OverdueBadge />}
@@ -455,19 +499,24 @@ export function RingkasanPage({ onNavigate }) {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() =>
-                        requestTaskStatusChange(task.id, getNextTaskStatus(task.status))
-                      }
+                      variant={primaryAction.targetStatus ? 'primary' : 'secondary'}
+                      title={primaryAction.reason || undefined}
+                      onClick={handlePrimaryAction}
                     >
-                      {task.status === TASK_STATUS.TODO ? (
+                      {primaryAction.kind === 'start' ? (
                         <>
                           <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Mulai</span>
+                          <span>{primaryAction.label}</span>
+                        </>
+                      ) : primaryAction.kind === 'complete' ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{primaryAction.label}</span>
                         </>
                       ) : (
                         <>
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Selesai</span>
+                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{primaryAction.label}</span>
                         </>
                       )}
                     </Button>
@@ -546,32 +595,37 @@ export function RingkasanPage({ onNavigate }) {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Banner Onboarding Singkat Pengguna Pertama (Dapat Ditutup) */}
       {!onboardingDismissed && (
         <section
           aria-label="Informasi mode demo lokal"
-          className="flex flex-col gap-3 rounded-2xl border border-neutral-200/90 bg-[#F6F7ED] px-4 py-3.5 text-xs text-neutral-700 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800 dark:bg-[#22221E] dark:text-neutral-200"
+          className="flex flex-col gap-2.5 rounded-2xl border border-neutral-200/90 bg-[#F6F7ED] px-3.5 py-2.5 text-xs text-neutral-700 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3.5 dark:border-neutral-800 dark:bg-[#22221E] dark:text-neutral-200"
         >
-          <div className="flex min-w-0 items-start gap-2.5">
+          <div className="flex min-w-0 items-start gap-2">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
-            <p className="leading-relaxed">
+            <p className="leading-snug sm:leading-relaxed">
               <strong className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                 Mode Demo Lokal:
               </strong>{' '}
-              Anda masuk sebagai{' '}
+              Masuk sebagai{' '}
               <strong className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                 {activeUser?.name || 'Pengguna'} ({isLead ? 'Lead' : 'Anggota'})
               </strong>
-              . Seluruh data tersimpan di browser perangkat ini dan Anda dapat mencoba peran Lead maupun Anggota lewat pengalih akun.
+              . Data tersimpan lokal di browser ini
+              <span className="hidden sm:inline">
+                {' '}
+                (tanpa sinkronisasi antarperangkat), dan Anda dapat mencoba peran Lead maupun Anggota lewat pengalih akun
+              </span>
+              .
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={handleOpenUserSwitcher}>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={handleOpenUserSwitcher} className="flex-1 sm:flex-none">
               <Users className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Pilih Akun</span>
             </Button>
-            <Button size="sm" onClick={handleDismissOnboarding}>
+            <Button size="sm" onClick={handleDismissOnboarding} className="flex-1 sm:flex-none">
               Mengerti
             </Button>
           </div>
@@ -579,13 +633,13 @@ export function RingkasanPage({ onNavigate }) {
       )}
 
       {/* Header Ringkas + 1 Primary CTA Kontekstual */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
             {isLead ? 'Ikhtisar Ruang Kerja' : 'Fokus Harian'}
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-[#1F1F1F] sm:text-[26px] dark:text-[#F6F7ED]">
+          <div className="mt-0.5 flex flex-wrap items-center gap-2 sm:mt-1 sm:gap-2.5">
+            <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] sm:text-[26px] dark:text-[#F6F7ED]">
               {isLead ? (
                 <>
                   Ringkasan{' '}
@@ -593,36 +647,21 @@ export function RingkasanPage({ onNavigate }) {
                 </>
               ) : (
                 <>
-                  Kerja Saya{' '}
-                  <span className="font-editorial-serif text-[1.08em] font-normal">Hari Ini</span>
+                  Fokus{' '}
+                  <span className="font-editorial-serif text-[1.08em] font-normal">Pekerjaan Saya</span>
                 </>
               )}
             </h1>
             <RoleBadge role={activeUser?.role} />
           </div>
-          <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
-            {isLead ? (
-              <>
-                <span className="font-mono tabular-nums">{stats.active.length}</span> tugas aktif di{' '}
-                <span className="font-mono tabular-nums">{projects.length}</span> proyek
-                {stats.overdue.length > 0
-                  ? ` · ${stats.overdue.length} tugas lewat tenggat.`
-                  : ' · seluruh tenggat aman.'}
-              </>
-            ) : (
-              <>
-                Halo {firstName}, ada{' '}
-                <span className="font-mono tabular-nums">{myActiveTasks.length}</span> tugas aktif
-                untuk Anda
-                {myTasksStats.overdue.length > 0
-                  ? ` · ${myTasksStats.overdue.length} lewat tenggat.`
-                  : ' · semua tenggat pribadi aman.'}
-              </>
-            )}
+          <p className="mt-0.5 hidden text-sm text-neutral-600 sm:block dark:text-neutral-400">
+            {isLead
+              ? 'Pantau distribusi pekerjaan tim, progres proyek, dan tugas yang membutuhkan perhatian.'
+              : `Halo ${firstName}, tugas terlambat dan tenggat terdekat diprioritaskan di bagian paling atas.`}
           </p>
         </div>
 
-        <Button onClick={primaryCta.onClick} className="shrink-0">
+        <Button onClick={primaryCta.onClick} className="w-full shrink-0 sm:w-auto">
           <PrimaryCtaIcon className="h-4 w-4" aria-hidden="true" />
           <span>{primaryCta.label}</span>
         </Button>
@@ -631,10 +670,10 @@ export function RingkasanPage({ onNavigate }) {
       {/* Kartu Utama Gabungan Adaptif: Lead (Tim atas, Pribadi bawah) | Member (Pribadi atas, Tim bawah) */}
       <section
         aria-label="Ringkasan progres, tugas tim, dan tugas sendiri"
-        className="rounded-2xl border border-neutral-200/90 bg-white p-5 sm:p-6 dark:border-neutral-800 dark:bg-[#191918]"
+        className="rounded-2xl border border-neutral-200/90 bg-white p-4 sm:p-6 dark:border-neutral-800 dark:bg-[#191918]"
       >
         {isLead ? teamAnalyticsBlock : personalTasksBlock}
-        <div className="mt-5 border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
+        <div className="mt-4 border-t border-neutral-200/80 pt-4 sm:mt-5 sm:pt-5 dark:border-neutral-800">
           {isLead ? personalTasksBlock : teamAnalyticsBlock}
         </div>
       </section>

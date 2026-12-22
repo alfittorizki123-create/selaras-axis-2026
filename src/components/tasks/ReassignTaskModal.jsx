@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRightLeft } from 'lucide-react';
-import { useWorkspace } from '../../store/WorkspaceContext.jsx';
+import { useUnsavedDraft, useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { offsetDate } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
@@ -20,7 +20,7 @@ export function ReassignTaskModal({
   initialTargetMemberId = '',
   initialReason = '',
 }) {
-  const { members, tasks, projects, reassignTask } = useWorkspace();
+  const { members, tasks, projects, activeUser, reassignTask } = useWorkspace();
 
   const candidates = useMemo(
     () => (task ? members.filter((m) => m.id !== task.assigneeId) : []),
@@ -40,8 +40,25 @@ export function ReassignTaskModal({
   const [targetMemberId, setTargetMemberId] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
+  const prevUserIdRef = useRef(activeUser?.id);
 
   const taskId = task?.id || null;
+
+  useUnsavedDraft(
+    'reassign-task-modal',
+    Boolean(taskId) && reason.trim() !== String(initialReason || '').trim()
+  );
+
+  useEffect(() => {
+    if (prevUserIdRef.current !== activeUser?.id) {
+      prevUserIdRef.current = activeUser?.id;
+      if (taskId) {
+        setReason('');
+        setError('');
+        onClose?.();
+      }
+    }
+  }, [activeUser?.id, taskId, onClose]);
 
   useEffect(() => {
     if (!taskId) return;

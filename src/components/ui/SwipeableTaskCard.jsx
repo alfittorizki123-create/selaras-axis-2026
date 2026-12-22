@@ -1,8 +1,21 @@
 import { useRef, useState } from 'react';
-import { CheckCircle2, Eye, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Eye, Play, RotateCcw } from 'lucide-react';
 
 const SWIPE_THRESHOLD = 72;
 const MAX_OFFSET = 104;
+
+export function resolveSwipeGestureAction({
+  eventType,
+  locked,
+  finalX,
+  canManage,
+  threshold = SWIPE_THRESHOLD,
+}) {
+  if (eventType !== 'touchend' || locked !== 'horizontal') return null;
+  if (finalX >= threshold && canManage) return 'toggle_status';
+  if (finalX <= -threshold) return 'open_detail';
+  return null;
+}
 
 /**
  * Pembungkus kartu tugas dengan gestur swipe horizontal khusus perangkat sentuh (touch).
@@ -13,6 +26,8 @@ const MAX_OFFSET = 104;
 export function SwipeableTaskCard({
   canManage = false,
   isDone = false,
+  actionKind = null,
+  actionLabel = '',
   onToggleStatus,
   onOpenDetail,
   children,
@@ -41,8 +56,8 @@ export function SwipeableTaskCard({
     const dy = touch.clientY - state.y;
 
     if (state.locked === null) {
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      state.locked = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'horizontal' : 'vertical';
+      if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+      state.locked = Math.abs(dx) > Math.abs(dy) * 1.45 ? 'horizontal' : 'vertical';
     }
 
     if (state.locked !== 'horizontal') return;
@@ -58,23 +73,35 @@ export function SwipeableTaskCard({
     setOffsetX(clamped);
   };
 
+  const handleTouchCancel = () => {
+    startRef.current = { x: 0, y: 0, locked: null, active: false };
+    setIsDragging(false);
+    setOffsetX(0);
+  };
+
   const handleTouchEnd = (e) => {
     const state = startRef.current;
     if (!state.active) return;
-    state.active = false;
+    const lockedAxis = state.locked;
+    startRef.current = { x: 0, y: 0, locked: null, active: false };
     setIsDragging(false);
 
     const finalX = offsetX;
     setOffsetX(0);
 
-    if (state.locked !== 'horizontal') return;
+    const action = resolveSwipeGestureAction({
+      eventType: 'touchend',
+      locked: lockedAxis,
+      finalX,
+      canManage,
+    });
 
-    if (finalX >= SWIPE_THRESHOLD && canManage) {
+    if (action === 'toggle_status') {
       const touch = e.changedTouches?.[0];
       onToggleStatus?.(
         touch ? { clientX: touch.clientX, clientY: touch.clientY } : null
       );
-    } else if (finalX <= -SWIPE_THRESHOLD) {
+    } else if (action === 'open_detail') {
       onOpenDetail?.();
     }
   };
@@ -89,7 +116,7 @@ export function SwipeableTaskCard({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      onTouchCancel={handleTouchEnd}
+      onTouchCancel={handleTouchCancel}
     >
       {showBackdrop && (
         <div
@@ -109,15 +136,20 @@ export function SwipeableTaskCard({
               offsetX > 0 ? 'opacity-100' : 'opacity-0'
             } ${rightActive ? 'scale-105' : 'scale-95'}`}
           >
-            {isDone ? (
+            {isDone || actionKind === 'reopen' ? (
               <>
                 <RotateCcw className="h-4 w-4" />
-                <span>Aktifkan</span>
+                <span>{actionLabel || 'Buka Kembali'}</span>
+              </>
+            ) : actionKind === 'start' ? (
+              <>
+                <Play className="h-4 w-4" />
+                <span>{actionLabel || 'Mulai'}</span>
               </>
             ) : (
               <>
                 <CheckCircle2 className="h-4 w-4" />
-                <span>Selesai</span>
+                <span>{actionLabel || 'Selesai'}</span>
               </>
             )}
           </span>

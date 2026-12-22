@@ -114,11 +114,12 @@ export function canCompleteTask(task, allTasks = []) {
 
 /**
  * Mengecek apakah tugas yang sudah 'done' boleh dibuka kembali (reopen ke 'in_progress').
- * Ditolak jika ada tugas turunan yang bergantung padanya dan sudah berstatus 'done'.
+ * Ditolak jika ada tugas turunan yang bergantung padanya dan sudah 'done' atau 'in_progress'
+ * agar tidak muncul tugas berjalan/selesai dengan prasyarat belum selesai (FLOW-003).
  */
 export function canReopenTask(taskId, allTasks = []) {
   const safeTasks = Array.isArray(allTasks) ? allTasks : [];
-  const blockingDependents = safeTasks.filter(
+  const blockingDone = safeTasks.filter(
     (t) =>
       t &&
       t.id !== taskId &&
@@ -127,13 +128,32 @@ export function canReopenTask(taskId, allTasks = []) {
       t.dependencies.includes(taskId)
   );
 
-  if (blockingDependents.length > 0) {
-    const titles = blockingDependents.map((t) => `"${t.title || t.id}"`);
+  if (blockingDone.length > 0) {
+    const titles = blockingDone.map((t) => `"${t.title || t.id}"`);
     return {
       allowed: false,
-      dependentTaskIds: blockingDependents.map((t) => t.id),
-      dependentTaskTitles: blockingDependents.map((t) => t.title || t.id),
+      dependentTaskIds: blockingDone.map((t) => t.id),
+      dependentTaskTitles: blockingDone.map((t) => t.title || t.id),
       reason: `Tidak dapat membuka kembali tugas ini karena tugas turunan sudah selesai: ${titles.join(', ')}.`,
+    };
+  }
+
+  const blockingInProgress = safeTasks.filter(
+    (t) =>
+      t &&
+      t.id !== taskId &&
+      t.status === TASK_STATUS.IN_PROGRESS &&
+      Array.isArray(t.dependencies) &&
+      t.dependencies.includes(taskId)
+  );
+
+  if (blockingInProgress.length > 0) {
+    const titles = blockingInProgress.map((t) => `"${t.title || t.id}"`);
+    return {
+      allowed: false,
+      dependentTaskIds: blockingInProgress.map((t) => t.id),
+      dependentTaskTitles: blockingInProgress.map((t) => t.title || t.id),
+      reason: `Tidak dapat membuka kembali tugas ini karena tugas turunan sedang dikerjakan: ${titles.join(', ')}.`,
     };
   }
 
@@ -141,6 +161,153 @@ export function canReopenTask(taskId, allTasks = []) {
     allowed: true,
     dependentTaskIds: [],
     dependentTaskTitles: [],
+  };
+}
+
+/**
+ * Validasi konsistensi penambahan prasyarat berdasarkan status tugas aktual (FLOW-003).
+ * - Menolak self, cross-project, dan circular dependency.
+ * - Menolak PENAMBAHAN prasyarat yang belum selesai pada tugas 'in_progress' atau 'done'
+ *   tanpa menghalangi penghapusan prasyarat lama yang tidak konsisten.
+ */
+export function validateDependencyConsistencyForTask(task, depIds = [], allTasks = []) {
+  if (!task || typeof task !== 'object') {
+    return { valid: false, error: 'Tugas tidak ditemukan.' };
+  }
+
+  const baseCheck = validateDependencies(task.id, depIds, allTasks, task.projectId);
+  if (!baseCheck.valid) {
+    return baseCheck;
+  }
+
+  const safeTasks = Array.isArray(allTasks) ? allTasks : [];
+  const taskMap = new Map(safeTasks.map((t) => [t.id, t]));
+  const existingDeps = new Set(Array.isArray(task.dependencies) ? task.dependencies : []);
+  const addedDeps = baseCheck.normalizedDependencies.filter((depId) => !existingDeps.has(depId));
+
+  if (task.status === TASK_STATUS.DONE || task.status === TASK_STATUS.IN_PROGRESS) {
+    const incompleteAdded = addedDeps
+      .map((depId) => taskMap.get(depId))
+      .filter((depTask) => depTask && depTask.status !== TASK_STATUS.DONE);
+
+    if (incompleteAdded.length > 0) {
+      const titles = incompleteAdded.map((t) => `"${t.title || t.id}"`).join(', ');
+      return {
+        valid: false,
+        blockingTaskIds: incompleteAdded.map((t) => t.id),
+        error:
+          task.status === TASK_STATUS.DONE
+            ? `Tugas yang sudah selesai tidak dapat menambahkan prasyarat yang belum selesai: ${titles}.`
+            : `Tugas yang sedang dikerjakan tidak dapat menambahkan prasyarat yang belum selesai: ${titles}. Kembalikan ke Belum Dimulai atau selesaikan prasyarat terlebih dahulu.`,
+      };
+    }
+  }
+
+  return baseCheck;
+}
+
+/**
+ * Menentukan satu tindakan utama kartu/daftar/kalender/detail tugas secara konsisten (FLOW-001 & FLOW-002).
+ * Mengembalikan tindakan yang sesuai kondisi aktual tanpa menawarkan aksi yang pasti ditolak guard.
+ */
+export function getTaskPrimaryAction(task, allTasks = [], canManage = false) {
+  if (!task || !canManage) {
+    return {
+      kind: 'detail',
+      label: 'Detail',
+      targetStatus: null,
+      focusSection: null,
+      reason: null,
+    };
+  }
+
+  const unmet = getUnmetDependencies(task, allTasks);
+  const blocked = isTaskBlocked(task);
+
+  if (task.status === TASK_STATUS.DONE) {
+    const reopen = canReopenTask(task.id, allTasks);
+    if (reopen.allowed) {
+      return {
+        kind: 'reopen',
+        label: 'Buka Kembali',
+        targetStatus: TASK_STATUS.IN_PROGRESS,
+        focusSection: null,
+        reason: null,
+      };
+    }
+    return {
+      kind: 'reopen_locked',
+      label: 'Terkunci Turunan',
+      targetStatus: null,
+      focusSection: 'dependencies',
+      reason: reopen.reason,
+      dependentTaskIds: reopen.dependentTaskIds,
+      dependentTaskTitles: reopen.dependentTaskTitles,
+    };
+  }
+
+  if (task.status === TASK_STATUS.TODO) {
+    if (unmet.waiting) {
+      return {
+        kind: 'view_prerequisites',
+        label: 'Lihat Prasyarat',
+        targetStatus: null,
+        focusSection: 'dependencies',
+        reason: `Menunggu prasyarat selesai: ${unmet.blockingTaskTitles.join(', ')}.`,
+        blockingTaskIds: unmet.blockingTaskIds,
+        blockingTaskTitles: unmet.blockingTaskTitles,
+        alsoBlocked: blocked,
+      };
+    }
+    if (blocked) {
+      return {
+        kind: 'view_blocker',
+        label: 'Lihat Hambatan',
+        targetStatus: null,
+        focusSection: 'blocker',
+        reason: task.blockerReason || 'Tugas sedang terhambat.',
+      };
+    }
+    return {
+      kind: 'start',
+      label: 'Mulai',
+      targetStatus: TASK_STATUS.IN_PROGRESS,
+      focusSection: null,
+      reason: null,
+    };
+  }
+
+  // Status IN_PROGRESS
+  if (blocked) {
+    return {
+      kind: 'view_blocker',
+      label: 'Lihat Hambatan',
+      targetStatus: null,
+      focusSection: 'blocker',
+      reason: task.blockerReason || 'Tugas sedang terhambat.',
+      alsoWaiting: unmet.waiting,
+      blockingTaskIds: unmet.blockingTaskIds,
+      blockingTaskTitles: unmet.blockingTaskTitles,
+    };
+  }
+  if (unmet.waiting) {
+    return {
+      kind: 'view_prerequisites',
+      label: 'Lihat Prasyarat',
+      targetStatus: null,
+      focusSection: 'dependencies',
+      reason: `Menunggu prasyarat selesai: ${unmet.blockingTaskTitles.join(', ')}.`,
+      blockingTaskIds: unmet.blockingTaskIds,
+      blockingTaskTitles: unmet.blockingTaskTitles,
+    };
+  }
+
+  return {
+    kind: 'complete',
+    label: 'Selesai',
+    targetStatus: TASK_STATUS.DONE,
+    focusSection: null,
+    reason: null,
   };
 }
 

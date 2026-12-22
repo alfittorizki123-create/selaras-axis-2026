@@ -23,6 +23,7 @@ import { isOverdue } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
 import { runThemeRippleTransition } from '../../utils/viewTransitions.js';
+import { lockBodyScroll, unlockBodyScroll } from '../../utils/scrollLock.js';
 import { Avatar, Kbd, RoleBadge, SelarasLogoMark } from '../ui/Primitives.jsx';
 import { ConfirmDialog } from '../ui/Modal.jsx';
 import { ToastContainer } from '../ui/ToastContainer.jsx';
@@ -85,7 +86,7 @@ export function AppShell({
     activeUser,
     isLead,
     theme,
-    switchUser,
+    requestSwitchUser,
     toggleTheme,
     resetDemoData,
     notify,
@@ -118,8 +119,8 @@ export function AppShell({
   const mobileCloseBtnRef = useRef(null);
 
   useEffect(() => {
+    setQuickCreateTaskOpen(false);
     if (!isLead) {
-      setQuickCreateTaskOpen(false);
       setResetConfirmOpen(false);
     }
   }, [activeUser?.id, isLead]);
@@ -197,7 +198,18 @@ export function AppShell({
 
   useEffect(() => {
     if (!mobileDrawerOpen) return undefined;
+    const desktopMq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(min-width: 1024px)')
+        : null;
+    if (desktopMq?.matches) {
+      setMobileDrawerOpen(false);
+      return undefined;
+    }
+
+    lockBodyScroll();
     mobileCloseBtnRef.current?.focus();
+
     const handleEsc = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -206,8 +218,32 @@ export function AppShell({
         mobileMenuBtnRef.current?.focus();
       }
     };
+    const handleBreakpointChange = (e) => {
+      if (e.matches) {
+        setMobileDrawerOpen(false);
+      }
+    };
+
     document.addEventListener('keydown', handleEsc, true);
-    return () => document.removeEventListener('keydown', handleEsc, true);
+    if (desktopMq) {
+      if (typeof desktopMq.addEventListener === 'function') {
+        desktopMq.addEventListener('change', handleBreakpointChange);
+      } else if (typeof desktopMq.addListener === 'function') {
+        desktopMq.addListener(handleBreakpointChange);
+      }
+    }
+
+    return () => {
+      document.removeEventListener('keydown', handleEsc, true);
+      if (desktopMq) {
+        if (typeof desktopMq.removeEventListener === 'function') {
+          desktopMq.removeEventListener('change', handleBreakpointChange);
+        } else if (typeof desktopMq.removeListener === 'function') {
+          desktopMq.removeListener(handleBreakpointChange);
+        }
+      }
+      unlockBodyScroll();
+    };
   }, [mobileDrawerOpen]);
 
   useEffect(() => {
@@ -301,7 +337,7 @@ export function AppShell({
       <aside
         aria-label="Navigasi utama"
         data-overlay-open={mobileDrawerOpen ? 'true' : undefined}
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-neutral-200/80 bg-white/95 backdrop-blur-xl transition-[transform,width,visibility] duration-250 ease-[var(--ease-out)] dark:border-neutral-800/90 dark:bg-[#161614]/95 lg:visible lg:pointer-events-auto lg:translate-x-0 lg:shadow-none print:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[min(86vw,264px)] flex-col border-r border-neutral-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl transition-[transform,width,visibility] duration-250 ease-[var(--ease-out)] dark:border-neutral-800/90 dark:bg-[#161614]/95 lg:visible lg:pointer-events-auto lg:translate-x-0 lg:pb-0 lg:shadow-none print:hidden ${
           mobileDrawerOpen
             ? 'visible pointer-events-auto translate-x-0 shadow-2xl'
             : 'invisible pointer-events-none -translate-x-full'
@@ -408,7 +444,7 @@ export function AppShell({
                   const active = currentPage === id;
                   const navAriaLabel =
                     id === 'tugas' && overdueCount > 0
-                      ? `${label} (${overdueCount} lewat tenggat)`
+                      ? `${label} (${overdueCount} tugas lewat tenggat)`
                       : label;
                   return (
                     <button
@@ -457,13 +493,13 @@ export function AppShell({
                       {id === 'tugas' && overdueCount > 0 && (
                         <>
                           <span
-                            title={`${overdueCount} tugas lewat tenggat`}
+                            title={`${overdueCount} tugas aktif melewati tenggat di ruang kerja`}
                             aria-hidden="true"
-                            className={`relative z-10 rounded-full bg-[#FFF1F2] px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-[#BE123C] dark:bg-rose-950/70 dark:text-rose-300 ${
+                            className={`relative z-10 shrink-0 rounded-full bg-[#FFF1F2] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#BE123C] dark:bg-rose-950/70 dark:text-rose-300 ${
                               desktopSidebarOpen ? '' : 'lg:hidden'
                             }`}
                           >
-                            {overdueCount}
+                            {overdueCount} terlambat
                           </span>
                           {!desktopSidebarOpen && (
                             <span
@@ -484,7 +520,7 @@ export function AppShell({
                           <span>{label}</span>
                           {id === 'tugas' && overdueCount > 0 && (
                             <span className="rounded-full bg-rose-500/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-300 dark:bg-rose-600/15 dark:text-rose-700">
-                              {overdueCount}
+                              {overdueCount} lewat tenggat
                             </span>
                           )}
                         </span>
@@ -635,8 +671,8 @@ export function AppShell({
           desktopSidebarOpen ? 'lg:pl-[264px]' : 'lg:pl-[78px]'
         }`}
       >
-        <header className="topbar-scroll-elevate sticky top-0 z-20 border-b border-neutral-200/80 bg-white/85 backdrop-blur-md dark:border-neutral-800 dark:bg-[#191918]/85 print:hidden">
-          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-1.5 px-2.5 sm:gap-2 sm:px-6 lg:px-8">
+        <header className="topbar-scroll-elevate sticky top-0 z-20 border-b border-neutral-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-md dark:border-neutral-800 dark:bg-[#191918]/85 print:hidden">
+          <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-1 px-2 sm:h-16 sm:gap-2 sm:px-6 lg:px-8">
             <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-neutral-200/80 bg-[#F6F7ED] p-1.5 max-[360px]:hidden lg:hidden dark:border-neutral-700 dark:bg-[#22221E]">
                 <SelarasLogoMark className="h-full w-full" />
@@ -747,7 +783,7 @@ export function AppShell({
                             role="option"
                             aria-selected={selected}
                             onClick={() => {
-                              switchUser(member.id);
+                              requestSwitchUser(member.id);
                               setUserMenuOpen(false);
                               userMenuTriggerRef.current?.focus();
                             }}
@@ -779,7 +815,7 @@ export function AppShell({
                       })}
                     </div>
                     <p className="mt-2 border-t border-neutral-200/80 px-2.5 pt-2 text-[10.5px] leading-snug text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
-                      Mode simulasi lokal: ganti akun untuk mencoba hak akses Lead dan Anggota di browser ini.
+                      Mode simulasi lokal: ganti akun untuk mencoba peran Lead &amp; Anggota. Data tersimpan lokal di browser ini tanpa sinkronisasi antarperangkat.
                     </p>
                   </div>
                 )}
@@ -821,7 +857,7 @@ export function AppShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-5 pb-10 outline-none sm:px-6 lg:px-8 print:max-w-none print:p-0"
+          className="mx-auto w-full max-w-[1440px] flex-1 px-3 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] outline-none sm:px-6 sm:pt-5 sm:pb-10 lg:px-8 print:max-w-none print:p-0"
         >
           <div className="page-transition-stage">{children}</div>
         </main>

@@ -105,7 +105,7 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
   });
 
   return (
-    <div className="relative mx-auto flex w-full max-w-[236px] flex-col items-center justify-center py-1">
+    <div className="relative mx-auto flex w-full max-w-[178px] flex-col items-center justify-center py-0.5 sm:max-w-[236px] sm:py-1">
       <svg
         viewBox="0 0 240 132"
         preserveAspectRatio="xMidYMid meet"
@@ -202,9 +202,11 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
   const activeCount = activeItem ? Math.max(0, Number(activeItem.count) || 0) : 0;
   const activeOverdue = activeItem ? Math.max(0, Number(activeItem.overdueCount) || 0) : 0;
 
+  const hasAnyOverdue = safeItems.some((item) => Math.max(0, Number(item.overdueCount) || 0) > 0);
+
   return (
     <div className="w-full">
-      <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
+      <div className="mb-1 flex min-h-6 flex-wrap items-center justify-between gap-2">
         {activeItem ? (
           <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-neutral-300/80 bg-white/90 px-2.5 py-0.5 font-mono text-[10.5px] font-medium tabular-nums text-[#1F1F1F] shadow-2xs dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F6F7ED]">
             <span
@@ -222,13 +224,24 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
             </span>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
-            <span
-              className="inline-block w-3 border-t border-dashed border-neutral-400 dark:border-neutral-500"
-              aria-hidden="true"
-            />
-            <span>Rata-rata {avgCount.toFixed(1)} tugas aktif / anggota</span>
-          </span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-block w-3 border-t border-dashed border-neutral-400 dark:border-neutral-500"
+                aria-hidden="true"
+              />
+              <span>Rata-rata {avgCount.toFixed(1)} aktif / anggota</span>
+            </span>
+            {hasAnyOverdue && (
+              <span
+                className="inline-flex items-center gap-1 text-[#BE123C] dark:text-rose-400"
+                title="Titik merah di atas batang menandakan anggota memiliki tugas yang melewati tenggat"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C] dark:bg-[#FB7185]" aria-hidden="true" />
+                <span>Lewat tenggat</span>
+              </span>
+            )}
+          </div>
         )}
       </div>
 
@@ -237,7 +250,7 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           preserveAspectRatio="xMidYMid meet"
           style={safeItems.length > 6 ? { minWidth: `${svgWidth}px` } : undefined}
-          className="h-[164px] w-full overflow-visible"
+          className="h-[138px] w-full overflow-visible sm:h-[164px]"
           aria-hidden="true"
           onMouseLeave={() => setHoveredIdx(null)}
         >
@@ -281,6 +294,15 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
               <g
                 key={item.id || `${firstName}-${idx}`}
                 tabIndex={0}
+                role="button"
+                aria-label={`${item.name}: ${count} tugas aktif${overdueCount > 0 ? `, ${overdueCount} lewat tenggat` : ''}`}
+                onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setHoveredIdx((prev) => (prev === idx ? null : idx));
+                  }
+                }}
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onFocus={() => setHoveredIdx(idx)}
                 onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
@@ -473,10 +495,10 @@ export function ActivitySparkline({ activities = [], tasks = [] }) {
   const maxVal = Math.max(4, ...series.map((d) => d.count));
 
   const svgWidth = 320;
-  const svgHeight = 114;
+  const svgHeight = 88;
   const padX = 18;
-  const chartTop = 14;
-  const chartBottom = 88;
+  const chartTop = 10;
+  const chartBottom = 64;
   const chartHeight = chartBottom - chartTop;
   const stepX = (svgWidth - padX * 2) / 6;
 
@@ -501,7 +523,7 @@ export function ActivitySparkline({ activities = [], tasks = [] }) {
 
   return (
     <div className="w-full select-none">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">
           {scrubIdx !== null ? 'Detail Hari' : `Total 7 Hari · ${totalWeek} aksi`}
         </span>
@@ -517,7 +539,7 @@ export function ActivitySparkline({ activities = [], tasks = [] }) {
       <svg
         viewBox={`0 0 ${svgWidth} ${svgHeight}`}
         preserveAspectRatio="xMidYMid meet"
-        className="h-[118px] w-full touch-pan-y overflow-visible text-[#1F1F1F] dark:text-[#F6F7ED]"
+        className="h-[88px] w-full touch-pan-y overflow-visible text-[#1F1F1F] dark:text-[#F6F7ED]"
         aria-hidden="true"
         onPointerMove={handlePointerScrub}
         onPointerDown={handlePointerScrub}

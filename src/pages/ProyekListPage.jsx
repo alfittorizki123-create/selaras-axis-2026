@@ -8,7 +8,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
-import { useWorkspace } from '../store/WorkspaceContext.jsx';
+import { useUnsavedDraft, useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, isOverdue, offsetDate } from '../utils/format.js';
 import { getProjectDeletionSummary, getProjectProgress } from '../utils/summary.js';
 import {
@@ -29,7 +29,8 @@ export function ProyekListPage({
   onFilterStateChange = null,
   openCreateRequestKey = 0,
 }) {
-  const { projects, tasks, isLead, createProject, updateProject, deleteProject } = useWorkspace();
+  const { projects, tasks, activeUser, isLead, createProject, updateProject, deleteProject } =
+    useWorkspace();
 
   const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
@@ -60,14 +61,26 @@ export function ProyekListPage({
   const [projDeadline, setProjDeadline] = useState(offsetDate(14));
   const [projError, setProjError] = useState('');
 
+  const hasUnsavedProjectDraft =
+    projectModalOpen &&
+    (editingProject
+      ? projName !== editingProject.name ||
+        projTag !== (editingProject.categoryTag || '') ||
+        projDesc !== (editingProject.description || '') ||
+        projDeadline !== (editingProject.deadline || '')
+      : Boolean(projName.trim() || projTag.trim() || projDesc.trim()));
+
+  useUnsavedDraft('proyek-list-form-modal', hasUnsavedProjectDraft);
+
   useEffect(() => {
-    if (!isLead) {
-      setProjectModalOpen(false);
-      setEditingProject(null);
-      setDeleteTarget(null);
-      setProjError('');
-    }
-  }, [isLead]);
+    setProjectModalOpen(false);
+    setEditingProject(null);
+    setDeleteTarget(null);
+    setProjName('');
+    setProjTag('');
+    setProjDesc('');
+    setProjError('');
+  }, [activeUser?.id, isLead]);
 
   useEffect(() => {
     if (!openCreateRequestKey || !isLead) return;
@@ -194,7 +207,7 @@ export function ProyekListPage({
 
       {!isLead && (
         <RoleNoticeBanner>
-          <strong>Mode Anggota:</strong> Anda dapat melihat semua proyek dan masuk ke papan tugasnya. Pembuatan, pengeditan, dan penghapusan proyek hanya dilakukan oleh <strong>Lead</strong>.
+          <strong>Mode Anggota:</strong> Anda dapat melihat seluruh proyek; pembuatan dan pengubahan proyek diatur oleh <strong>Lead</strong>.
         </RoleNoticeBanner>
       )}
 

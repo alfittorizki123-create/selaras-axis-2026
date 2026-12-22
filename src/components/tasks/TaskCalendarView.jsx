@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ListChecks,
+  Lock,
   Paperclip,
   Play,
   Plus,
@@ -17,8 +19,8 @@ import {
   offsetDate,
 } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
-import { getUnmetDependencies } from '../../utils/taskGuards.js';
-import { getNextTaskStatus, TASK_STATUS } from '../../utils/taskStatus.js';
+import { getTaskPrimaryAction, getUnmetDependencies } from '../../utils/taskGuards.js';
+import { TASK_STATUS } from '../../utils/taskStatus.js';
 import {
   Avatar,
   BlockedBadge,
@@ -121,6 +123,32 @@ export function TaskCalendarView({
 
   const selectedTasks = tasksByDate.get(selectedDate) || [];
 
+  const nextDeadlineInfo = useMemo(() => {
+    if (selectedTasks.length > 0) return null;
+    const sortedDates = Array.from(tasksByDate.keys()).sort((a, b) => a.localeCompare(b));
+    if (sortedDates.length === 0) return null;
+    const upcomingDate = sortedDates.find((iso) => iso > selectedDate) || null;
+    const targetIso = upcomingDate || sortedDates[sortedDates.length - 1];
+    const items = tasksByDate.get(targetIso) || [];
+    if (items.length === 0) return null;
+    return {
+      iso: targetIso,
+      isUpcoming: Boolean(upcomingDate),
+      count: items.length,
+      previewTitles: items.slice(0, 2).map((t) => t.title),
+    };
+  }, [selectedTasks.length, tasksByDate, selectedDate]);
+
+  const jumpToIsoDate = (iso) => {
+    if (!iso) return;
+    const [y, m] = iso.split('-').map(Number);
+    playSfx('tick');
+    setSelectedDate(iso);
+    if (Number.isFinite(y) && Number.isFinite(m)) {
+      setViewMonth({ year: y, month: m - 1 });
+    }
+  };
+
   const shiftMonth = (delta) => {
     playSfx('tick');
     setViewMonth((prev) => {
@@ -148,27 +176,27 @@ export function TaskCalendarView({
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
       {/* Kiri: Grid Kalender Bulanan */}
-      <Card className="p-3 sm:p-5 lg:col-span-8">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <Card className="p-2.5 sm:p-5 lg:col-span-8">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-4">
           <div className="flex items-center gap-2">
             <CalendarDays
               className="h-4 w-4 text-[#1F1F1F] dark:text-[#F6F7ED]"
               aria-hidden="true"
             />
-            <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+            <h3 className="text-sm font-semibold text-[#1F1F1F] sm:text-base dark:text-[#F6F7ED]">
               {formatMonthYearID(viewMonth.year, viewMonth.month)}
             </h3>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="secondary" onClick={jumpToToday}>
+            <Button size="sm" variant="secondary" onClick={jumpToToday} className="min-h-11 sm:min-h-9">
               Hari Ini
             </Button>
             <button
               type="button"
               onClick={() => shiftMonth(-1)}
               aria-label="Bulan sebelumnya"
-              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] sm:min-h-10 sm:min-w-10 dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -176,14 +204,14 @@ export function TaskCalendarView({
               type="button"
               onClick={() => shiftMonth(1)}
               aria-label="Bulan berikutnya"
-              className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-neutral-200 bg-white text-neutral-700 transition hover:bg-[#F4F4F4] sm:min-h-10 sm:min-w-10 dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200 dark:hover:bg-[#242422] cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-0.5 text-center text-[11px] font-semibold uppercase tracking-wide text-neutral-600 sm:gap-1 dark:text-neutral-400">
+        <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-semibold uppercase tracking-wide text-neutral-600 sm:gap-1 sm:text-[11px] dark:text-neutral-400">
           {WEEKDAYS_ID.map((day) => (
             <div key={day} className="py-1.5">
               {day}
@@ -345,26 +373,55 @@ export function TaskCalendarView({
 
         <div className="mt-4">
           {selectedTasks.length === 0 ? (
-            <EmptyState
-              title="Tidak ada tenggat"
-              description={`Belum ada tugas yang jatuh tempo pada ${formatDateID(selectedDate)}.`}
-              action={
-                isLead && projects.length > 0 ? (
-                  <Button size="sm" onClick={() => onCreateTaskForDate(selectedDate)}>
-                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Jadwalkan Tugas</span>
-                  </Button>
-                ) : null
-              }
-            />
+            <div className="space-y-3">
+              <EmptyState
+                title="Tidak ada agenda pada tanggal ini"
+                description={`Belum ada tugas yang jatuh tempo pada ${formatDateID(selectedDate)}.`}
+                action={
+                  isLead && projects.length > 0 ? (
+                    <Button size="sm" onClick={() => onCreateTaskForDate(selectedDate)}>
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Jadwalkan Tugas</span>
+                    </Button>
+                  ) : null
+                }
+              />
+
+              {nextDeadlineInfo && (
+                <div className="rounded-xl border border-neutral-200/90 bg-[#F6F7ED]/90 p-3.5 dark:border-neutral-800 dark:bg-[#22221E]">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-400">
+                    {nextDeadlineInfo.isUpcoming
+                      ? 'Tenggat Terdekat Berikutnya'
+                      : 'Tenggat Terakhir pada Filter Ini'}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                    {formatDateID(nextDeadlineInfo.iso)} ·{' '}
+                    <span className="font-mono tabular-nums">{nextDeadlineInfo.count} tugas</span>
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-[11px] text-neutral-600 dark:text-neutral-300">
+                    {nextDeadlineInfo.previewTitles.join(' · ')}
+                    {nextDeadlineInfo.count > 2 ? ` (+${nextDeadlineInfo.count - 2} lainnya)` : ''}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => jumpToIsoDate(nextDeadlineInfo.iso)}
+                    className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                  >
+                    <span>Lihat {formatDateID(nextDeadlineInfo.iso)}</span>
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <div className="space-y-3">
               {selectedTasks.map((task) => {
                 const owner = memberMap.get(task.assigneeId);
                 const overdue = isOverdue(task.dueDate, task.status);
                 const isDone = task.status === TASK_STATUS.DONE;
-                const isTodo = task.status === TASK_STATUS.TODO;
-                const unmetDeps = getUnmetDependencies(task, allTasks || tasks);
+                const refTasks = allTasks || tasks;
+                const unmetDeps = getUnmetDependencies(task, refTasks);
+                const primaryAction = getTaskPrimaryAction(task, refTasks, canManageTask(task));
 
                 return (
                   <div
@@ -417,32 +474,59 @@ export function TaskCalendarView({
                         </span>
                       </div>
 
-                      {canManageTask(task) ? (
+                      {primaryAction.kind !== 'detail' ? (
                         <button
                           type="button"
+                          title={primaryAction.reason || undefined}
                           onClick={() => {
-                            const nextStatus = getNextTaskStatus(task.status);
-                            const res = onToggleStatus(task.id, nextStatus);
-                            if (res?.ok && !res?.pendingConfirmation) {
-                              playSfx(nextStatus === TASK_STATUS.DONE ? 'complete' : 'tick');
+                            if (primaryAction.targetStatus) {
+                              const res = onToggleStatus(task.id, primaryAction.targetStatus);
+                              if (res?.ok && !res?.pendingConfirmation) {
+                                playSfx(
+                                  primaryAction.targetStatus === TASK_STATUS.DONE
+                                    ? 'complete'
+                                    : 'tick'
+                                );
+                              }
+                            } else {
+                              onOpenTaskDetail(task.id, {
+                                focusSection: primaryAction.focusSection,
+                              });
                             }
                           }}
-                          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 text-[11px] font-medium text-[#1F1F1F] transition hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F6F7ED] cursor-pointer"
+                          className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-[11px] font-medium transition cursor-pointer ${
+                            primaryAction.kind === 'view_blocker' ||
+                            primaryAction.kind === 'view_prerequisites'
+                              ? 'border-amber-200 bg-amber-50/90 text-amber-900 hover:bg-amber-100/80 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
+                              : primaryAction.kind === 'reopen_locked'
+                                ? 'border-neutral-200 bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/70 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-300'
+                                : 'border-neutral-200 bg-white text-[#1F1F1F] hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F6F7ED]'
+                          }`}
                         >
-                          {isDone ? (
+                          {primaryAction.kind === 'reopen' ? (
                             <>
                               <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                              <span>Buka Kembali</span>
+                              <span>{primaryAction.label}</span>
                             </>
-                          ) : isTodo ? (
+                          ) : primaryAction.kind === 'start' ? (
                             <>
                               <Play className="h-3 w-3" aria-hidden="true" />
-                              <span>Mulai</span>
+                              <span>{primaryAction.label}</span>
+                            </>
+                          ) : primaryAction.kind === 'complete' ? (
+                            <>
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                              <span>{primaryAction.label}</span>
+                            </>
+                          ) : primaryAction.kind === 'reopen_locked' ? (
+                            <>
+                              <Lock className="h-3 w-3" aria-hidden="true" />
+                              <span>{primaryAction.label}</span>
                             </>
                           ) : (
                             <>
-                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                              <span>Selesai</span>
+                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                              <span>{primaryAction.label}</span>
                             </>
                           )}
                         </button>

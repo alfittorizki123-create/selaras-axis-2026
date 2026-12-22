@@ -12,7 +12,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
-import { useWorkspace } from '../store/WorkspaceContext.jsx';
+import { useUnsavedDraft, useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isOverdue, offsetDate } from '../utils/format.js';
 import { playSfx } from '../utils/soundFx.js';
 import { getMemberTaskStats } from '../utils/summary.js';
@@ -75,18 +75,33 @@ export function AnggotaTimPage() {
   });
 
   const [copiedInviteId, setCopiedInviteId] = useState(null);
+  const [invitationsOpen, setInvitationsOpen] = useState(false);
   const [toggledMembers, setToggledMembers] = useState({});
 
+  const hasUnsavedInviteDraft =
+    inviteOpen && Boolean(name.trim() || title.trim() || email.trim());
+  const hasUnsavedEditMemberDraft = Boolean(
+    editingMember &&
+      (editName !== editingMember.name ||
+        editTitle !== (editingMember.title || '') ||
+        editEmail !== (editingMember.email || '') ||
+        editRole !== (editingMember.role === 'lead' ? 'lead' : 'member'))
+  );
+  useUnsavedDraft('anggota-invite-modal', hasUnsavedInviteDraft);
+  useUnsavedDraft('anggota-edit-modal', hasUnsavedEditMemberDraft);
+
   useEffect(() => {
-    if (!isLead) {
-      setInviteOpen(false);
-      setEditingMember(null);
-      setDeleteTarget(null);
-      setCancelInviteTarget(null);
-      setReassignState({ task: null, initialTargetMemberId: '', initialReason: '' });
-      setFormError('');
-      setEditError('');
-    }
+    setInviteOpen(false);
+    setName('');
+    setTitle('');
+    setEmail('');
+    setInviteRole('member');
+    setEditingMember(null);
+    setDeleteTarget(null);
+    setCancelInviteTarget(null);
+    setReassignState({ task: null, initialTargetMemberId: '', initialReason: '' });
+    setFormError('');
+    setEditError('');
   }, [activeUser?.id, isLead]);
 
   const openReassignModal = (task, initialTargetMemberId = '', initialReason = '') => {
@@ -199,6 +214,7 @@ export function AnggotaTimPage() {
         id: member.id,
         name: member.name,
         count: stat.activeCount,
+        overdueCount: stat.overdueCount,
       })),
     [memberStats]
   );
@@ -323,7 +339,10 @@ export function AnggotaTimPage() {
 
     setCopiedInviteId(inv.id);
     playSfx('pop');
-    notify(`Tautan undangan untuk ${inv.name} disalin.`, 'success');
+    notify(
+      `Tautan undangan lokal untuk ${inv.name} disalin — buka di tab baru pada browser yang sama untuk mensimulasikan penerimaan.`,
+      'success'
+    );
     window.setTimeout(() => {
       setCopiedInviteId((prev) => (prev === inv.id ? null : prev));
     }, 1500);
@@ -360,7 +379,7 @@ export function AnggotaTimPage() {
 
       {!isLead && (
         <RoleNoticeBanner>
-          <strong>Mode Anggota:</strong> Anda dapat memantau beban kerja seluruh tim. Mengundang, mengubah peran, menghapus anggota, dan mengalihkan tugas antar anggota hanya dapat dilakukan oleh <strong>Lead</strong>.
+          <strong>Mode Anggota:</strong> Anda dapat memantau beban kerja tim; pengelolaan anggota dan pengalihan tugas diatur oleh <strong>Lead</strong>.
         </RoleNoticeBanner>
       )}
 
@@ -405,67 +424,58 @@ export function AnggotaTimPage() {
             }}
             className="shrink-0 self-start sm:self-center"
           >
-            <span>Seimbangkan Sekarang →</span>
+            <span>Tinjau Saran →</span>
           </Button>
         </section>
       )}
 
-      {/* Pita Analitik (#F6F7ED): 3 Angka + Grafik Jumlah Tugas Aktif */}
+      {/* Pita Distribusi Kapasitas Tim (#F6F7ED) */}
       <section
         aria-label="Ringkasan pembagian tugas anggota"
         className="rounded-2xl border border-neutral-200/90 bg-[#F6F7ED] p-5 sm:p-6 dark:border-neutral-800 dark:bg-[#22221E]"
       >
-        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-          <div className="divide-y divide-neutral-200/90 lg:col-span-4 lg:border-r lg:border-neutral-200/80 lg:pr-6 dark:divide-neutral-800 dark:lg:border-neutral-800">
-            <div className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
-              <div>
-                <p className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">Total Anggota</p>
-                <p className="text-[11px] text-neutral-600 dark:text-neutral-400">Aktif di ruang kerja</p>
-              </div>
-              <p className="text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
-                {members.length}
+        <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-4 lg:border-r lg:border-neutral-200/80 lg:pr-6 dark:lg:border-neutral-800">
+            <div>
+              <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
+                Kapasitas Ruang Kerja
+              </p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                {members.length} anggota aktif
+              </p>
+              <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
+                Rata-rata{' '}
+                <span className="font-mono font-semibold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  {avgActiveCount.toFixed(1)}
+                </span>{' '}
+                tugas aktif per anggota ({totalActive} total aktif).
               </p>
             </div>
-
-            <div className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
-              <div>
-                <p className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">Tugas Aktif</p>
-                <p className="text-[11px] text-neutral-600 dark:text-neutral-400">Sedang berjalan</p>
-              </div>
-              <p className="text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
-                {totalActive}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
-              <div>
-                <p
-                  className={`flex items-center gap-1.5 text-xs font-semibold ${
-                    totalOverdue > 0
-                      ? 'text-[#BE123C] dark:text-rose-400'
-                      : 'text-[#15803D] dark:text-emerald-400'
-                  }`}
-                >
-                  {totalOverdue > 0 && (
-                    <span className="h-2 w-2 rounded-full bg-[#BE123C] animate-pulse-dot" aria-hidden="true" />
-                  )}
-                  <span>Lewat Tenggat</span>
-                </p>
-                <p className="text-[11px] text-neutral-600 dark:text-neutral-400">Butuh tindak lanjut</p>
-              </div>
-              <p className="text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
-                {totalOverdue}
-              </p>
+            <div className="flex flex-wrap items-center gap-2 border-t border-neutral-200/80 pt-3 text-xs dark:border-neutral-800">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                  totalOverdue > 0
+                    ? 'bg-[#FFF1F2] text-[#BE123C] dark:bg-rose-950/60 dark:text-rose-300'
+                    : 'bg-[#F0FDF4] text-[#15803D] dark:bg-emerald-950/50 dark:text-emerald-300'
+                }`}
+              >
+                {totalOverdue > 0 && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#BE123C]" aria-hidden="true" />
+                )}
+                <span>
+                  {totalOverdue > 0 ? `${totalOverdue} lewat tenggat` : 'Semua tenggat aman'}
+                </span>
+              </span>
             </div>
           </div>
 
           <div className="lg:col-span-8">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-                Jumlah Tugas Aktif per Anggota
+                Distribusi Tugas Aktif per Anggota
               </span>
               <span className="text-[11px] text-neutral-600 dark:text-neutral-400">
-                Hanya menghitung tugas berstatus Aktif
+                Menghitung tugas Belum Dimulai &amp; Sedang Dikerjakan
               </span>
             </div>
             <ActiveTaskBarChart items={chartItems} title="Jumlah tugas aktif per anggota tim" />
@@ -473,22 +483,38 @@ export function AnggotaTimPage() {
         </div>
       </section>
 
-      {/* Undangan Menunggu Bergabung (Khusus Lead) */}
+      {/* Undangan Menunggu Bergabung (Khusus Lead, Dapat Dilipat) */}
       {isLead && invitations.length > 0 && (
-        <Card className="p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-                <Mail className="h-4 w-4 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
-                <span>Menunggu Bergabung ({invitations.length})</span>
+        <Card className="overflow-hidden">
+          <button
+            type="button"
+            aria-expanded={invitationsOpen}
+            onClick={() => setInvitationsOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-3 p-4 text-left transition hover:bg-[#F4F4F4]/60 sm:px-5 dark:hover:bg-[#20201E] cursor-pointer"
+          >
+            <div className="min-w-0">
+              <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                <Mail className="h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
+                <span>Menunggu Bergabung</span>
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                  {invitations.length}
+                </span>
               </h3>
               <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                Salin tautan undangan untuk dibuka di browser, atau simulasikan penerimaan langsung.
+                Simulasi kolaborasi lokal: Salin Tautan hanya berfungsi di browser ini (tanpa sinkronisasi antarperangkat), atau gunakan Simulasikan Penerimaan.
               </p>
             </div>
-          </div>
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-300">
+              <span className="hidden sm:inline">{invitationsOpen ? 'Sembunyikan' : 'Kelola'}</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${invitationsOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+              />
+            </span>
+          </button>
 
-          <div className="mt-4 divide-y divide-neutral-200/80 dark:divide-neutral-800">
+          {invitationsOpen && (
+          <div className="divide-y divide-neutral-200/80 border-t border-neutral-200/80 px-4 py-3 sm:px-5 dark:divide-neutral-800 dark:border-neutral-800">
             {invitations.map((inv) => {
               const isCopied = copiedInviteId === inv.id;
               return (
@@ -541,7 +567,7 @@ export function AnggotaTimPage() {
                       onClick={() => acceptInvitation(inv.id, { switchToMember: false })}
                     >
                       <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Terima Undangan</span>
+                      <span>Simulasikan Penerimaan</span>
                     </Button>
 
                     <Button
@@ -559,6 +585,7 @@ export function AnggotaTimPage() {
               );
             })}
           </div>
+          )}
         </Card>
       )}
 
@@ -947,7 +974,7 @@ export function AnggotaTimPage() {
           )}
 
           <p className="rounded-xl border border-neutral-200/80 bg-[#F6F7ED]/80 px-3 py-2 text-[11px] leading-relaxed text-neutral-600 dark:border-neutral-800 dark:bg-[#22221E] dark:text-neutral-300">
-            Mode simulasi lokal: undangan tersimpan di browser ini dan dapat langsung diuji lewat tombol Terima Undangan atau salin tautan.
+            Mode demo lokal: undangan tersimpan di browser ini tanpa pengiriman email atau sinkronisasi antarperangkat. Uji lewat Simulasikan Penerimaan atau buka Salin Tautan di tab baru pada browser yang sama.
           </p>
 
           <div className="flex justify-end gap-2 pt-2">

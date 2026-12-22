@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NAV_ITEMS, readInitialSidebarOpen } from '../../src/components/layout/AppShell.jsx';
 import { parseRouteFromHash } from '../../src/App.jsx';
-import { getDefaultTaskScope } from '../../src/pages/TugasPage.jsx';
+import {
+  getDefaultTaskScope,
+  pickDefaultMobileKanbanColumn,
+  resolveMobileFilterDecision,
+} from '../../src/pages/TugasPage.jsx';
+import { resolveSwipeGestureAction } from '../../src/components/ui/SwipeableTaskCard.jsx';
+import { lockBodyScroll, unlockBodyScroll } from '../../src/utils/scrollLock.js';
+import {
+  isExpectedViewTransitionAbort,
+  runPageTransition,
+  runThemeRippleTransition,
+} from '../../src/utils/viewTransitions.js';
 import { getUnmetDependencies } from '../../src/utils/taskGuards.js';
 import { TASK_STATUS } from '../../src/utils/taskStatus.js';
 
@@ -57,5 +68,244 @@ describe('UX-FLOW-001..008 regression tests', () => {
     expect(unmet.waiting).toBe(true);
     expect(unmet.blockingTaskIds).toEqual(['t-1']);
     expect(unmet.blockingTaskTitles).toEqual(['Riset Kebutuhan']);
+  });
+
+  it('MOB-004: pickDefaultMobileKanbanColumn memprioritaskan Sedang Dikerjakan lalu Belum Dimulai lalu Selesai, dan menghormati filter eksplisit', () => {
+    const todoOnly = [{ id: '1', status: TASK_STATUS.TODO }];
+    const doneOnly = [{ id: '2', status: TASK_STATUS.DONE }];
+    const mixed = [
+      { id: '1', status: TASK_STATUS.TODO },
+      { id: '2', status: TASK_STATUS.IN_PROGRESS },
+    ];
+    expect(pickDefaultMobileKanbanColumn(mixed, 'all')).toBe(TASK_STATUS.IN_PROGRESS);
+    expect(pickDefaultMobileKanbanColumn(todoOnly, 'all')).toBe(TASK_STATUS.TODO);
+    expect(pickDefaultMobileKanbanColumn(doneOnly, 'all')).toBe(TASK_STATUS.DONE);
+    expect(pickDefaultMobileKanbanColumn(mixed, TASK_STATUS.DONE)).toBe(TASK_STATUS.DONE);
+  });
+});
+
+describe('Batch 3 bug fixes AUD-B3-01..04 regression tests', () => {
+  const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
+
+  afterEach(() => {
+    globalThis.window = originalWindow;
+    globalThis.document = originalDocument;
+  });
+
+  it('AUD-B3-01: scrollLock mendukung nested overlay dan memulihkan scrollY tepat saat overlay terakhir tutup', () => {
+    const scrollTo = vi.fn();
+    const bodyStyle = { overflow: '', position: '', top: '', left: '', right: '', width: '' };
+    globalThis.window = { scrollY: 340, pageYOffset: 340, scrollTo };
+    globalThis.document = { body: { style: bodyStyle } };
+
+    // Overlay 1 (sidebar mobile) + Overlay 2 (dialog konfirmasi)
+    lockBodyScroll();
+    expect(bodyStyle.position).toBe('fixed');
+    expect(bodyStyle.top).toBe('-340px');
+    lockBodyScroll();
+
+    // Sidebar tutup saat resize ke desktop -> dialog kedua masih mengunci scroll
+    unlockBodyScroll();
+    expect(bodyStyle.position).toBe('fixed');
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    // Dialog kedua tutup -> scroll dilepas & posisi dipulihkan
+    unlockBodyScroll();
+    expect(bodyStyle.position).toBe('');
+    expect(bodyStyle.overflow).toBe('');
+    expect(scrollTo).toHaveBeenCalledWith({ top: 340, left: 0, behavior: 'instant' });
+
+    // Unlock berlebih aman (tidak melempar / tidak negatif)
+    unlockBodyScroll();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUD-B3-02: isExpectedViewTransitionAbort membedakan abort browser yang wajar vs error aplikasi', () => {
+    expect(isExpectedViewTransitionAbort({ name: 'InvalidStateError', message: 'Viewport size changed' })).toBe(true);
+    expect(isExpectedViewTransitionAbort({ name: 'AbortError', message: 'Transition was skipped' })).toBe(true);
+    expect(isExpectedViewTransitionAbort({ name: 'TimeoutError', message: 'Timed out' })).toBe(true);
+    expect(isExpectedViewTransitionAbort(new TypeError('Cannot read properties of undefined'))).toBe(false);
+    expect(isExpectedViewTransitionAbort(new ReferenceError('foo is not defined'))).toBe(false);
+    expect(isExpectedViewTransitionAbort(new Error('Real app error'))).toBe(false);
+    expect(isExpectedViewTransitionAbort(null)).toBe(false);
+  });
+
+  it('AUD-B3-02: runPageTransition & runThemeRippleTransition meredam InvalidStateError resize tanpa menjalankan callback dua kali', async () => {
+    const attrs = new Map();
+    const classes = new Set();
+    const root = {
+      style: { setProperty: vi.fn() },
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k) ?? null,
+      removeAttribute: (k) => attrs.delete(k),
+      classList: {
+        contains: (c) => classes.has(c),
+        toggle: (c, force) => (force ? classes.add(c) : classes.delete(c)),
+      },
+    };
+    const abortErr = Object.assign(
+      new Error('Transition was aborted because of invalid state. Viewport size changed'),
+      { name: 'InvalidStateError' }
+    );
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+
+    try {
+      globalThis.window = {
+        innerWidth: 1280,
+        matchMedia: () => ({ matches: false }),
+      };
+      globalThis.document = {
+        documentElement: root,
+        querySelector: () => null,
+        startViewTransition: (arg) => {
+          const fn = typeof arg === 'function' ? arg : arg.update;
+          fn();
+          return {
+            updateCallbackDone: Promise.resolve(),
+            ready: Promise.reject(abortErr),
+            finished: Promise.reject(abortErr),
+          };
+        },
+      };
+
+      const pageUpdate = vi.fn();
+      const pageRes = await runPageTransition({ update: pageUpdate, type: 'nav-down' });
+      expect(pageRes.usedViewTransition).toBe(true);
+      expect(pageUpdate).toHaveBeenCalledTimes(1);
+
+      const themeToggle = vi.fn(() => classes.add('dark'));
+      const themeRes = runThemeRippleTransition({ clientX: 100, clientY: 20 }, themeToggle);
+      expect(themeRes.usedViewTransition).toBe(true);
+      expect(themeToggle).toHaveBeenCalledTimes(1);
+
+      await new Promise((r) => setTimeout(r, 20));
+      expect(unhandled).toEqual([]);
+      expect(attrs.has('data-vt-type')).toBe(false);
+      expect(attrs.has('data-vt')).toBe(false);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('AUD-B3-02: error aplikasi nyata di dalam callback tidak ditelan dan callback tidak dieksekusi dua kali', async () => {
+    const attrs = new Map();
+    const root = {
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k) ?? null,
+      removeAttribute: (k) => attrs.delete(k),
+    };
+    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.document = {
+      documentElement: root,
+      startViewTransition: (arg) => {
+        const fn = typeof arg === 'function' ? arg : arg.update;
+        fn();
+        return { updateCallbackDone: Promise.resolve(), ready: Promise.resolve(), finished: Promise.resolve() };
+      },
+    };
+
+    const failingUpdate = vi.fn(() => {
+      throw new TypeError('Real application failure');
+    });
+
+    await expect(runPageTransition({ update: failingUpdate })).rejects.toThrow('Real application failure');
+    expect(failingUpdate).toHaveBeenCalledTimes(1);
+    expect(attrs.has('data-vt-type')).toBe(false);
+  });
+
+  it('AUD-B3-02: fallback browser tanpa object-syntax startViewTransition tetap menjalankan callback tepat sekali', async () => {
+    const attrs = new Map();
+    const root = {
+      setAttribute: (k, v) => attrs.set(k, v),
+      getAttribute: (k) => attrs.get(k) ?? null,
+      removeAttribute: (k) => attrs.delete(k),
+    };
+    globalThis.window = { matchMedia: () => ({ matches: false }) };
+    globalThis.document = {
+      documentElement: root,
+      startViewTransition: (arg) => {
+        if (typeof arg !== 'function') throw new TypeError('Object options not supported');
+        arg();
+        return { updateCallbackDone: Promise.resolve(), ready: Promise.resolve(), finished: Promise.resolve() };
+      },
+    };
+
+    const update = vi.fn();
+    const res = await runPageTransition({ update });
+    expect(res.usedViewTransition).toBe(true);
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUD-B3-03: dismiss/resize membuang draft filter yang belum dikonfirmasi, apply menerapkannya, dan reset hanya mengosongkan filter modal', () => {
+    const applied = {
+      projectId: 'p-1',
+      assignee: 'm-2',
+      status: TASK_STATUS.IN_PROGRESS,
+      due: 'overdue',
+      onlyMine: false,
+    };
+    const draft = {
+      projectId: 'p-2',
+      assignee: 'm-3',
+      status: TASK_STATUS.DONE,
+      due: 'soon',
+      onlyMine: false,
+    };
+
+    // Dismiss (termasuk auto-close saat resize >=768px) -> draft dibuang, applied utuh
+    expect(resolveMobileFilterDecision(applied, draft, 'dismiss')).toEqual(applied);
+
+    // Apply (klik Terapkan) -> draft diterapkan
+    expect(resolveMobileFilterDecision(applied, draft, 'apply')).toEqual(draft);
+
+    // Apply dengan onlyMine aktif -> assignee di-reset ke 'all'
+    expect(
+      resolveMobileFilterDecision(applied, { ...draft, onlyMine: true }, 'apply')
+    ).toEqual({
+      projectId: 'p-2',
+      assignee: 'all',
+      status: TASK_STATUS.DONE,
+      due: 'soon',
+      onlyMine: true,
+    });
+
+    // Reset -> hanya field filter yang dikosongkan
+    expect(resolveMobileFilterDecision(applied, draft, 'reset')).toEqual({
+      projectId: 'all',
+      assignee: 'all',
+      status: 'all',
+      due: 'all',
+      onlyMine: false,
+    });
+  });
+
+  it('AUD-B3-04: touchcancel tidak pernah memicu aksi swipe sebelum maupun sesudah threshold', () => {
+    // Sebelum & sesudah threshold pada touchcancel -> selalu null
+    expect(
+      resolveSwipeGestureAction({ eventType: 'touchcancel', locked: 'horizontal', finalX: 40, canManage: true })
+    ).toBeNull();
+    expect(
+      resolveSwipeGestureAction({ eventType: 'touchcancel', locked: 'horizontal', finalX: 96, canManage: true })
+    ).toBeNull();
+    expect(
+      resolveSwipeGestureAction({ eventType: 'touchcancel', locked: 'horizontal', finalX: -96, canManage: true })
+    ).toBeNull();
+
+    // touchend normal tetap memicu aksi sesuai threshold & izin
+    expect(
+      resolveSwipeGestureAction({ eventType: 'touchend', locked: 'horizontal', finalX: 80, canManage: true })
+    ).toBe('toggle_status');
+    expect(
+      resolveSwipeGestureAction({ eventType: 'touchend', locked: 'horizontal', finalX: 80, canManage: false })
+    ).toBeNull();
+    expect(
+      resolveSwipeGestureAction({ eventType: 'touchend', locked: 'horizontal', finalX: -80, canManage: false })
+    ).toBe('open_detail');
+    expect(
+      resolveSwipeGestureAction({ eventType: 'touchend', locked: 'vertical', finalX: 96, canManage: true })
+    ).toBeNull();
   });
 });

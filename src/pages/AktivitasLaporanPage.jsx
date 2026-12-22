@@ -325,53 +325,68 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="v2-report-scope" className="sr-only">
-                Pilih cakupan proyek laporan
-              </label>
-              <select
-                id="v2-report-scope"
-                value={validReportScope}
-                onChange={(e) => setReportScope(e.target.value)}
-                className="h-11 w-full min-w-[180px] truncate rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium text-[#1F1F1F] sm:w-auto dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              {/* Kelompok 1: Tindakan Laporan (Lead & Anggota) */}
+              <div
+                aria-label="Tindakan laporan progres"
+                className="flex flex-wrap items-center gap-2"
               >
-                <option value="all">Semua Proyek ({projects.length})</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                <label htmlFor="v2-report-scope" className="sr-only">
+                  Pilih cakupan proyek laporan
+                </label>
+                <select
+                  id="v2-report-scope"
+                  value={validReportScope}
+                  onChange={(e) => setReportScope(e.target.value)}
+                  className="h-11 w-full min-w-[180px] truncate rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium text-[#1F1F1F] sm:w-auto dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                >
+                  <option value="all">Semua Proyek ({projects.length})</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
 
-              <Button
-                variant="secondary"
-                onClick={handleCopySummary}
-                className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-4 w-4 text-[#15803D] dark:text-emerald-400" aria-hidden="true" />
-                    <span>Tersalin!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" aria-hidden="true" />
-                    <span>Salin Ringkasan</span>
-                  </>
-                )}
-              </Button>
+                <Button
+                  variant="secondary"
+                  onClick={handleCopySummary}
+                  className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-4 w-4 text-[#15803D] dark:text-emerald-400" aria-hidden="true" />
+                      <span>Tersalin!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      <span>Salin Ringkasan</span>
+                    </>
+                  )}
+                </Button>
 
-              <Button
-                onClick={handleDownloadExcel}
-                className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" />
-                <span>Unduh Excel (.xlsx)</span>
-              </Button>
+                <Button
+                  onClick={handleDownloadExcel}
+                  className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  <span>Unduh Excel (.xlsx)</span>
+                </Button>
+              </div>
 
+              {/* Kelompok 2: Pengelolaan Data Workspace (Khusus Lead) */}
               {isLead && (
-                <>
+                <div
+                  aria-label="Pengelolaan data ruang kerja khusus Lead"
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/70 px-3 py-2 dark:border-neutral-800 dark:bg-[#141413]"
+                >
+                  <span className="w-full text-[11px] font-semibold uppercase tracking-wide text-neutral-500 sm:w-auto dark:text-neutral-400">
+                    Data Workspace (Lead)
+                  </span>
+
                   <Button
+                    size="sm"
                     variant="secondary"
                     onClick={() => {
                       const res = exportWorkspaceData();
@@ -387,23 +402,24 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                       setTimeout(() => URL.revokeObjectURL(url), 1000);
                       notify(
                         localFileAttachmentCount > 0
-                          ? `Backup JSON diekspor. Catatan: ${localFileAttachmentCount} file lampiran lokal (IndexedDB) tidak ikut tersimpan di file JSON.`
+                          ? `Backup JSON diekspor. Catatan: ${localFileAttachmentCount} file lampiran lokal di browser tidak ikut tersimpan di file JSON.`
                           : 'Backup JSON workspace berhasil diekspor.',
                         'success'
                       );
                     }}
                     className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
                   >
-                    <FileJson className="h-4 w-4" aria-hidden="true" />
+                    <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Ekspor JSON</span>
                   </Button>
 
                   <Button
+                    size="sm"
                     variant="secondary"
                     onClick={() => jsonInputRef.current?.click()}
                     className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
                   >
-                    <Upload className="h-4 w-4" aria-hidden="true" />
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Impor JSON</span>
                   </Button>
                   <input
@@ -436,7 +452,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                       }
                     }}
                   />
-                </>
+                </div>
               )}
             </div>
           </div>

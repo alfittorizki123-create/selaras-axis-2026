@@ -87,7 +87,7 @@ export function CommandPalette({
     activeUser,
     theme,
     toggleTheme,
-    switchUser,
+    requestSwitchUser,
     openTaskDetail,
   } = useWorkspace();
 
@@ -329,7 +329,7 @@ export function CommandPalette({
         searchHaystack: `${member.name} ${member.title || ''} ganti pengguna aktif anggota tim`.toLowerCase(),
         onTrigger: () => {
           if (!isActiveMember) {
-            switchUser(member.id);
+            requestSwitchUser(member.id);
           }
         },
       };
@@ -358,7 +358,7 @@ export function CommandPalette({
     onRequestReset,
     toggleTheme,
     openTaskDetail,
-    switchUser,
+    requestSwitchUser,
   ]);
 
   const { groupedResults, flatItems } = useMemo(() => {

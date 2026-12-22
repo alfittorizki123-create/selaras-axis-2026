@@ -15,7 +15,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { useWorkspace } from '../store/WorkspaceContext.jsx';
+import { useUnsavedDraft, useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isOverdue, offsetDate } from '../utils/format.js';
 import { getProjectDeletionSummary, getProjectProgress } from '../utils/summary.js';
 import { isActiveTaskStatus, TASK_STATUS } from '../utils/taskStatus.js';
@@ -124,6 +124,7 @@ export function ProjectDetailPage({
 
   const actionMenuRef = useRef(null);
   const actionMenuBtnRef = useRef(null);
+  const tabsWrapRef = useRef(null);
 
   // Reset modal/menu state saat berganti proyek atau kehilangan hak Lead (ROLE-003)
   useEffect(() => {
@@ -134,14 +135,22 @@ export function ProjectDetailPage({
     setProjError('');
   }, [projectId]);
 
+  const hasUnsavedProjectEdit = Boolean(
+    editModalOpen &&
+      project &&
+      (projName !== project.name ||
+        projTag !== (project.categoryTag || '') ||
+        projDesc !== (project.description || '') ||
+        projDeadline !== (project.deadline || ''))
+  );
+  useUnsavedDraft('project-detail-edit-modal', hasUnsavedProjectEdit);
+
   useEffect(() => {
-    if (!isLead) {
-      setTaskModalOpen(false);
-      setEditModalOpen(false);
-      setDeleteConfirmOpen(false);
-      setActionMenuOpen(false);
-      setProjError('');
-    }
+    setTaskModalOpen(false);
+    setEditModalOpen(false);
+    setDeleteConfirmOpen(false);
+    setActionMenuOpen(false);
+    setProjError('');
   }, [activeUser?.id, isLead]);
 
   useEffect(() => {
@@ -211,6 +220,16 @@ export function ProjectDetailPage({
 
   const safeTab = PROJECT_DETAIL_TABS.includes(activeTab) ? activeTab : 'ringkasan';
 
+  // Auto-scroll tab aktif agar mudah dijangkau pada horizontal tab bar mobile (MOB-005)
+  useEffect(() => {
+    const container = tabsWrapRef.current;
+    if (!container) return;
+    const activeBtn = container.querySelector('[role="tab"][aria-selected="true"]');
+    if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+      activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [safeTab, projectId]);
+
   const tabs = useMemo(
     () => [
       {
@@ -251,6 +270,11 @@ export function ProjectDetailPage({
 
   const swatch = getProjectSwatch(project.id);
   const delSummary = getProjectDeletionSummary(project, tasks);
+  const isCompactHeader = safeTab !== 'ringkasan';
+  const todoInProject = projectTasks.filter((t) => t.status === TASK_STATUS.TODO).length;
+  const inProgressInProject = projectTasks.filter(
+    (t) => t.status === TASK_STATUS.IN_PROGRESS
+  ).length;
 
   const openEditModal = () => {
     setProjName(project.name);
@@ -295,40 +319,23 @@ export function ProjectDetailPage({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Baris Kembali & Breadcrumb Ringkas Mobile */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Baris Kembali ke Daftar Proyek (tanpa duplikasi breadcrumb di mobile) */}
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBackToProjects}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2 text-xs font-medium text-neutral-600 transition hover:bg-white hover:text-[#1F1F1F] dark:text-neutral-300 dark:hover:bg-[#191918] dark:hover:text-[#F6F7ED] cursor-pointer"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-xs font-medium text-neutral-600 transition hover:bg-white hover:text-[#1F1F1F] dark:text-neutral-300 dark:hover:bg-[#191918] dark:hover:text-[#F6F7ED] cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Kembali ke Daftar Proyek</span>
         </button>
-
-        <nav
-          aria-label="Breadcrumb proyek"
-          className="flex min-w-0 items-center gap-1.5 text-xs text-neutral-500 lg:hidden dark:text-neutral-400"
-        >
-          <button
-            type="button"
-            onClick={onBackToProjects}
-            className="shrink-0 hover:text-[#1F1F1F] hover:underline dark:hover:text-[#F6F7ED] cursor-pointer"
-          >
-            Proyek
-          </button>
-          <span aria-hidden="true">/</span>
-          <span className="max-w-[180px] truncate font-medium text-[#1F1F1F] dark:text-[#F6F7ED]">
-            {project.name}
-          </span>
-        </nav>
       </div>
 
-      {/* Header Detail Proyek */}
-      <Card className="p-5 sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-2.5">
+      {/* Header Detail Proyek (Penuh pada Tab Ringkasan, Ringkas pada Tab Tugas/Peta Proses/Aktivitas) */}
+      <Card className={isCompactHeader ? 'p-3.5 sm:p-4' : 'p-4 sm:p-6'}>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div className={`min-w-0 flex-1 ${isCompactHeader ? 'space-y-1.5' : 'space-y-2.5'}`}>
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${swatch.pillClass}`}
@@ -343,26 +350,54 @@ export function ProjectDetailPage({
               </span>
             </div>
 
-            <h1 className="text-xl font-semibold tracking-tight text-[#1F1F1F] sm:text-2xl dark:text-[#F6F7ED]">
-              {project.name}
-            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h1
+                className={`font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED] ${
+                  isCompactHeader ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
+                }`}
+              >
+                {project.name}
+              </h1>
+              {isCompactHeader && (
+                <div className="flex items-center gap-2.5 sm:min-w-[190px]">
+                  <div className="w-24 shrink-0 sm:w-28">
+                    <ProgressBar percent={progress.percent} label={`Progres ${project.name}`} />
+                  </div>
+                  <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                    {progress.done}/{progress.total} ({progress.percent}%)
+                  </span>
+                </div>
+              )}
+            </div>
 
-            <p className="max-w-3xl text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
-              {project.description || 'Belum ada deskripsi untuk proyek ini.'}
-            </p>
+            {!isCompactHeader && (
+              <p className="max-w-3xl text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+                {project.description || 'Belum ada deskripsi untuk proyek ini.'}
+              </p>
+            )}
           </div>
 
-          {/* Aksi Khusus Lead */}
+          {/* Aksi Khusus Lead — 1 baris rapi agar tombol tiga titik tidak turun sendiri di mobile */}
           {isLead && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Button onClick={() => setTaskModalOpen(true)}>
+            <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">
+              <Button
+                size={isCompactHeader ? 'sm' : 'md'}
+                onClick={() => setTaskModalOpen(true)}
+                className="flex-1 whitespace-nowrap sm:flex-none"
+              >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Tugas Baru</span>
               </Button>
 
-              <Button variant="secondary" onClick={openEditModal}>
+              <Button
+                size={isCompactHeader ? 'sm' : 'md'}
+                variant="secondary"
+                onClick={openEditModal}
+                className="shrink-0 whitespace-nowrap"
+              >
                 <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Edit Proyek</span>
+                <span className="sm:hidden">Edit</span>
+                <span className="hidden sm:inline">Edit Proyek</span>
               </Button>
 
               <div className="relative" ref={actionMenuRef}>
@@ -405,34 +440,42 @@ export function ProjectDetailPage({
           )}
         </div>
 
-        {/* Progress Proyek */}
-        <div className="mt-5 border-t border-neutral-200/80 pt-4 dark:border-neutral-800">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-neutral-600 dark:text-neutral-300">
-              Progres Penyelesaian Proyek
-            </span>
-            <span className="font-mono font-semibold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
-              {progress.done} dari {progress.total} tugas selesai ({progress.percent}%)
-            </span>
+        {/* Progress Proyek Penuh (hanya di Tab Ringkasan agar tab kerja lebih lapang) */}
+        {!isCompactHeader && (
+          <div className="mt-5 border-t border-neutral-200/80 pt-4 dark:border-neutral-800">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-medium text-neutral-600 dark:text-neutral-300">
+                Progres Penyelesaian Proyek
+              </span>
+              <span className="font-mono font-semibold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
+                {progress.done} dari {progress.total} tugas selesai ({progress.percent}%)
+              </span>
+            </div>
+            <ProgressBar percent={progress.percent} label={`Progres ${project.name}`} />
           </div>
-          <ProgressBar percent={progress.percent} label={`Progres ${project.name}`} />
-        </div>
+        )}
       </Card>
 
       {!isLead && (
         <RoleNoticeBanner>
-          <strong>Mode Anggota:</strong> Anda dapat memantau ringkasan, Peta Proses, aktivitas proyek, mengerjakan tugas milik Anda sendiri, serta berdiskusi di kolom komentar. Pengeditan proyek dan pembuatan tugas diatur oleh <strong>Lead</strong>.
+          <strong>Mode Anggota:</strong> Anda dapat memantau proyek, mengerjakan tugas milik Anda, dan berdiskusi; pengelolaan proyek diatur oleh <strong>Lead</strong>.
         </RoleNoticeBanner>
       )}
 
-      {/* 4 Tab Navigasi Internal Proyek */}
-      <div className="overflow-x-auto pb-1">
-        <SegmentedTabs
-          tabs={tabs}
-          activeId={safeTab}
-          onChange={(nextTab) => onTabChange?.(nextTab)}
-          ariaLabel="Tab halaman detail proyek"
-          className="w-max min-w-full sm:w-auto sm:min-w-0"
+      {/* 4 Tab Navigasi Internal Proyek (auto-scroll + indikator tepi di mobile) */}
+      <div className="relative">
+        <div ref={tabsWrapRef} className="overflow-x-auto pb-1">
+          <SegmentedTabs
+            tabs={tabs}
+            activeId={safeTab}
+            onChange={(nextTab) => onTabChange?.(nextTab)}
+            ariaLabel="Tab halaman detail proyek"
+            className="w-max min-w-full sm:w-auto sm:min-w-0"
+          />
+        </div>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 right-0 bottom-1 w-6 bg-gradient-to-l from-[#F4F4F4] to-transparent sm:hidden dark:from-[#111110]"
         />
       </div>
 
@@ -449,22 +492,22 @@ export function ProjectDetailPage({
             <div className="grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-neutral-200/90 dark:lg:divide-neutral-800">
               <div className="border-r border-b border-neutral-200/90 py-3 pr-3 dark:border-neutral-800 lg:border-r-0 lg:border-b-0 lg:pr-4">
                 <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  Total Tugas
+                  Belum Dimulai
                 </p>
                 <p className="mt-1 text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
-                  {projectStats.total}
+                  {todoInProject}
                 </p>
                 <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Seluruh pekerjaan proyek
+                  Siap atau menunggu prasyarat
                 </p>
               </div>
 
               <div className="border-b border-neutral-200/90 py-3 pl-3 dark:border-neutral-800 lg:border-b-0 lg:px-4">
                 <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  Tugas Aktif
+                  Sedang Dikerjakan
                 </p>
                 <p className="mt-1 text-2xl font-bold tabular-nums text-[#1F1F1F] dark:text-[#F6F7ED]">
-                  {projectStats.active}
+                  {inProgressInProject}
                 </p>
                 <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
                   {projectStats.overdue > 0 ? (
@@ -479,13 +522,13 @@ export function ProjectDetailPage({
 
               <div className="border-r border-neutral-200/90 py-3 pr-3 dark:border-neutral-800 lg:border-r-0 lg:px-4">
                 <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  Tugas Selesai
+                  Selesai
                 </p>
                 <p className="mt-1 text-2xl font-bold tabular-nums text-[#15803D] dark:text-emerald-400">
                   {projectStats.done}
                 </p>
-                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
-                  {progress.percent}% tercapai
+                <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {involvedMembers.length} anggota berkontribusi
                 </p>
               </div>
 

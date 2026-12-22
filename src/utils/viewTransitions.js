@@ -3,6 +3,49 @@ import { flushSync } from 'react-dom';
 let activePageVtToken = 0;
 let activeThemeVtToken = 0;
 
+const EXPECTED_VT_ABORT_NAMES = new Set(['AbortError', 'InvalidStateError', 'TimeoutError']);
+
+/**
+ * Mengidentifikasi penolakan promise ViewTransition yang wajar dari browser
+ * (misalnya ukuran viewport berubah, tab disembunyikan, atau transisi digantikan transisi baru)
+ * agar tidak dibungkam bersama error aplikasi yang sesungguhnya.
+ */
+export function isExpectedViewTransitionAbort(error) {
+  if (!error || typeof error !== 'object') return false;
+  return EXPECTED_VT_ABORT_NAMES.has(error.name);
+}
+
+function attachViewTransitionLifecycle(vt, onFinally, getCallbackError) {
+  if (!vt) {
+    onFinally();
+    return;
+  }
+
+  const handleTransitionRejection = (err) => {
+    if (isExpectedViewTransitionAbort(err)) return;
+    const callbackErr = typeof getCallbackError === 'function' ? getCallbackError() : null;
+    if (callbackErr && err === callbackErr) return;
+    throw err;
+  };
+
+  if (vt.updateCallbackDone && typeof vt.updateCallbackDone.catch === 'function') {
+    vt.updateCallbackDone.catch((err) => {
+      if (isExpectedViewTransitionAbort(err)) return;
+      throw err;
+    });
+  }
+
+  if (vt.ready && typeof vt.ready.catch === 'function') {
+    vt.ready.catch(handleTransitionRejection);
+  }
+
+  if (vt.finished && typeof vt.finished.finally === 'function') {
+    vt.finished.catch(handleTransitionRejection).finally(onFinally);
+  } else {
+    onFinally();
+  }
+}
+
 function prefersReducedMotion() {
   return (
     typeof window !== 'undefined' &&
@@ -48,11 +91,17 @@ export async function runPageTransition({ preload, update, type = 'nav-down' } =
   root.setAttribute('data-vt-type', type);
 
   let didRunUpdate = false;
+  let callbackError = null;
   const runSyncedUpdate = () => {
     didRunUpdate = true;
-    flushSync(() => {
-      update();
-    });
+    try {
+      flushSync(() => {
+        update();
+      });
+    } catch (err) {
+      callbackError = err;
+      throw err;
+    }
   };
 
   let vt = null;
@@ -61,31 +110,36 @@ export async function runPageTransition({ preload, update, type = 'nav-down' } =
       update: runSyncedUpdate,
       types: [type],
     });
-  } catch {
-    try {
-      vt = document.startViewTransition(runSyncedUpdate);
-    } catch {
+  } catch (err) {
+    if (didRunUpdate) {
       if (activePageVtToken === token) {
         root.removeAttribute('data-vt-type');
       }
-      if (!didRunUpdate) {
-        update();
+      throw err;
+    }
+    try {
+      vt = document.startViewTransition(runSyncedUpdate);
+    } catch (fallbackErr) {
+      if (activePageVtToken === token) {
+        root.removeAttribute('data-vt-type');
       }
+      if (didRunUpdate) {
+        throw fallbackErr;
+      }
+      update();
       return { usedViewTransition: false };
     }
   }
 
-  if (vt && vt.finished && typeof vt.finished.finally === 'function') {
-    vt.finished
-      .catch(() => {})
-      .finally(() => {
-        if (activePageVtToken === token) {
-          root.removeAttribute('data-vt-type');
-        }
-      });
-  } else if (activePageVtToken === token) {
-    root.removeAttribute('data-vt-type');
-  }
+  attachViewTransitionLifecycle(
+    vt,
+    () => {
+      if (activePageVtToken === token) {
+        root.removeAttribute('data-vt-type');
+      }
+    },
+    () => callbackError
+  );
 
   return { usedViewTransition: true };
 }
@@ -156,39 +210,44 @@ export function runThemeRippleTransition(event, toggleFn) {
   root.setAttribute('data-vt', 'theme');
 
   let didRunToggle = false;
+  let callbackError = null;
   try {
     const vt = document.startViewTransition(() => {
       didRunToggle = true;
-      flushSync(() => {
-        toggleFn();
-      });
-      // Ensure html.dark flips synchronously inside the View Transition callback
-      // even when state.theme syncs via passive useEffect.
-      if (root.classList.contains('dark') === wasDark) {
-        root.classList.toggle('dark', !wasDark);
+      try {
+        flushSync(() => {
+          toggleFn();
+        });
+        // Ensure html.dark flips synchronously inside the View Transition callback
+        // even when state.theme syncs via passive useEffect.
+        if (root.classList.contains('dark') === wasDark) {
+          root.classList.toggle('dark', !wasDark);
+        }
+      } catch (err) {
+        callbackError = err;
+        throw err;
       }
     });
 
-    if (vt && vt.finished && typeof vt.finished.finally === 'function') {
-      vt.finished
-        .catch(() => {})
-        .finally(() => {
-          if (activeThemeVtToken === token) {
-            root.removeAttribute('data-vt');
-          }
-        });
-    } else if (activeThemeVtToken === token) {
-      root.removeAttribute('data-vt');
-    }
+    attachViewTransitionLifecycle(
+      vt,
+      () => {
+        if (activeThemeVtToken === token) {
+          root.removeAttribute('data-vt');
+        }
+      },
+      () => callbackError
+    );
 
     return { usedViewTransition: true };
-  } catch {
+  } catch (err) {
     if (activeThemeVtToken === token) {
       root.removeAttribute('data-vt');
     }
-    if (!didRunToggle) {
-      toggleFn();
+    if (didRunToggle) {
+      throw err;
     }
+    toggleFn();
     return { usedViewTransition: false };
   }
 }

@@ -133,16 +133,19 @@ export function ProcessTreeView({ context }) {
   const hasDependencies = graph.edges.length > 0;
 
   return (
-    <Card className="p-4 sm:p-5">
+    <Card className="p-3.5 sm:p-5">
       {/* Toolbar Legend & Kontrol Zoom */}
-      <div className="flex flex-col gap-3 border-b border-neutral-200/80 pb-4 lg:flex-row lg:items-center lg:justify-between dark:border-neutral-800">
-        <div className="flex flex-wrap items-center gap-2" aria-label="Legenda status proses">
+      <div className="flex flex-col gap-2.5 border-b border-neutral-200/80 pb-3 sm:gap-3 sm:pb-4 lg:flex-row lg:items-center lg:justify-between dark:border-neutral-800">
+        <div
+          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0"
+          aria-label="Legenda status proses"
+        >
           {LEGEND_ORDER.map((token) => {
             const style = COLOR_STYLES[token];
             return (
               <span
                 key={token}
-                className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200/80 bg-[#FBFBF9] px-2.5 py-1 text-[11px] font-medium text-neutral-700 dark:border-neutral-800 dark:bg-[#1E1E1C] dark:text-neutral-300"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200/80 bg-[#FBFBF9] px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-neutral-700 sm:px-2.5 sm:py-1 sm:text-[11px] dark:border-neutral-800 dark:bg-[#1E1E1C] dark:text-neutral-300"
               >
                 <span className={`h-2 w-2 rounded-full ${style.dot}`} aria-hidden="true" />
                 <span>{style.label}</span>
@@ -162,6 +165,7 @@ export function ProcessTreeView({ context }) {
             onClick={() => setZoom((z) => clampZoom(z - 10))}
             disabled={zoom <= 50}
             aria-label="Perkecil kanvas"
+            className="min-h-10 min-w-10 px-2.5 sm:min-h-9 sm:min-w-0"
           >
             <Minus className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
@@ -174,6 +178,7 @@ export function ProcessTreeView({ context }) {
             onClick={() => setZoom((z) => clampZoom(z + 10))}
             disabled={zoom >= 150}
             aria-label="Perbesar kanvas"
+            className="min-h-10 min-w-10 px-2.5 sm:min-h-9 sm:min-w-0"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
@@ -183,6 +188,7 @@ export function ProcessTreeView({ context }) {
             onClick={() => setZoom(100)}
             disabled={zoom === 100}
             aria-label="Reset zoom ke 100%"
+            className="min-h-10 sm:min-h-9"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset</span>
@@ -205,7 +211,7 @@ export function ProcessTreeView({ context }) {
         <div className="mt-4 space-y-5">
           {/* Root Node Proyek */}
           <div className="flex flex-col items-center">
-            <div className="w-full max-w-md rounded-2xl border border-neutral-300/90 bg-[#F6F7ED] p-4 shadow-xs dark:border-neutral-700 dark:bg-[#22221E]">
+            <div className="w-full max-w-md rounded-2xl border border-neutral-300/90 bg-[#F6F7ED] p-3 shadow-xs sm:p-4 dark:border-neutral-700 dark:bg-[#22221E]">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1F1F1F] text-white dark:bg-[#F6F7ED] dark:text-[#1F1F1F]">
@@ -249,7 +255,7 @@ export function ProcessTreeView({ context }) {
             <>
               {/* Graf Dependensi Berarah (SVG Bezier + Zoom Presisi) */}
               <div
-                className="overflow-auto rounded-2xl border border-neutral-200/80 bg-[#FBFBF9] dark:border-neutral-800 dark:bg-[#141413]"
+                className="max-h-[62dvh] overflow-auto overscroll-contain touch-pan-x touch-pan-y rounded-2xl border border-neutral-200/80 bg-[#FBFBF9] sm:max-h-none dark:border-neutral-800 dark:bg-[#141413]"
                 aria-label="Kanvas graf ketergantungan tugas"
               >
                 <div

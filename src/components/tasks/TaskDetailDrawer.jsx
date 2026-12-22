@@ -13,6 +13,7 @@ import {
   Image as ImageIcon,
   Link2,
   ListChecks,
+  Lock,
   MessageSquare,
   Paperclip,
   Pencil,
@@ -24,7 +25,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useWorkspace } from '../../store/WorkspaceContext.jsx';
+import { useUnsavedDraft, useWorkspace } from '../../store/WorkspaceContext.jsx';
 import {
   ATTACHMENT_ACCEPT_ATTR,
   formatFileSize,
@@ -37,6 +38,8 @@ import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js
 import { playSfx } from '../../utils/soundFx.js';
 import { spawnCompletionBurst } from '../../utils/particleBurst.js';
 import {
+  canReopenTask,
+  getTaskPrimaryAction,
   getUnmetDependencies,
   validateTaskDueDateAgainstProject,
 } from '../../utils/taskGuards.js';
@@ -65,6 +68,8 @@ export function TaskDetailDrawer() {
     isLead,
     canManageTask,
     selectedTaskId,
+    selectedTaskFocus,
+    openTaskDetail,
     closeTaskDetail,
     requestTaskStatusChange,
     updateTaskInfo,
@@ -110,10 +115,27 @@ export function TaskDetailDrawer() {
   const [previewImage, setPreviewImage] = useState(null);
   const [deleteAttachmentTarget, setDeleteAttachmentTarget] = useState(null);
   const blockerInputRef = useRef(null);
+  const blockerSectionRef = useRef(null);
+  const dependenciesSectionRef = useRef(null);
   const [blockerReasonDraft, setBlockerReasonDraft] = useState('');
   const [blockerDraftOpen, setBlockerDraftOpen] = useState(false);
   const [blockerError, setBlockerError] = useState('');
   const [depError, setDepError] = useState('');
+
+  const hasUnsavedDrawerDraft = Boolean(
+    task &&
+      (commentText.trim().length > 0 ||
+        subtaskText.trim().length > 0 ||
+        (showLinkForm && (linkUrl.trim().length > 0 || linkLabel.trim().length > 0)) ||
+        (blockerDraftOpen &&
+          blockerReasonDraft.trim() !== String(task.blockerReason || '').trim()) ||
+        (isEditing &&
+          (editTitle !== task.title ||
+            editDesc !== (task.description || '') ||
+            editProjectId !== task.projectId ||
+            editDueDate !== task.dueDate)))
+  );
+  useUnsavedDraft('task-detail-drawer', hasUnsavedDrawerDraft);
 
   useEffect(() => {
     setCommentText('');
@@ -140,17 +162,40 @@ export function TaskDetailDrawer() {
   }, [selectedTaskId]);
 
   useEffect(() => {
+    setCommentText('');
+    setCommentError('');
+    setSubtaskText('');
+    setSubtaskError('');
     setIsEditing(false);
     setEditError('');
     setReassignModalOpen(false);
     setDeleteConfirmOpen(false);
     setDeleteAttachmentTarget(null);
     setBlockerDraftOpen(false);
+    setBlockerReasonDraft(task?.blockerReason || '');
     setBlockerError('');
     setDepError('');
     setShowLinkForm(false);
+    setLinkUrl('');
+    setLinkLabel('');
+    setLinkError('');
     setAttachmentError('');
   }, [activeUser?.id, isLead]);
+
+  useEffect(() => {
+    if (!selectedTaskId || !selectedTaskFocus?.section) return;
+    const targetRef =
+      selectedTaskFocus.section === 'blocker'
+        ? blockerSectionRef
+        : selectedTaskFocus.section === 'dependencies'
+          ? dependenciesSectionRef
+          : null;
+    if (!targetRef) return;
+    const timer = window.setTimeout(() => {
+      targetRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [selectedTaskId, selectedTaskFocus?.seq, selectedTaskFocus?.section]);
 
   useEffect(() => {
     setBlockerReasonDraft(task?.blockerReason || '');
@@ -182,7 +227,9 @@ export function TaskDetailDrawer() {
   const isDone = task.status === TASK_STATUS.DONE;
   const isTodo = task.status === TASK_STATUS.TODO;
   const unmetDeps = getUnmetDependencies(task, tasks);
+  const reopenGuard = isDone ? canReopenTask(task.id, tasks) : { allowed: true, dependentTaskIds: [], dependentTaskTitles: [] };
   const canWork = canManageTask(task);
+  const primaryAction = getTaskPrimaryAction(task, tasks, canWork);
   const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
   const subtasksDone = subtasks.filter((s) => s.done).length;
   const subtaskPercent =
@@ -390,7 +437,7 @@ export function TaskDetailDrawer() {
           {/* Catatan peran saat Member membuka tugas rekan lain */}
           {!canWork && (
             <RoleNoticeBanner>
-              Tugas ini dipegang oleh <strong>{assignee?.name || 'rekan tim'}</strong>. Pada mode Anggota, Anda dapat memantau progres, mengunduh lampiran, dan berdiskusi di kolom komentar.
+              Tugas ini dipegang <strong>{assignee?.name || 'rekan tim'}</strong>. Anda tetap dapat memantau progres, mengunduh lampiran, dan berkomentar.
             </RoleNoticeBanner>
           )}
 
@@ -454,7 +501,19 @@ export function TaskDetailDrawer() {
                   />
                   <p className="leading-snug">
                     <strong className="font-semibold">Menunggu prasyarat selesai:</strong>{' '}
-                    {unmetDeps.blockingTaskTitles.join(', ')}. Tugas baru dapat dimulai atau diselesaikan setelah prasyarat tersebut selesai.
+                    {unmetDeps.blockingTaskIds.map((blockingId, idx) => (
+                      <span key={blockingId}>
+                        {idx > 0 ? ', ' : ''}
+                        <button
+                          type="button"
+                          onClick={() => openTaskDetail(blockingId)}
+                          className="font-semibold underline decoration-amber-600/70 underline-offset-2 hover:opacity-80 cursor-pointer"
+                        >
+                          {unmetDeps.blockingTaskTitles[idx]}
+                        </button>
+                      </span>
+                    ))}
+                    . Selesaikan prasyarat tersebut sebelum memulai atau menyelesaikan tugas ini.
                   </p>
                 </div>
               )}
@@ -689,7 +748,12 @@ export function TaskDetailDrawer() {
               )}
             </div>
 
-            {canWork && subtasks.length > 0 && subtasksDone === subtasks.length && !isDone && (
+            {canWork &&
+              subtasks.length > 0 &&
+              subtasksDone === subtasks.length &&
+              !isDone &&
+              !task.blocked &&
+              !unmetDeps.waiting && (
               <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#F0FDF4] px-3 py-2 text-xs text-[#15803D] dark:bg-emerald-950/50 dark:text-emerald-300">
                 <span>Semua langkah selesai. Tandai tugas ini Selesai?</span>
                 <button
@@ -1015,10 +1079,74 @@ export function TaskDetailDrawer() {
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {isDone ? (
-                <Button size="sm" onClick={() => handleTaskStatusChange(TASK_STATUS.IN_PROGRESS)}>
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>Buka Kembali</span>
-                </Button>
+                reopenGuard.allowed ? (
+                  <Button size="sm" onClick={() => handleTaskStatusChange(TASK_STATUS.IN_PROGRESS)}>
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    <span>Buka Kembali</span>
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled
+                    title={reopenGuard.reason}
+                  >
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Buka Kembali Terkunci</span>
+                  </Button>
+                )
+              ) : primaryAction.kind === 'view_prerequisites' ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      dependenciesSectionRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      })
+                    }
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Lihat Prasyarat</span>
+                  </Button>
+                  {!isTodo && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleTaskStatusChange(TASK_STATUS.TODO)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Belum Dimulai</span>
+                    </Button>
+                  )}
+                </>
+              ) : primaryAction.kind === 'view_blocker' ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      blockerSectionRef.current?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      })
+                    }
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Lihat Hambatan</span>
+                  </Button>
+                  {!isTodo && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleTaskStatusChange(TASK_STATUS.TODO)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Belum Dimulai</span>
+                    </Button>
+                  )}
+                </>
               ) : isTodo ? (
                 <>
                   <Button size="sm" onClick={() => handleTaskStatusChange(TASK_STATUS.IN_PROGRESS)}>
@@ -1093,11 +1221,38 @@ export function TaskDetailDrawer() {
                 </Button>
               )}
             </div>
+
+            {isDone && !reopenGuard.allowed && (
+              <div
+                role="status"
+                className="mt-3 flex items-start gap-2 rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 p-2.5 text-xs text-neutral-700 dark:border-neutral-700 dark:bg-[#141413] dark:text-neutral-300"
+              >
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
+                <p className="leading-snug">
+                  {reopenGuard.reason}{' '}
+                  {reopenGuard.dependentTaskIds.map((depId, idx) => (
+                    <span key={depId}>
+                      {idx > 0 ? ', ' : ''}
+                      <button
+                        type="button"
+                        onClick={() => openTaskDetail(depId)}
+                        className="font-semibold underline hover:opacity-80 cursor-pointer"
+                      >
+                        Buka {reopenGuard.dependentTaskTitles[idx]}
+                      </button>
+                    </span>
+                  ))}
+                </p>
+              </div>
+            )}
           </section>
           )}
 
           {/* Hambatan (Blocker) & Prasyarat Tugas */}
-          <section className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
+          <section
+            ref={blockerSectionRef}
+            className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800"
+          >
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
               <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Hambatan &amp; Prasyarat Tugas</span>
@@ -1191,7 +1346,10 @@ export function TaskDetailDrawer() {
                 )
               )}
 
-              <div className="border-t border-neutral-200/70 pt-3 dark:border-neutral-800">
+              <div
+                ref={dependenciesSectionRef}
+                className="border-t border-neutral-200/70 pt-3 dark:border-neutral-800"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
                     Prasyarat Proyek yang Harus Selesai Lebih Dulu

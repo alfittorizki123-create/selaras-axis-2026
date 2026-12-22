@@ -95,7 +95,7 @@ export function TaskFloatingToolbar({
               onClick={onBatchActivate}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Aktifkan</span>
+              <span>Buka Kembali</span>
             </Button>
           )}
 

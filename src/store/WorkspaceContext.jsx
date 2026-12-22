@@ -27,7 +27,7 @@ import {
   canStartTask,
   getIncompleteSubtasksInfo,
   validateBlockerUpdate,
-  validateDependencies,
+  validateDependencyConsistencyForTask,
   validateProjectDeadlineChange,
   validateTaskDueDateAgainstProject,
 } from '../utils/taskGuards.js';
@@ -516,8 +516,11 @@ export function WorkspaceProvider({ children }) {
   }
   const [state, dispatch] = useReducer(workspaceReducer, initialLoadRef.current.state);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [selectedTaskFocus, setSelectedTaskFocus] = useState(null);
   const [pendingSubtaskCompletion, setPendingSubtaskCompletion] = useState(null);
   const pendingSubtaskCallbackRef = useRef(null);
+  const dirtyDraftsRef = useRef(new Set());
+  const [pendingUserSwitch, setPendingUserSwitch] = useState(null);
   const [toasts, setToasts] = useState([]);
   const toastTimersRef = useRef(new Map());
   const storageWarnedRef = useRef(false);
@@ -644,21 +647,71 @@ export function WorkspaceProvider({ children }) {
     [state.members]
   );
 
-  const openTaskDetail = useCallback((taskId) => setSelectedTaskId(taskId), []);
-  const closeTaskDetail = useCallback(() => setSelectedTaskId(null), []);
+  const openTaskDetail = useCallback((taskId, options = null) => {
+    setSelectedTaskId(taskId);
+    const section =
+      options && typeof options === 'object' && typeof options.focusSection === 'string'
+        ? options.focusSection
+        : null;
+    setSelectedTaskFocus(section ? { section, seq: Date.now() } : null);
+  }, []);
+  const closeTaskDetail = useCallback(() => {
+    setSelectedTaskId(null);
+    setSelectedTaskFocus(null);
+  }, []);
+
+  const setDraftDirty = useCallback((draftKey, isDirty) => {
+    if (!draftKey) return;
+    if (isDirty) {
+      dirtyDraftsRef.current.add(draftKey);
+    } else {
+      dirtyDraftsRef.current.delete(draftKey);
+    }
+  }, []);
 
   const switchUser = useCallback(
     (memberId) => {
       const target = state.members.find((m) => m.id === memberId);
-      if (!target) return;
+      if (!target) return { ok: false };
       setPendingSubtaskCompletion(null);
       pendingSubtaskCallbackRef.current = null;
+      setPendingUserSwitch(null);
+      dirtyDraftsRef.current.clear();
       dispatch({ type: 'SWITCH_USER', memberId });
       const roleLabel = target.role === 'lead' ? 'Lead' : 'Anggota';
       notify(`Aktif sebagai ${target.name} (${roleLabel})`, 'info');
+      return { ok: true };
     },
     [state.members, notify]
   );
+
+  const requestSwitchUser = useCallback(
+    (memberId) => {
+      if (!memberId || memberId === state.activeUserId) return { ok: false };
+      const target = state.members.find((m) => m.id === memberId);
+      if (!target) return { ok: false };
+      if (dirtyDraftsRef.current.size > 0) {
+        setPendingUserSwitch({
+          memberId: target.id,
+          memberName: target.name,
+          memberRole: target.role,
+        });
+        return { ok: false, pendingConfirmation: true };
+      }
+      return switchUser(memberId);
+    },
+    [state.activeUserId, state.members, switchUser]
+  );
+
+  const cancelPendingUserSwitch = useCallback(() => {
+    setPendingUserSwitch(null);
+  }, []);
+
+  const confirmPendingUserSwitch = useCallback(() => {
+    const pending = pendingUserSwitch;
+    if (!pending) return { ok: false };
+    return switchUser(pending.memberId);
+  }, [pendingUserSwitch, switchUser]);
 
   const toggleTheme = useCallback(() => {
     dispatch({ type: 'TOGGLE_THEME' });
@@ -1037,6 +1090,22 @@ export function WorkspaceProvider({ children }) {
         return { ok: false, error: 'Penanggung jawab tidak ditemukan.' };
       }
 
+      if (projectId !== task.projectId) {
+        const dependentTasks = state.tasks.filter(
+          (t) =>
+            t.id !== task.id &&
+            Array.isArray(t.dependencies) &&
+            t.dependencies.includes(task.id)
+        );
+        if (dependentTasks.length > 0) {
+          const names = dependentTasks.map((t) => `"${t.title}"`).join(', ');
+          return {
+            ok: false,
+            error: `Proyek tugas tidak dapat dipindahkan karena menjadi prasyarat bagi: ${names}. Lepas prasyarat tersebut terlebih dahulu.`,
+          };
+        }
+      }
+
       const updates = {
         projectId,
         title: cleanTitle,
@@ -1368,22 +1437,9 @@ export function WorkspaceProvider({ children }) {
       if (!isLead) return requireLead('mengatur prasyarat tugas');
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false, error: 'Tugas tidak ditemukan.' };
-      const validation = validateDependencies(taskId, depIds, state.tasks, task.projectId);
+      const validation = validateDependencyConsistencyForTask(task, depIds, state.tasks);
       if (!validation.valid) {
         return { ok: false, error: validation.error };
-      }
-      if (task.status === 'done') {
-        const taskMap = new Map(state.tasks.map((t) => [t.id, t]));
-        const hasIncompleteDep = validation.normalizedDependencies.some((depId) => {
-          const depTask = taskMap.get(depId);
-          return depTask && depTask.status !== 'done';
-        });
-        if (hasIncompleteDep) {
-          return {
-            ok: false,
-            error: 'Tugas yang sudah selesai tidak dapat memiliki prasyarat yang belum selesai.',
-          };
-        }
       }
 
       const activity = createActivity({
@@ -2014,9 +2070,15 @@ export function WorkspaceProvider({ children }) {
       getMemberName,
       notify,
       selectedTaskId,
+      selectedTaskFocus,
       openTaskDetail,
       closeTaskDetail,
       switchUser,
+      requestSwitchUser,
+      pendingUserSwitch,
+      confirmPendingUserSwitch,
+      cancelPendingUserSwitch,
+      setDraftDirty,
       toggleTheme,
       createProject,
       updateProject,
@@ -2060,9 +2122,15 @@ export function WorkspaceProvider({ children }) {
       getMemberName,
       notify,
       selectedTaskId,
+      selectedTaskFocus,
       openTaskDetail,
       closeTaskDetail,
       switchUser,
+      requestSwitchUser,
+      pendingUserSwitch,
+      confirmPendingUserSwitch,
+      cancelPendingUserSwitch,
+      setDraftDirty,
       toggleTheme,
       createProject,
       updateProject,
@@ -2121,4 +2189,18 @@ export function useWorkspace() {
     throw new Error('useWorkspace harus dipanggil di dalam WorkspaceProvider');
   }
   return ctx;
+}
+
+/**
+ * Mendaftarkan status perubahan form yang belum disimpan untuk konfirmasi pergantian akun (FLOW-005).
+ */
+export function useUnsavedDraft(draftKey, isDirty) {
+  const { setDraftDirty } = useWorkspace();
+  useEffect(() => {
+    if (!draftKey) return undefined;
+    setDraftDirty(draftKey, Boolean(isDirty));
+    return () => {
+      setDraftDirty(draftKey, false);
+    };
+  }, [draftKey, isDirty, setDraftDirty]);
 }
