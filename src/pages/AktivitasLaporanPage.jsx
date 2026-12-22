@@ -286,7 +286,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
       {/* Header Halaman + Tab Switcher */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between print:hidden">
         <div>
-          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+          <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
             Rekap &amp; Jejak Kerja
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1F1F1F] sm:text-[26px] dark:text-[#F6F7ED]">
@@ -303,7 +303,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
           activeId={activeTab}
           onChange={setActiveTab}
           ariaLabel="Pilih tampilan Aktivitas dan Laporan"
-          className="self-start sm:self-auto"
+          className="max-w-full self-start overflow-x-auto sm:self-auto sm:overflow-visible"
         />
       </div>
 
@@ -317,19 +317,19 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
         <Card className="p-5 sm:p-6">
           <div className="flex flex-col gap-4">
             <div className="w-full max-w-2xl">
-              <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+              <h2 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                 Ringkasan Progres Tim
-              </h3>
+              </h2>
               <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
                 Pilih proyek lalu salin ringkasan ke grup rapat atau unduh laporan bertabel sebagai file Excel (.xlsx).
               </p>
             </div>
 
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
               {/* Kelompok 1: Tindakan Laporan (Lead & Anggota) */}
               <div
                 aria-label="Tindakan laporan progres"
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap items-center gap-2 sm:flex-nowrap"
               >
                 <label htmlFor="v2-report-scope" className="sr-only">
                   Pilih cakupan proyek laporan
@@ -338,7 +338,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                   id="v2-report-scope"
                   value={validReportScope}
                   onChange={(e) => setReportScope(e.target.value)}
-                  className="h-11 w-full min-w-[180px] truncate rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium text-[#1F1F1F] sm:w-auto dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                  className="h-11 w-full min-w-0 truncate rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium text-[#1F1F1F] sm:w-auto sm:min-w-[180px] sm:max-w-[260px] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
                 >
                   <option value="all">Semua Proyek ({projects.length})</option>
                   {projects.map((p) => (
@@ -379,9 +379,9 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
               {isLead && (
                 <div
                   aria-label="Pengelolaan data ruang kerja khusus Lead"
-                  className="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/70 px-3 py-2 dark:border-neutral-800 dark:bg-[#141413]"
+                  className="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/70 px-3 py-2 sm:w-fit sm:flex-nowrap dark:border-neutral-800 dark:bg-[#141413]"
                 >
-                  <span className="w-full text-[11px] font-semibold uppercase tracking-wide text-neutral-500 sm:w-auto dark:text-neutral-400">
+                  <span className="w-full shrink-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-neutral-600 sm:w-auto dark:text-neutral-400">
                     Data Workspace (Lead)
                   </span>
 
@@ -518,7 +518,7 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
           </div>
 
           <div className="mt-4 rounded-xl border border-neutral-200/90 bg-[#F6F7ED] p-4 dark:border-neutral-800 dark:bg-[#22221E]">
-            <div className="whitespace-pre-line text-sm leading-relaxed text-[#1F1F1F] dark:text-[#F4F4F0]">
+            <div className="whitespace-pre-line [overflow-wrap:anywhere] text-sm leading-relaxed text-[#1F1F1F] dark:text-[#F4F4F0]">
               {summary.plainText}
             </div>
           </div>
@@ -527,10 +527,10 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
           <div className="mt-6">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                <h3 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                   Tabel Detail Tugas ({scopedTasks.length})
-                </h4>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                </h3>
+                <p className="text-xs text-neutral-600 dark:text-neutral-400">
                   Struktur kolom yang sama juga tersusun rapi saat Anda mengunduh file Excel (.xlsx).
                 </p>
               </div>

@@ -745,43 +745,56 @@ export function TugasPage({
                   </span>
                 )}
               </div>
-              {canManage && (
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isSelected}
-                  aria-label={`Pilih tugas ${task.title}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleTaskSelection(task.id);
-                  }}
-                  className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-[opacity,transform,background-color,border-color] duration-150 cursor-pointer ${
-                    isSelected
-                      ? 'border-[#1F1F1F] bg-[#1F1F1F] text-[#E9F9A2] opacity-100 scale-100 dark:border-[#F6F7ED] dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
-                      : hasAnySelection
-                        ? 'border-neutral-300 bg-white text-transparent opacity-100 hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#191918]'
-                        : 'border-neutral-300 bg-white text-transparent opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#191918]'
-                  }`}
-                >
-                  <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
-                </button>
-              )}
+              {canManage && (() => {
+                const checkboxId = `v2-card-select-${task.id}`;
+                return (
+                  <label
+                    htmlFor={checkboxId}
+                    onClick={(e) => e.stopPropagation()}
+                    onTouchStart={(e) => e.stopPropagation()}
+                    className={`inline-flex -m-2.5 min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg transition-opacity duration-150 cursor-pointer sm:-m-1.5 sm:min-h-8 sm:min-w-8 ${
+                      isSelected || hasAnySelection
+                        ? 'opacity-100'
+                        : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100'
+                    }`}
+                  >
+                    <input
+                      id={checkboxId}
+                      type="checkbox"
+                      checked={isSelected}
+                      aria-label={`Pilih tugas ${task.title}`}
+                      onChange={() => toggleTaskSelection(task.id)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-5 w-5 items-center justify-center rounded-md border transition-[transform,background-color,border-color] duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#1F1F1F] dark:peer-focus-visible:outline-[#F6F7ED] ${
+                        isSelected
+                          ? 'border-[#1F1F1F] bg-[#1F1F1F] text-[#E9F9A2] scale-100 dark:border-[#F6F7ED] dark:bg-[#F6F7ED] dark:text-[#1F1F1F]'
+                          : 'border-neutral-300 bg-white text-transparent hover:border-neutral-500 dark:border-neutral-600 dark:bg-[#191918]'
+                      }`}
+                    >
+                      <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                    </span>
+                  </label>
+                );
+              })()}
             </div>
           )}
 
         <button
           type="button"
           onClick={() => openTaskDetail(task.id)}
-          className={`block w-full text-left text-sm font-semibold leading-snug transition-colors hover:underline cursor-pointer ${
+          className={`block w-full [overflow-wrap:anywhere] text-left text-sm font-semibold leading-snug transition-colors hover:underline cursor-pointer ${
             isDone
-              ? 'text-neutral-500 line-through decoration-neutral-400/80 dark:text-neutral-400'
+              ? 'text-neutral-600 line-through decoration-neutral-400/80 dark:text-neutral-400'
               : 'text-[#1F1F1F] dark:text-[#F6F7ED]'
           }`}
         >
           {task.title}
         </button>
 
-        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-neutral-600 dark:text-neutral-400">
           <ProjectDot projectId={task.projectId} />
           <span className="truncate">{getProjectName(task.projectId)}</span>
         </div>
@@ -827,7 +840,7 @@ export function TugasPage({
               className={`font-mono text-[11px] tabular-nums ${
                 overdue
                   ? 'font-semibold text-[#BE123C] dark:text-rose-300'
-                  : 'text-neutral-500 dark:text-neutral-400'
+                  : 'text-neutral-600 dark:text-neutral-400'
               }`}
             >
               Tenggat {formatDateID(task.dueDate)}
@@ -843,7 +856,7 @@ export function TugasPage({
                   className={`font-mono text-[11px] tabular-nums ${
                     overdue
                       ? 'font-semibold text-[#BE123C] dark:text-rose-300'
-                      : 'text-neutral-500 dark:text-neutral-400'
+                      : 'text-neutral-600 dark:text-neutral-400'
                   }`}
                 >
                   {formatDateID(task.dueDate)}
@@ -933,7 +946,7 @@ export function TugasPage({
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
           <div className="flex items-start justify-between gap-2 sm:block">
             <div className="min-w-0">
-              <p className="editorial-eyebrow hidden text-neutral-500 sm:block dark:text-neutral-400">
+              <p className="editorial-eyebrow hidden text-neutral-600 sm:block dark:text-neutral-400">
                 {activeProject
                   ? `Fokus Proyek · ${activeProject.categoryTag || 'Aktif'}`
                   : taskScope === 'mine'
@@ -970,16 +983,17 @@ export function TugasPage({
             </div>
 
             {isLead && (
-              <Button
-                size="sm"
-                onClick={() => setTaskModalOpen(true)}
-                disabled={projects.length === 0}
-                title="Buka formulir lengkap untuk atur deskripsi, penanggung jawab, dan tenggat"
-                className="shrink-0 sm:hidden"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Tugas Baru</span>
-              </Button>
+              <span className="shrink-0 sm:hidden">
+                <Button
+                  size="sm"
+                  onClick={() => setTaskModalOpen(true)}
+                  disabled={projects.length === 0}
+                  title="Buka formulir lengkap untuk atur deskripsi, penanggung jawab, dan tenggat"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>Tugas Baru</span>
+                </Button>
+              </span>
             )}
           </div>
 
@@ -992,15 +1006,16 @@ export function TugasPage({
               className="w-full justify-center sm:w-auto"
             />
             {isLead && (
-              <Button
-                onClick={() => setTaskModalOpen(true)}
-                disabled={projects.length === 0}
-                title="Buka formulir lengkap untuk atur deskripsi, penanggung jawab, dan tenggat"
-                className="hidden shrink-0 sm:inline-flex"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Tugas Baru</span>
-              </Button>
+              <span className="hidden shrink-0 sm:inline-flex">
+                <Button
+                  onClick={() => setTaskModalOpen(true)}
+                  disabled={projects.length === 0}
+                  title="Buka formulir lengkap untuk atur deskripsi, penanggung jawab, dan tenggat"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>Tugas Baru</span>
+                </Button>
+              </span>
             )}
           </div>
         </div>
@@ -1058,32 +1073,32 @@ export function TugasPage({
 
       {/* Toolbar Pencarian, Filter (Ringkas di Mobile, Inline di Desktop) & Toggle Papan ↔ Daftar */}
       <Card className="p-2.5 sm:p-3.5">
-        {/* Mobile Bar (< md): 1 baris pencarian + tombol Filter (badge jumlah) + toggle Daftar/Kanban */}
+        {/* Mobile Bar (< md): Baris 1 pencarian lebar penuh, Baris 2 tombol Filter (kiri) & Daftar/Kanban (kanan) */}
         <div className="flex flex-col gap-2 md:hidden">
-          <div className="flex items-center gap-1.5">
-            <div className="relative min-w-0 flex-1">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400"
-                aria-hidden="true"
-              />
-              <label htmlFor="v2-task-search-mobile" className="sr-only">
-                Cari tugas
-              </label>
-              <input
-                id="v2-task-search-mobile"
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari tugas..."
-                className="min-h-11 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 pl-9 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
-              />
-            </div>
+          <div className="relative w-full">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-500 dark:text-neutral-400"
+              aria-hidden="true"
+            />
+            <label htmlFor="v2-task-search-mobile" className="sr-only">
+              Cari tugas
+            </label>
+            <input
+              id="v2-task-search-mobile"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari tugas..."
+              className="min-h-10 w-full rounded-xl border border-neutral-200 bg-[#F4F4F4]/80 pr-3 pl-9 text-sm font-medium text-[#1F1F1F] placeholder:text-neutral-500 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0] dark:placeholder:text-neutral-400"
+            />
+          </div>
 
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={openMobileFilter}
               aria-label={`Buka filter tugas${activeFilterCount > 0 ? ` (${activeFilterCount} aktif)` : ''}`}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition cursor-pointer ${
                 activeFilterCount > 0
                   ? 'border-[#1F1F1F] bg-[#F6F7ED] text-[#1F1F1F] dark:border-[#F6F7ED] dark:bg-[#242422] dark:text-[#F6F7ED]'
                   : 'border-neutral-200 bg-white text-neutral-700 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#1C1C1B] dark:text-neutral-200'
@@ -1355,9 +1370,9 @@ export function TugasPage({
                         }`}
                         aria-hidden="true"
                       />
-                      <h3 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F4F4F0]">
+                      <h2 className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F4F4F0]">
                         {STATUS_META[statusId].label}
-                      </h3>
+                      </h2>
                     </div>
                     <span className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-neutral-700 dark:border-neutral-700 dark:bg-[#1A1A19] dark:text-neutral-200">
                       {colTasks.length}
@@ -1425,9 +1440,10 @@ export function TugasPage({
                             setQuickTitle(e.target.value);
                             if (quickError) setQuickError('');
                           }}
-                          placeholder="Tambah cepat (judul saja, default ke Anda)…"
-                          title="Tambahkan tugas cepat langsung ke kolom Belum Dimulai; gunakan Tugas Baru untuk atur penanggung jawab, tenggat khusus, & deskripsi."
-                          className="min-h-10 w-full rounded-xl border border-neutral-200/90 bg-white/95 pr-14 pl-8 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-400 transition focus:bg-white dark:border-neutral-700/90 dark:bg-[#191918]/95 dark:text-[#F4F4F0] dark:focus:bg-[#191918]"
+                          placeholder="Tambah cepat tugas..."
+                          aria-describedby="v2-kanban-quick-add-hint"
+                          title="Tambahkan tugas cepat langsung ke kolom Belum Dimulai; default ditugaskan ke Anda."
+                          className="min-h-10 w-full rounded-xl border border-neutral-200/90 bg-white/95 pr-14 pl-8 text-xs font-medium text-[#1F1F1F] placeholder:text-neutral-500 transition focus:bg-white dark:border-neutral-700/90 dark:bg-[#191918]/95 dark:text-[#F4F4F0] dark:placeholder:text-neutral-400 dark:focus:bg-[#191918]"
                         />
                         {quickTitle.trim().length > 0 ? (
                           <button
@@ -1442,6 +1458,12 @@ export function TugasPage({
                           </span>
                         )}
                       </div>
+                      <p
+                        id="v2-kanban-quick-add-hint"
+                        className="px-1 text-[10.5px] text-neutral-600 dark:text-neutral-400"
+                      >
+                        Default ditugaskan ke Anda.
+                      </p>
                       {quickError && (
                         <p role="alert" className="px-1 text-[11px] font-medium text-[#BE123C] dark:text-rose-400">
                           {quickError}
@@ -1540,17 +1562,17 @@ export function TugasPage({
                           </button>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="max-w-[340px] px-4 py-3">
                         <button
                           type="button"
                           onClick={() => openTaskDetail(task.id)}
-                          className="text-left font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                          className="[overflow-wrap:anywhere] text-left font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                         >
                           {task.title}
                         </button>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400">
                           <ProjectDot projectId={task.projectId} />
-                          <span>{getProjectName(task.projectId)}</span>
+                          <span className="[overflow-wrap:anywhere]">{getProjectName(task.projectId)}</span>
                           {Array.isArray(task.subtasks) && task.subtasks.length > 0 && (
                             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
                               · <ListChecks className="h-3 w-3" aria-hidden="true" />
@@ -1598,7 +1620,7 @@ export function TugasPage({
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           {isLead && !isDone && members.length > 1 && (
                             <Button
@@ -1615,6 +1637,7 @@ export function TugasPage({
                             <Button
                               size="sm"
                               variant="secondary"
+                              className="whitespace-nowrap"
                               title={rowAction.reason || undefined}
                               onClick={(e) => {
                                 if (rowAction.targetStatus) {
@@ -1633,6 +1656,7 @@ export function TugasPage({
                             <Button
                               size="sm"
                               variant="ghost"
+                              className="whitespace-nowrap"
                               onClick={() => openTaskDetail(task.id)}
                             >
                               Detail

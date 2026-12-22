@@ -68,7 +68,7 @@ const DETAILED_GUIDES = [
     steps: [
       'Gunakan pemilih cakupan "Tugas Saya" dan "Semua Tugas" di kanan atas: Anggota otomatis dibuka di "Tugas Saya" agar fokus, sedangkan Lead dibuka di "Semua Tugas" untuk memantau lintas proyek.',
       'Saring pekerjaan memakai pencarian ("/"), Proyek, Anggota, Status (Belum Dimulai/Sedang Dikerjakan/Selesai), atau Tenggat, lalu pilih tampilan "Kanban" (seret kartu atau geser di HP) atau "Daftar".',
-      'Lead dapat membuat tugas lewat "Tugas Baru" atau Quick-Add di kolom Belum Dimulai (wajib memilih proyek tujuan), serta menautkan prasyarat tugas agar urutan pengerjaan terjaga dan tidak melingkar.',
+      'Lead dapat membuat tugas lewat "Tugas Baru" atau Tambah Cepat di kolom Belum Dimulai (wajib memilih proyek tujuan), serta menautkan prasyarat tugas agar urutan pengerjaan terjaga dan tidak melingkar.',
       'Buka Panel Detail Tugas untuk mencentang sub-tugas (jika masih ada sub-tugas belum dicentang saat menyelesaikan tugas, muncul dialog konfirmasi) dan mengunggah lampiran hasil kerja berupa file maks 5 MB (PDF, Office, gambar, ZIP) atau tautan.',
       'Jika menemui kendala, klik "Lapor Hambatan" dan tuliskan alasan (minimal 5 karakter). Tugas terhambat otomatis mengirim notifikasi ke seluruh Lead dan tidak dapat diselesaikan sampai hambatan dicabut.',
     ],
@@ -102,7 +102,7 @@ const DETAILED_GUIDES = [
     steps: [
       'Daftar tugas pada kartu anggota diringkas secara default agar halaman lebih bersih, sementara anggota dengan beban padat atau memiliki tugas lewat tenggat otomatis terbuka sebagai prioritas.',
       'Khusus Lead: klik "Undang Anggota" untuk menambah rekan (salin tautan ?invite=... untuk mencoba alur bergabung) atau ubah peran Lead/Anggota — Lead terakhir dilindungi agar tidak dapat diturunkan.',
-      'Gunakan "1-Click Smart Workload Rebalance" saat beban tim timpang untuk memindahkan tugas dari anggota terpadat ke anggota yang lebih luang secara terukur.',
+      'Gunakan "Seimbangkan Beban Kerja" saat beban tim timpang untuk memindahkan tugas dari anggota terpadat ke anggota yang lebih luang secara terukur.',
       'Lead dapat mengalihkan tugas secara individual maupun massal (centang beberapa kartu di menu Tugas) dengan alasan serah terima wajib minimal 5 karakter.',
       'Saat tugas dialihkan, riwayat progres, sub-tugas, komentar, lampiran, dan status hambatan tetap utuh; baik pemilik lama maupun penerima baru menerima notifikasi personal.',
     ],
@@ -135,7 +135,7 @@ const HEADER_CONTROLS = [
   },
   {
     Icon: Users,
-    title: 'Switch User / Ganti Akun Demo (Kanan Atas)',
+    title: 'Ganti Akun Demo (Kanan Atas)',
     detail:
       'Klik nama pengguna di kanan atas untuk berganti akun Lead atau Anggota secara instan. Hak akses, urutan Ringkasan, cakupan default menu Tugas, dan notifikasi personal otomatis menyesuaikan akun aktif.',
   },
@@ -215,7 +215,7 @@ export function PanduanPage({ onNavigate }) {
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+          <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
             Dokumentasi Ruang Kerja
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1F1F1F] sm:text-[26px] dark:text-[#F6F7ED]">
@@ -250,7 +250,7 @@ export function PanduanPage({ onNavigate }) {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <strong className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-              1-Click Smart Workload Rebalance
+              Seimbangkan Beban Kerja
             </strong>
             <span>di menu Anggota Tim</span>
           </span>
@@ -282,9 +282,9 @@ export function PanduanPage({ onNavigate }) {
                         {steps.length} langkah
                       </span>
                     </div>
-                    <h3 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                    <h2 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                       {title}
-                    </h3>
+                    </h2>
                     <p className="mt-0.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
                       {summary}
                     </p>
@@ -359,9 +359,9 @@ export function PanduanPage({ onNavigate }) {
                   <span>Tersedia global</span>
                 </span>
               </div>
-              <h3 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+              <h2 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                 Kontrol Ruang Kerja (Bar Atas, Sidebar &amp; Pintasan)
-              </h3>
+              </h2>
               <p className="mt-0.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
                 Penjelasan Lonceng Notifikasi, Pilih Pengguna Aktif, Mode Gelap, Sidebar, Reset Data Demo, dan pintasan keyboard.
               </p>
@@ -414,11 +414,11 @@ export function PanduanPage({ onNavigate }) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <HelpCircle className="h-4 w-4 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
-            <h3 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+            <h2 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
               Pertanyaan Umum (FAQ)
-            </h3>
+            </h2>
           </div>
-          <span className="text-xs text-neutral-500 dark:text-neutral-400">
+          <span className="text-xs text-neutral-600 dark:text-neutral-400">
             Klik pertanyaan untuk melihat jawaban
           </span>
         </div>

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NAV_ITEMS, readInitialSidebarOpen } from '../../src/components/layout/AppShell.jsx';
 import { parseRouteFromHash } from '../../src/App.jsx';
@@ -307,5 +309,47 @@ describe('Batch 3 bug fixes AUD-B3-01..04 regression tests', () => {
     expect(
       resolveSwipeGestureAction({ eventType: 'touchend', locked: 'vertical', finalX: 96, canManage: true })
     ).toBeNull();
+  });
+});
+
+describe('Batch 5 UI/UX polish & accessibility regression tests (AUD-B4-001..010)', () => {
+  const readSrc = (rel) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+
+  it('AUD-B4-001 & AUD-B4-008: TugasPage menghindari konflik hidden+inline-flex pada Button dan merapikan placeholder/aksi daftar', () => {
+    const src = readSrc('src/pages/TugasPage.jsx');
+    expect(src).not.toMatch(/<Button[^>]*className="[^"]*\bhidden\b/);
+    expect(src).toContain('placeholder="Tambah cepat tugas..."');
+    expect(src).toContain('Default ditugaskan ke Anda.');
+    expect(src).toContain('className="whitespace-nowrap px-4 py-3 text-right"');
+  });
+
+  it('AUD-B4-006: CommandPalette memakai lockBodyScroll/unlockBodyScroll tanpa mutasi overflow manual', () => {
+    const src = readSrc('src/components/layout/CommandPalette.jsx');
+    expect(src).toContain('lockBodyScroll()');
+    expect(src).toContain('unlockBodyScroll()');
+    expect(src).not.toContain("document.body.style.overflow = 'hidden'");
+  });
+
+  it('AUD-B4-007 & AUD-B4-010: struktur heading h2 di Kalender/Laporan/Panduan dan tanpa tombol + Tambah ganda saat agenda kosong', () => {
+    const calSrc = readSrc('src/components/tasks/TaskCalendarView.jsx');
+    const lapSrc = readSrc('src/pages/AktivitasLaporanPage.jsx');
+    const panSrc = readSrc('src/pages/PanduanPage.jsx');
+
+    expect(calSrc).toContain('isLead && selectedTasks.length > 0');
+    expect(calSrc).not.toContain('<h3 className="text-sm font-semibold text-[#1F1F1F]');
+    expect(lapSrc).toMatch(/<h2[^>]*>\s*Ringkasan Progres Tim/);
+    expect(panSrc).not.toContain('<h3 className="mt-0.5 text-base font-semibold');
+  });
+
+  it('AUD-B4-009: konsistensi Bahasa Indonesia pada Panduan dan Ringkasan tanpa copy kursor-only', () => {
+    const panSrc = readSrc('src/pages/PanduanPage.jsx');
+    const ringSrc = readSrc('src/pages/RingkasanPage.jsx');
+
+    expect(panSrc).not.toContain('1-Click Smart Workload Rebalance');
+    expect(panSrc).not.toContain('Switch User /');
+    expect(panSrc).not.toContain('Quick-Add');
+    expect(panSrc).toContain('Seimbangkan Beban Kerja');
+    expect(ringSrc).not.toContain('Arahkan kursor pada kurva');
+    expect(ringSrc).toContain('Arahkan kursor atau ketuk grafik');
   });
 });

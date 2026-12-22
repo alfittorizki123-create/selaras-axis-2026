@@ -141,12 +141,12 @@ export function Modal({
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-base font-semibold leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]"
+              className="[overflow-wrap:anywhere] text-base font-semibold leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]"
             >
               {title}
             </h2>
             {subtitle && (
-              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">{subtitle}</p>
+              <p className="mt-0.5 [overflow-wrap:anywhere] text-xs text-neutral-600 dark:text-neutral-400">{subtitle}</p>
             )}
           </div>
           <button

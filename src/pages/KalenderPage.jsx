@@ -175,7 +175,7 @@ export function KalenderPage() {
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+          <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
             Jadwal &amp; Tenggat
           </p>
           <h1 className="mt-1 flex flex-wrap items-baseline gap-2 text-2xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">

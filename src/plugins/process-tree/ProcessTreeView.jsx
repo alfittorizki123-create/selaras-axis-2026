@@ -81,11 +81,11 @@ function NodeCard({ node, owner, onSelectTask, fixedHeight = false }) {
           )}
         </div>
 
-        <p className="line-clamp-2 text-xs font-semibold leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
+        <p className="line-clamp-2 [overflow-wrap:anywhere] text-xs font-semibold leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
           {node.title}
         </p>
 
-        <p className="truncate text-[10px] text-neutral-500 dark:text-neutral-400" title={relationText}>
+        <p className="truncate text-[10px] text-neutral-600 dark:text-neutral-400" title={relationText}>
           <ArrowRight className="mr-1 inline h-2.5 w-2.5 shrink-0" aria-hidden="true" />
           {relationText}
         </p>
@@ -218,12 +218,12 @@ export function ProcessTreeView({ context }) {
                     <FolderGit2 className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-400">
                       Root Proyek
                     </p>
-                    <h3 className="truncate text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                    <h2 className="truncate text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                       {graph.root.name}
-                    </h3>
+                    </h2>
                   </div>
                 </div>
                 <span className="shrink-0 rounded-full bg-white px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-[#1F1F1F] dark:bg-[#191918] dark:text-[#F6F7ED]">
@@ -245,7 +245,7 @@ export function ProcessTreeView({ context }) {
             </div>
 
             {hasDependencies && (
-              <p className="mt-2 text-center text-[11px] text-neutral-500 dark:text-neutral-400">
+              <p className="mt-2 text-center text-[11px] text-neutral-600 dark:text-neutral-400">
                 Panah mengarah dari <strong>tugas prasyarat</strong> → <strong>tugas yang menunggu</strong>. Klik kartu untuk membuka detail.
               </p>
             )}

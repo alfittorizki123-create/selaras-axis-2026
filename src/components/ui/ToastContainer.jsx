@@ -39,7 +39,7 @@ export function ToastContainer() {
             className={`toast-card pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-xl border px-3.5 py-3 text-sm shadow-[var(--shadow-editorial)] ${cfg.cls}`}
           >
             <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <p className="flex-1 text-xs font-medium leading-relaxed sm:text-sm">
+            <p className="min-w-0 flex-1 [overflow-wrap:anywhere] text-xs font-medium leading-relaxed sm:text-sm">
               {toast.message}
             </p>
             <button

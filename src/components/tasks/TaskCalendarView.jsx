@@ -183,9 +183,9 @@ export function TaskCalendarView({
               className="h-4 w-4 text-[#1F1F1F] dark:text-[#F6F7ED]"
               aria-hidden="true"
             />
-            <h3 className="text-sm font-semibold text-[#1F1F1F] sm:text-base dark:text-[#F6F7ED]">
+            <h2 className="text-sm font-semibold text-[#1F1F1F] sm:text-base dark:text-[#F6F7ED]">
               {formatMonthYearID(viewMonth.year, viewMonth.month)}
-            </h3>
+            </h2>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -348,17 +348,17 @@ export function TaskCalendarView({
             <p className="text-[11px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-400">
               Agenda Tenggat
             </p>
-            <h3 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+            <h2 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
               {formatDateID(selectedDate)}
               {selectedDate === todayIso && (
                 <span className="ml-2 rounded-full bg-[#F6F7ED] px-2 py-0.5 text-[10px] font-semibold text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
                   Hari Ini
                 </span>
               )}
-            </h3>
+            </h2>
           </div>
 
-          {isLead && (
+          {isLead && selectedTasks.length > 0 && (
             <Button
               size="sm"
               variant="secondary"
@@ -398,7 +398,7 @@ export function TaskCalendarView({
                     {formatDateID(nextDeadlineInfo.iso)} ·{' '}
                     <span className="font-mono tabular-nums">{nextDeadlineInfo.count} tugas</span>
                   </p>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] text-neutral-600 dark:text-neutral-300">
+                  <p className="mt-0.5 line-clamp-2 [overflow-wrap:anywhere] text-[11px] text-neutral-600 dark:text-neutral-300">
                     {nextDeadlineInfo.previewTitles.join(' · ')}
                     {nextDeadlineInfo.count > 2 ? ` (+${nextDeadlineInfo.count - 2} lainnya)` : ''}
                   </p>
@@ -440,7 +440,7 @@ export function TaskCalendarView({
                     <button
                       type="button"
                       onClick={() => onOpenTaskDetail(task.id)}
-                      className="block w-full text-left text-sm font-semibold leading-snug text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                      className="block w-full [overflow-wrap:anywhere] text-left text-sm font-semibold leading-snug text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                     >
                       {task.title}
                     </button>

@@ -183,7 +183,7 @@ export function ProyekListPage({
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+          <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
             Portofolio &amp; Inisiatif
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#1F1F1F] sm:text-[26px] dark:text-[#F6F7ED]">
@@ -344,12 +344,12 @@ export function ProyekListPage({
                   <button
                     type="button"
                     onClick={() => onOpenProjectTasks(proj.id)}
-                    className="mt-3 block text-left text-base font-semibold leading-snug text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                    className="mt-3 block w-full [overflow-wrap:anywhere] text-left text-base font-semibold leading-snug text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                   >
                     {proj.name}
                   </button>
 
-                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
+                  <p className="mt-1.5 line-clamp-2 [overflow-wrap:anywhere] text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
                     {proj.description || 'Belum ada deskripsi proyek.'}
                   </p>
                 </div>

@@ -352,7 +352,7 @@ export function ProjectDetailPage({
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h1
-                className={`font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED] ${
+                className={`min-w-0 [overflow-wrap:anywhere] font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED] ${
                   isCompactHeader ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'
                 }`}
               >
@@ -371,7 +371,7 @@ export function ProjectDetailPage({
             </div>
 
             {!isCompactHeader && (
-              <p className="max-w-3xl text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+              <p className="max-w-3xl [overflow-wrap:anywhere] text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
                 {project.description || 'Belum ada deskripsi untuk proyek ini.'}
               </p>
             )}
@@ -667,7 +667,7 @@ export function ProjectDetailPage({
                             className="flex w-full flex-col gap-1.5 px-2 py-3 text-left transition-colors first:pt-1 last:pb-1 hover:bg-[#F4F4F4]/70 dark:hover:bg-[#242422] cursor-pointer"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                              <span className="min-w-0 [overflow-wrap:anywhere] text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                                 {task.title}
                               </span>
                               <div className="flex flex-wrap items-center gap-1">
@@ -677,12 +677,12 @@ export function ProjectDetailPage({
                               </div>
                             </div>
                             {task.blocked && (
-                              <p className="line-clamp-1 text-[11px] text-amber-900 dark:text-amber-200">
+                              <p className="line-clamp-1 [overflow-wrap:anywhere] text-[11px] text-amber-900 dark:text-amber-200">
                                 Kendala: {task.blockerReason || 'Dilaporkan terhambat'}
                               </p>
                             )}
-                            <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
-                              <span>{owner?.name || '-'}</span>
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
+                              <span className="min-w-0 truncate">{owner?.name || '-'}</span>
                               <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                                 <CalendarClock className="h-3 w-3" aria-hidden="true" />
                                 {formatDateID(task.dueDate)}

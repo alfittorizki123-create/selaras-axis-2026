@@ -72,10 +72,10 @@ function NotificationItemButton({ item, onSelect }) {
             />
           )}
         </div>
-        <p className="mt-0.5 line-clamp-2 text-xs font-medium leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
+        <p className="mt-0.5 line-clamp-2 [overflow-wrap:anywhere] text-xs font-medium leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
           {item.title}
         </p>
-        <p className="mt-0.5 truncate text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
+        <p className="mt-0.5 truncate text-[11px] tabular-nums text-neutral-600 dark:text-neutral-400">
           {item.meta}
         </p>
       </div>

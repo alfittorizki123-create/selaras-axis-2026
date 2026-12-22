@@ -164,7 +164,7 @@ export function TickGauge({ percent = 0, label = 'Progres selesai', sublabel = '
           {label}
         </span>
         {sublabel && (
-          <span className="mt-0.5 font-mono text-[10.5px] tabular-nums text-neutral-500 dark:text-neutral-400">
+          <span className="mt-0.5 font-mono text-[10.5px] tabular-nums text-neutral-600 dark:text-neutral-400">
             {sublabel}
           </span>
         )}
@@ -224,7 +224,7 @@ export function ActiveTaskBarChart({ items = [], title = 'Tugas aktif per anggot
             </span>
           </span>
         ) : (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] tabular-nums text-neutral-500 dark:text-neutral-400">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] tabular-nums text-neutral-600 dark:text-neutral-400">
             <span className="inline-flex items-center gap-1.5">
               <span
                 className="inline-block w-3 border-t border-dashed border-neutral-400 dark:border-neutral-500"
@@ -524,7 +524,7 @@ export function ActivitySparkline({ activities = [], tasks = [] }) {
   return (
     <div className="w-full select-none">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-neutral-500 dark:text-neutral-400">
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-neutral-600 dark:text-neutral-400">
           {scrubIdx !== null ? 'Detail Hari' : `Total 7 Hari · ${totalWeek} aksi`}
         </span>
 

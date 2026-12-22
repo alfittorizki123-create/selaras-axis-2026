@@ -14,6 +14,7 @@ import { useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { formatDateID, isOverdue } from '../../utils/format.js';
 import { getTaskStatusLabel, isActiveTaskStatus } from '../../utils/taskStatus.js';
 import { playSfx } from '../../utils/soundFx.js';
+import { lockBodyScroll, unlockBodyScroll } from '../../utils/scrollLock.js';
 import { runThemeRippleTransition } from '../../utils/viewTransitions.js';
 import { Avatar, Kbd, OverdueBadge, ProjectDot, StatusBadge } from '../ui/Primitives.jsx';
 
@@ -114,8 +115,7 @@ export function CommandPalette({
     setActiveIndex(0);
 
     const prevFocus = document.activeElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
 
     const rafId = window.requestAnimationFrame(() => {
       inputRef.current?.focus();
@@ -161,7 +161,7 @@ export function CommandPalette({
     return () => {
       window.cancelAnimationFrame(rafId);
       document.removeEventListener('keydown', handleCaptureKeyDown, true);
-      document.body.style.overflow = prevOverflow;
+      unlockBodyScroll();
 
       if (
         !didExecuteRef.current &&

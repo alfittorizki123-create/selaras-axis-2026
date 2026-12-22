@@ -353,7 +353,7 @@ export function AnggotaTimPage() {
       {/* Header + 1 Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+          <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
             Kapasitas &amp; Distribusi Tim
           </p>
           <h1 className="mt-1 flex flex-wrap items-baseline gap-2 text-2xl font-semibold tracking-tight text-[#1F1F1F] dark:text-[#F6F7ED]">
@@ -393,7 +393,7 @@ export function AnggotaTimPage() {
             <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
               Saran Penyeimbangan Otomatis
             </p>
-            <p className="mt-0.5 text-sm leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
+            <p className="mt-0.5 [overflow-wrap:anywhere] text-sm leading-snug text-[#1F1F1F] dark:text-[#F6F7ED]">
               <strong className="font-semibold">{rebalanceSuggestion.heaviest.member.name}</strong>{' '}
               memegang{' '}
               <span className="font-mono font-semibold tabular-nums">
@@ -493,13 +493,13 @@ export function AnggotaTimPage() {
             className="flex w-full items-center justify-between gap-3 p-4 text-left transition hover:bg-[#F4F4F4]/60 sm:px-5 dark:hover:bg-[#20201E] cursor-pointer"
           >
             <div className="min-w-0">
-              <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+              <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                 <Mail className="h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
                 <span>Menunggu Bergabung</span>
                 <span className="rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                   {invitations.length}
                 </span>
-              </h3>
+              </h2>
               <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                 Simulasi kolaborasi lokal: Salin Tautan hanya berfungsi di browser ini (tanpa sinkronisasi antarperangkat), atau gunakan Simulasikan Penerimaan.
               </p>
@@ -638,18 +638,18 @@ export function AnggotaTimPage() {
           const totalWeekActivity = stripCells.reduce((acc, item) => acc + item.count, 0);
 
           return (
-            <Card key={member.id} className="group flex flex-col p-4 sm:p-5">
-              <div className="flex items-start justify-between gap-2 sm:gap-3">
-                <div className="flex min-w-0 items-start gap-3">
+            <Card key={member.id} className="group flex min-w-0 flex-col p-4 sm:p-5">
+              <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-3">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
                   <Avatar
                     name={member.name}
                     highlight={member.id === activeUser?.id}
                     size="lg"
                     loadTone={loadTone}
                   />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <h3 className="truncate text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                      <h3 className="min-w-0 [overflow-wrap:anywhere] text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                         {member.name}
                       </h3>
                       <RoleBadge role={member.role} compact />
@@ -816,7 +816,7 @@ export function AnggotaTimPage() {
                                 <button
                                   type="button"
                                   onClick={() => openTaskDetail(task.id)}
-                                  className="text-left text-xs font-semibold leading-snug text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                                  className="min-w-0 flex-1 [overflow-wrap:anywhere] text-left text-xs font-semibold leading-snug text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                                 >
                                   {task.title}
                                 </button>
@@ -824,9 +824,9 @@ export function AnggotaTimPage() {
                               </div>
 
                               <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 text-[11px] text-neutral-500 tabular-nums dark:text-neutral-400">
+                                <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 text-[11px] text-neutral-600 tabular-nums dark:text-neutral-400">
                                   <ProjectDot projectId={task.projectId} className="h-1.5 w-1.5" />
-                                  <span>
+                                  <span className="min-w-0 [overflow-wrap:anywhere]">
                                     {getProjectName(task.projectId)} ·{' '}
                                     <span className="font-mono">{formatDateID(task.dueDate)}</span>
                                     {Array.isArray(task.subtasks) && task.subtasks.length > 0 ? (

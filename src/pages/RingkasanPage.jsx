@@ -297,7 +297,7 @@ export function RingkasanPage({ onNavigate }) {
         <div className="mt-4 border-t border-neutral-200/80 pt-3.5 dark:border-neutral-800">
           <div className="grid grid-cols-1 items-center gap-3 lg:grid-cols-12">
             <div className="lg:col-span-4">
-              <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+              <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
                 Ritme Mingguan
               </p>
               <h2 className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
@@ -305,7 +305,7 @@ export function RingkasanPage({ onNavigate }) {
                 <span>Denyut Aktivitas 7 Hari</span>
               </h2>
               <p className="mt-0.5 text-xs text-neutral-600 dark:text-neutral-400">
-                Arahkan kursor pada kurva untuk melihat aktivitas harian tim.
+                Arahkan kursor atau ketuk grafik untuk melihat aktivitas harian tim.
               </p>
             </div>
             <div className="lg:col-span-8">
@@ -326,7 +326,7 @@ export function RingkasanPage({ onNavigate }) {
       <div className="flex flex-col justify-center gap-3 border-b border-neutral-200/80 pb-4 lg:col-span-4 lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0 dark:border-neutral-800">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+            <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
               Fokus Anggota
             </p>
             <h2 className="mt-0.5 text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
@@ -449,7 +449,7 @@ export function RingkasanPage({ onNavigate }) {
                       <button
                         type="button"
                         onClick={() => openTaskDetail(task.id)}
-                        className="text-left text-sm font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                        className="min-w-0 [overflow-wrap:anywhere] text-left text-sm font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                       >
                         {task.title}
                       </button>
@@ -463,9 +463,9 @@ export function RingkasanPage({ onNavigate }) {
                       {overdue && <OverdueBadge />}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-neutral-600 dark:text-neutral-400">
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
                         <ProjectDot projectId={task.projectId} />
-                        <span>{getProjectName(task.projectId)}</span>
+                        <span className="[overflow-wrap:anywhere]">{getProjectName(task.projectId)}</span>
                       </span>
                       <span
                         className={`font-mono text-[10.5px] ${
@@ -561,7 +561,7 @@ export function RingkasanPage({ onNavigate }) {
                   className="flex w-full flex-col gap-1.5 px-2 py-3 text-left transition-colors first:pt-1.5 last:pb-1.5 hover:bg-[#F4F4F4]/70 dark:hover:bg-[#242422] cursor-pointer"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                    <span className="min-w-0 [overflow-wrap:anywhere] text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                       {task.title}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -571,9 +571,9 @@ export function RingkasanPage({ onNavigate }) {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
                       <ProjectDot projectId={task.projectId} />
-                      <span>{getProjectName(task.projectId)}</span>
+                      <span className="[overflow-wrap:anywhere]">{getProjectName(task.projectId)}</span>
                     </span>
                     <span
                       className={`rounded-md px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums ${
@@ -635,7 +635,7 @@ export function RingkasanPage({ onNavigate }) {
       {/* Header Ringkas + 1 Primary CTA Kontekstual */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
         <div className="min-w-0">
-          <p className="editorial-eyebrow text-neutral-500 dark:text-neutral-400">
+          <p className="editorial-eyebrow text-neutral-600 dark:text-neutral-400">
             {isLead ? 'Ikhtisar Ruang Kerja' : 'Fokus Harian'}
           </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-2 sm:mt-1 sm:gap-2.5">
@@ -699,15 +699,15 @@ export function RingkasanPage({ onNavigate }) {
                 className="flex flex-col gap-1 rounded-xl border border-amber-200/90 bg-white/90 p-3 text-left transition hover:border-amber-400 dark:border-amber-900/60 dark:bg-[#191918] cursor-pointer"
               >
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  <span className="min-w-0 [overflow-wrap:anywhere] text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                     {task.title}
                   </span>
                   <BlockedBadge reason={task.blockerReason} />
                 </div>
-                <p className="line-clamp-1 text-[11px] text-amber-900 dark:text-amber-200">
+                <p className="line-clamp-1 [overflow-wrap:anywhere] text-[11px] text-amber-900 dark:text-amber-200">
                   Kendala: {task.blockerReason || 'Dilaporkan terhambat'}
                 </p>
-                <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                <p className="[overflow-wrap:anywhere] text-[11px] text-neutral-600 dark:text-neutral-400">
                   {getProjectName(task.projectId)} · {getMemberName(task.assigneeId)}
                 </p>
               </button>
@@ -756,19 +756,19 @@ export function RingkasanPage({ onNavigate }) {
                     className="flex w-full flex-col gap-1.5 px-2 py-3 text-left transition-colors first:pt-1.5 last:pb-1.5 hover:bg-[#F4F4F4]/70 dark:hover:bg-[#242422] cursor-pointer"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                         <span
                           className="h-2 w-2 shrink-0 rounded-full bg-[#BE123C] animate-pulse-dot"
                           aria-hidden="true"
                         />
-                        <span>{task.title}</span>
+                        <span className="[overflow-wrap:anywhere]">{task.title}</span>
                       </span>
                       <OverdueBadge />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400">
-                      <span className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
                         <ProjectDot projectId={task.projectId} />
-                        <span>
+                        <span className="[overflow-wrap:anywhere]">
                           {getProjectName(task.projectId)} ·{' '}
                           <strong className="font-medium text-neutral-800 dark:text-neutral-200">
                             {getMemberName(task.assigneeId)}

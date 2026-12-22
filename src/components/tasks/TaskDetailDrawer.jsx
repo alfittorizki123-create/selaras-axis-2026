@@ -631,7 +631,7 @@ export function TaskDetailDrawer() {
               </div>
             </form>
           ) : (
-            <p className="text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+            <p className="[overflow-wrap:anywhere] text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
               {task.description || 'Belum ada deskripsi untuk tugas ini.'}
             </p>
           )}
@@ -639,13 +639,13 @@ export function TaskDetailDrawer() {
           {/* Penanggung Jawab */}
           <div className="border-t border-neutral-200/80 pt-5 dark:border-neutral-800">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-2.5">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <Avatar name={assignee?.name} highlight={assignee?.id === activeUser?.id} />
-                <div>
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-neutral-600 dark:text-neutral-400">
                     Penanggung Jawab
                   </p>
-                  <p className="text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  <p className="[overflow-wrap:anywhere] text-sm font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                     {assignee?.name || '-'}
                     {assignee?.id === activeUser?.id && (
                       <span className="ml-1.5 rounded-md bg-[#F6F7ED] px-1.5 py-0.5 text-[10px] font-medium text-[#1F1F1F] dark:bg-[#242422] dark:text-[#F6F7ED]">
@@ -1454,14 +1454,14 @@ export function TaskDetailDrawer() {
                       className="rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/70 p-3 text-xs dark:border-neutral-800 dark:bg-[#141413]"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                        <span className="min-w-0 [overflow-wrap:anywhere] font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                           {author?.name || 'Anggota'}
                         </span>
-                        <span className="font-mono text-[11px] tabular-nums text-neutral-500 dark:text-neutral-400">
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-neutral-600 dark:text-neutral-400">
                           {formatDateTimeID(c.createdAt)}
                         </span>
                       </div>
-                      <p className="mt-1 leading-relaxed text-neutral-700 dark:text-neutral-200">
+                      <p className="mt-1 [overflow-wrap:anywhere] leading-relaxed text-neutral-700 dark:text-neutral-200">
                         {c.text}
                       </p>
                     </div>
