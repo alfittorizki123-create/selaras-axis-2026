@@ -28,6 +28,7 @@ import {
   getIncompleteSubtasksInfo,
   validateBlockerUpdate,
   validateDependencyConsistencyForTask,
+  validateHandoverReason,
   validateProjectDeadlineChange,
   validateTaskDueDateAgainstProject,
 } from '../utils/taskGuards.js';
@@ -174,7 +175,20 @@ export function normalizeState(raw) {
           subtasks: Array.isArray(t.subtasks)
             ? t.subtasks
                 .filter((s) => s && typeof s === 'object' && typeof s.id === 'string' && typeof s.text === 'string')
-                .map((s) => ({ id: s.id, text: s.text, done: Boolean(s.done) }))
+                .map((s) => {
+                  const done = Boolean(s.done);
+                  return {
+                    id: s.id,
+                    text: s.text,
+                    done,
+                    ...(done && typeof s.completedById === 'string' && s.completedById.trim()
+                      ? { completedById: s.completedById.trim() }
+                      : {}),
+                    ...(done && typeof s.completedAt === 'string' && s.completedAt.trim()
+                      ? { completedAt: s.completedAt.trim() }
+                      : {}),
+                  };
+                })
             : [],
           comments: Array.isArray(t.comments)
             ? t.comments
@@ -1289,12 +1303,21 @@ export function WorkspaceProvider({ children }) {
       if (!isLead) return requireLead('mengalihkan tugas antar anggota');
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task || task.assigneeId === newAssigneeId) return { ok: false };
+      if (task.status === TASK_STATUS.DONE) {
+        const msg = 'Tugas yang sudah selesai harus dibuka kembali sebelum dapat dialihkan.';
+        if (!silent) notify(msg, 'warning');
+        return { ok: false, error: msg };
+      }
       if (!state.members.some((m) => m.id === newAssigneeId)) {
         return { ok: false, error: 'Penanggung jawab tujuan tidak ditemukan.' };
       }
+      const reasonValidation = validateHandoverReason(task, reason, options);
+      if (!reasonValidation.valid) {
+        return { ok: false, error: reasonValidation.error };
+      }
       const oldName = getMemberName(task.assigneeId);
       const newName = getMemberName(newAssigneeId);
-      const cleanReason = reason.trim();
+      const cleanReason = String(reason || '').trim();
 
       const nextComments = cleanReason
         ? [
@@ -1346,20 +1369,27 @@ export function WorkspaceProvider({ children }) {
   );
 
   const batchReassignTasks = useCallback(
-    (taskIds = [], newAssigneeId, reason = '') => {
+    (taskIds = [], newAssigneeId, reason = '', options = {}) => {
       if (!isLead) return requireLead('mengalihkan tugas secara massal');
       const cleanReason = String(reason || '').trim();
       if (!newAssigneeId || !state.members.some((m) => m.id === newAssigneeId)) {
         return { ok: false, error: 'Pilih penanggung jawab tujuan yang valid.' };
       }
-      if (cleanReason.length < 5) {
-        return { ok: false, error: 'Alasan serah terima wajib diisi minimal 5 karakter.' };
-      }
 
       const uniqueIds = [...new Set(Array.isArray(taskIds) ? taskIds : [])];
-      const eligible = uniqueIds
+      const matchedTasks = uniqueIds
         .map((id) => state.tasks.find((t) => t.id === id))
-        .filter((t) => t && t.status !== TASK_STATUS.DONE && t.assigneeId !== newAssigneeId);
+        .filter(Boolean);
+      const activeMatched = matchedTasks.filter((t) => t.status !== TASK_STATUS.DONE);
+
+      if (matchedTasks.length > 0 && activeMatched.length === 0) {
+        return {
+          ok: false,
+          error: 'Tugas yang sudah selesai harus dibuka kembali sebelum dapat dialihkan.',
+        };
+      }
+
+      const eligible = activeMatched.filter((t) => t.assigneeId !== newAssigneeId);
 
       if (eligible.length === 0) {
         return {
@@ -1368,9 +1398,17 @@ export function WorkspaceProvider({ children }) {
         };
       }
 
+      const reasonValidation = validateHandoverReason(eligible, cleanReason, options);
+      if (!reasonValidation.valid) {
+        return { ok: false, error: reasonValidation.error };
+      }
+
       const reassignedIds = [];
       for (const task of eligible) {
-        const res = reassignTask(task.id, newAssigneeId, cleanReason, { silent: true });
+        const res = reassignTask(task.id, newAssigneeId, cleanReason, {
+          ...options,
+          silent: true,
+        });
         if (res?.ok) reassignedIds.push(task.id);
       }
 
@@ -1551,20 +1589,60 @@ export function WorkspaceProvider({ children }) {
       const target = currentSubtasks.find((s) => s.id === subtaskId);
       if (!target) return;
 
-      const updatedSubtasks = currentSubtasks.map((s) =>
-        s.id === subtaskId ? { ...s, done: !s.done } : s
-      );
-      const doneCount = updatedSubtasks.filter((s) => s.done).length;
-      const activity =
-        !target.done && doneCount === updatedSubtasks.length
-          ? createActivity({
-              actorId: activeUser.id,
-              projectId: task.projectId,
-              taskId: task.id,
-              targetMemberId: task.assigneeId,
-              message: `${activeUser.name} menuntaskan seluruh sub-tugas (${doneCount}/${updatedSubtasks.length}) pada "${task.title}".`,
-            })
+      const markingDone = !target.done;
+      const nowISO = new Date().toISOString();
+      const previousCompletedById =
+        typeof target.completedById === 'string' && target.completedById.trim()
+          ? target.completedById.trim()
           : null;
+
+      const updatedSubtasks = currentSubtasks.map((s) => {
+        if (s.id !== subtaskId) return s;
+        if (markingDone) {
+          return {
+            id: s.id,
+            text: s.text,
+            done: true,
+            completedById: activeUser.id,
+            completedAt: nowISO,
+          };
+        }
+        return {
+          id: s.id,
+          text: s.text,
+          done: false,
+        };
+      });
+      const doneCount = updatedSubtasks.filter((s) => s.done).length;
+      const activity = markingDone
+        ? createActivity({
+            actorId: activeUser.id,
+            actorName: activeUser.name,
+            projectId: task.projectId,
+            taskId: task.id,
+            targetMemberId: task.assigneeId,
+            subtaskId: target.id,
+            subtaskTitle: target.text,
+            kind: 'subtask_completed',
+            message:
+              doneCount === updatedSubtasks.length
+                ? `${activeUser.name} menyelesaikan sub-tugas "${target.text}" dan menuntaskan seluruh sub-tugas (${doneCount}/${updatedSubtasks.length}) pada "${task.title}".`
+                : `${activeUser.name} menyelesaikan sub-tugas "${target.text}" (${doneCount}/${updatedSubtasks.length}) pada "${task.title}".`,
+          })
+        : createActivity({
+            actorId: activeUser.id,
+            actorName: activeUser.name,
+            projectId: task.projectId,
+            taskId: task.id,
+            targetMemberId: task.assigneeId,
+            subtaskId: target.id,
+            subtaskTitle: target.text,
+            previousCompletedById,
+            kind: 'subtask_reopened',
+            message: previousCompletedById
+              ? `${activeUser.name} membatalkan centang sub-tugas "${target.text}" (sebelumnya diselesaikan oleh ${getMemberName(previousCompletedById)}) pada "${task.title}".`
+              : `${activeUser.name} membatalkan centang sub-tugas "${target.text}" pada "${task.title}".`,
+          });
 
       dispatch({
         type: 'UPDATE_TASK',
@@ -1575,7 +1653,7 @@ export function WorkspaceProvider({ children }) {
         },
       });
     },
-    [state.tasks, activeUser, canManageTask]
+    [state.tasks, activeUser, canManageTask, getMemberName]
   );
 
   const deleteSubtask = useCallback(
@@ -1583,16 +1661,41 @@ export function WorkspaceProvider({ children }) {
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task || !canManageTask(task)) return;
       const currentSubtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+      const target = currentSubtasks.find((s) => s.id === subtaskId);
+      if (!target) return;
+
+      const previousCompletedById =
+        target.done && typeof target.completedById === 'string' && target.completedById.trim()
+          ? target.completedById.trim()
+          : null;
+
+      const activity = target.done
+        ? createActivity({
+            actorId: activeUser.id,
+            actorName: activeUser.name,
+            projectId: task.projectId,
+            taskId: task.id,
+            targetMemberId: task.assigneeId,
+            subtaskId: target.id,
+            subtaskTitle: target.text,
+            previousCompletedById,
+            kind: 'subtask_deleted_completed',
+            message: previousCompletedById
+              ? `${activeUser.name} menghapus sub-tugas selesai "${target.text}" (sebelumnya diselesaikan oleh ${getMemberName(previousCompletedById)}) pada "${task.title}".`
+              : `${activeUser.name} menghapus sub-tugas selesai "${target.text}" pada "${task.title}".`,
+          })
+        : null;
+
       dispatch({
         type: 'UPDATE_TASK',
         payload: {
           taskId,
           updates: { subtasks: currentSubtasks.filter((s) => s.id !== subtaskId) },
-          activity: null,
+          activity,
         },
       });
     },
-    [state.tasks, canManageTask]
+    [state.tasks, activeUser, canManageTask, getMemberName]
   );
 
   const markNotificationRead = useCallback(

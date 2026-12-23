@@ -18,6 +18,10 @@ import {
   runThemeRippleTransition,
 } from '../../src/utils/viewTransitions.js';
 import { getUnmetDependencies, validateDependencies } from '../../src/utils/taskGuards.js';
+import {
+  composeHandoverReason,
+  simulateReassignWorkload,
+} from '../../src/components/tasks/ReassignTaskModal.jsx';
 import { loadInitialStateResult, STORAGE_KEY } from '../../src/store/WorkspaceContext.jsx';
 import { TASK_STATUS } from '../../src/utils/taskStatus.js';
 
@@ -416,5 +420,46 @@ describe('Batch 6.1 technical polish regression tests (B6-04, B6-06)', () => {
     };
     const normalRes = loadInitialStateResult(normalStorage);
     expect(normalRes.migrationFailed).toBe(false);
+  });
+});
+
+describe('UX Handover refinement tests (HANDOVER-03, HANDOVER-04)', () => {
+  it('HANDOVER-03: simulateReassignWorkload menghitung perubahan tugas aktif aktual dan mengabaikan tugas selesai', () => {
+    const sampleTasks = [
+      { id: 't-1', assigneeId: 'm-1', status: 'in_progress' },
+      { id: 't-2', assigneeId: 'm-1', status: 'todo' },
+      { id: 't-3', assigneeId: 'm-1', status: 'done' },
+      { id: 't-4', assigneeId: 'm-2', status: 'todo' },
+      { id: 't-5', assigneeId: 'm-2', status: 'done' },
+    ];
+
+    const simActive = simulateReassignWorkload(sampleTasks[0], 'm-2', sampleTasks);
+    expect(simActive).toEqual({
+      ownerBefore: 2,
+      ownerAfter: 1,
+      targetBefore: 1,
+      targetAfter: 2,
+      isTaskActive: true,
+    });
+
+    const simDone = simulateReassignWorkload(sampleTasks[2], 'm-2', sampleTasks);
+    expect(simDone).toEqual({
+      ownerBefore: 2,
+      ownerAfter: 2,
+      targetBefore: 1,
+      targetAfter: 1,
+      isTaskActive: false,
+    });
+  });
+
+  it('HANDOVER-04: composeHandoverReason menggabungkan alasan pengalihan dan catatan serah terima secara kompatibel', () => {
+    expect(composeHandoverReason('Beban kerja menumpuk', '')).toBe('Beban kerja menumpuk');
+    expect(
+      composeHandoverReason('Penyesuaian prioritas', 'Lanjutkan review desain halaman utama')
+    ).toBe('Penyesuaian prioritas — Lanjutkan review desain halaman utama');
+    expect(composeHandoverReason('Alasan lainnya', 'Perlu keahlian khusus animasi')).toBe(
+      'Perlu keahlian khusus animasi'
+    );
+    expect(composeHandoverReason('Alasan lainnya', '   ')).toBe('');
   });
 });

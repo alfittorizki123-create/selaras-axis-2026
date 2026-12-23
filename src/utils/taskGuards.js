@@ -574,3 +574,103 @@ export function evaluateBatchCapacityGuard(
     warnings,
   };
 }
+
+export const GENERIC_HANDOVER_REASONS = new Set([
+  'beban kerja menumpuk',
+  'penyesuaian prioritas',
+  'anggota berhalangan',
+  'alasan lainnya',
+  'penyeimbangan beban kerja tim',
+  'penyesuaian prioritas dan fokus proyek',
+  'penanggung jawab sebelumnya sedang berhalangan',
+  'beban kerja saat ini sedang menumpuk',
+  'penyesuaian prioritas dan fokus tim',
+  'anggota sebelumnya sedang berhalangan',
+]);
+
+/**
+ * Menentukan apakah pengalihan tugas mewajibkan catatan serah terima kontekstual (FIX-05).
+ */
+export function requiresHandoverNote(task) {
+  if (!task || typeof task !== 'object') return false;
+  if (task.status === TASK_STATUS.IN_PROGRESS) return true;
+  if (isActiveTaskStatus(task.status) && Boolean(task.blocked)) return true;
+  const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+  return subtasks.some((s) => Boolean(s?.done));
+}
+
+/**
+ * Validasi bersama alasan & catatan serah terima untuk pengalihan individual, Tinjau Saran, dan massal.
+ */
+export function validateHandoverReason(taskOrTasks, reason = '', options = {}) {
+  const cleanReason = String(reason || '').trim();
+  const tasksList = Array.isArray(taskOrTasks)
+    ? taskOrTasks.filter(Boolean)
+    : taskOrTasks
+      ? [taskOrTasks]
+      : [];
+  const needsContextualNote = tasksList.some((t) => requiresHandoverNote(t));
+
+  if (cleanReason.length < 5) {
+    return {
+      valid: false,
+      needsContextualNote,
+      error: needsContextualNote
+        ? 'Tugas yang sudah berjalan, memiliki progres sub-tugas, atau terhambat wajib menyertakan catatan serah terima minimal 5 karakter.'
+        : 'Alasan serah terima wajib diisi minimal 5 karakter.',
+    };
+  }
+
+  if (needsContextualNote) {
+    if (typeof options.handoverNote === 'string') {
+      if (options.handoverNote.trim().length < 5) {
+        return {
+          valid: false,
+          needsContextualNote: true,
+          error:
+            'Tugas yang sudah berjalan, memiliki progres sub-tugas, atau terhambat wajib menyertakan catatan serah terima minimal 5 karakter.',
+        };
+      }
+    } else if (GENERIC_HANDOVER_REASONS.has(cleanReason.toLowerCase())) {
+      return {
+        valid: false,
+        needsContextualNote: true,
+        error:
+          'Alasan generik saja belum cukup. Tambahkan catatan serah terima singkat tentang pekerjaan yang sudah selesai dan perlu dilanjutkan.',
+      };
+    }
+  }
+
+  return { valid: true, needsContextualNote, error: null };
+}
+
+/**
+ * Menghitung ringkasan kontribusi sub-tugas selesai berdasarkan completedById aktual (FIX-04).
+ */
+export function getSubtaskContributors(subtasks = [], members = []) {
+  const safeSubtasks = Array.isArray(subtasks) ? subtasks : [];
+  const memberMap = new Map(
+    (Array.isArray(members) ? members : []).map((m) => [m.id, m.name])
+  );
+  const counts = new Map();
+
+  for (const sub of safeSubtasks) {
+    if (!sub?.done) continue;
+    const key =
+      typeof sub.completedById === 'string' && sub.completedById.trim()
+        ? sub.completedById.trim()
+        : '__legacy__';
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+
+  return Array.from(counts.entries())
+    .map(([memberId, completedCount]) => ({
+      memberId: memberId === '__legacy__' ? null : memberId,
+      name:
+        memberId === '__legacy__'
+          ? 'Kontributor sebelumnya (data lama)'
+          : memberMap.get(memberId) || 'Anggota sebelumnya',
+      completedCount,
+    }))
+    .sort((a, b) => b.completedCount - a.completedCount);
+}

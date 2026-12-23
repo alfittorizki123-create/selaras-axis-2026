@@ -39,6 +39,7 @@ import { playSfx } from '../../utils/soundFx.js';
 import { spawnCompletionBurst } from '../../utils/particleBurst.js';
 import {
   canReopenTask,
+  getSubtaskContributors,
   getTaskPrimaryAction,
   getUnmetDependencies,
   validateDependencies,
@@ -658,15 +659,27 @@ export function TaskDetailDrawer() {
               </div>
 
               {isLead ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setReassignModalOpen(true)}
-                  disabled={members.length <= 1}
-                >
-                  <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Alihkan Tugas</span>
-                </Button>
+                <div className="flex flex-col items-end gap-1">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setReassignModalOpen(true)}
+                    disabled={isDone || members.length <= 1}
+                    title={
+                      isDone
+                        ? 'Tugas yang sudah selesai harus dibuka kembali sebelum dapat dialihkan.'
+                        : undefined
+                    }
+                  >
+                    <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Alihkan Tugas</span>
+                  </Button>
+                  {isDone && (
+                    <p className="text-right text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Tugas yang sudah selesai harus dibuka kembali sebelum dapat dialihkan.
+                    </p>
+                  )}
+                </div>
               ) : (
                 canWork && (
                   <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
@@ -700,52 +713,105 @@ export function TaskDetailDrawer() {
               </div>
             )}
 
+            {(() => {
+              const contributors = getSubtaskContributors(subtasks, members);
+              if (contributors.length < 2) return null;
+              return (
+                <details className="mt-2.5 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/60 px-3 py-2 text-xs dark:border-neutral-800 dark:bg-[#141413]">
+                  <summary className="cursor-pointer select-none font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                    Kontribusi Pekerjaan ({contributors.length} kontributor)
+                  </summary>
+                  <ul className="mt-2 space-y-1 border-t border-neutral-200/70 pt-2 dark:border-neutral-800">
+                    {contributors.map((c, idx) => (
+                      <li
+                        key={c.memberId || `legacy-${idx}`}
+                        className="flex items-center justify-between gap-2 text-neutral-700 dark:text-neutral-300"
+                      >
+                        <span className="truncate font-medium">{c.name}</span>
+                        <span className="shrink-0 tabular-nums text-neutral-500 dark:text-neutral-400">
+                          {c.completedCount} sub-tugas selesai
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              );
+            })()}
+
             <div className="mt-3 space-y-1.5">
               {subtasks.length === 0 ? (
                 <p className="text-xs text-neutral-500 dark:text-neutral-400">
                   Belum ada langkah sub-tugas. Tambahkan poin kecil agar progres lebih mudah dipantau.
                 </p>
               ) : (
-                subtasks.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/60 px-3 py-2 dark:border-neutral-800 dark:bg-[#141413]"
-                  >
-                    <label
-                      className={`flex min-w-0 flex-1 items-center gap-2.5 ${
-                        canWork ? 'cursor-pointer' : 'cursor-default'
-                      }`}
+                subtasks.map((item) => {
+                  const completerName = item.done
+                    ? item.completedById
+                      ? members.find((m) => m.id === item.completedById)?.name ||
+                        'Anggota sebelumnya'
+                      : null
+                    : null;
+                  const completedTooltip = item.done
+                    ? completerName
+                      ? item.completedAt
+                        ? `Diselesaikan oleh ${completerName} pada ${formatDateTimeID(item.completedAt)}`
+                        : `Diselesaikan oleh ${completerName}`
+                      : 'Diselesaikan sebelum pencatatan kontributor aktif'
+                    : undefined;
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/60 px-3 py-2 dark:border-neutral-800 dark:bg-[#141413]"
                     >
-                      <input
-                        type="checkbox"
-                        checked={item.done}
-                        disabled={!canWork}
-                        onChange={() => handleToggleSubtask(item)}
-                        className="h-4 w-4 shrink-0 rounded accent-[#1F1F1F] disabled:cursor-default dark:accent-[#F6F7ED] cursor-pointer"
-                      />
-                      <span
-                        className={`text-xs leading-snug transition-[color,opacity] duration-200 ${
-                          item.done
-                            ? 'text-neutral-500 line-through decoration-neutral-400/80 opacity-75 dark:text-neutral-400'
-                            : 'font-medium text-[#1F1F1F] dark:text-[#F4F4F0]'
+                      <label
+                        className={`flex min-w-0 flex-1 items-start gap-2.5 ${
+                          canWork ? 'cursor-pointer' : 'cursor-default'
                         }`}
                       >
-                        {item.text}
-                      </span>
-                    </label>
-                    {canWork && (
-                      <button
-                        type="button"
-                        onClick={() => deleteSubtask(task.id, item.id)}
-                        className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
-                        aria-label={`Hapus sub-tugas ${item.text}`}
-                        title="Hapus langkah"
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                ))
+                        <input
+                          type="checkbox"
+                          checked={item.done}
+                          disabled={!canWork}
+                          onChange={() => handleToggleSubtask(item)}
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#1F1F1F] disabled:cursor-default dark:accent-[#F6F7ED] cursor-pointer"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={`block text-xs leading-snug transition-[color,opacity] duration-200 ${
+                              item.done
+                                ? 'text-neutral-500 line-through decoration-neutral-400/80 opacity-75 dark:text-neutral-400'
+                                : 'font-medium text-[#1F1F1F] dark:text-[#F4F4F0]'
+                            }`}
+                          >
+                            {item.text}
+                          </span>
+                          {item.done && (
+                            <span
+                              title={completedTooltip}
+                              className="mt-0.5 block text-[10.5px] text-neutral-500 dark:text-neutral-400"
+                            >
+                              {completerName
+                                ? `Diselesaikan oleh ${completerName}`
+                                : 'Selesai (data lama)'}
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                      {canWork && (
+                        <button
+                          type="button"
+                          onClick={() => deleteSubtask(task.id, item.id)}
+                          className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg text-neutral-600 transition hover:bg-[#FFF1F2] hover:text-[#BE123C] dark:text-neutral-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
+                          aria-label={`Hapus sub-tugas ${item.text}`}
+                          title="Hapus langkah"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
 

@@ -4,7 +4,11 @@ import { useUnsavedDraft, useWorkspace } from '../../store/WorkspaceContext.jsx'
 import { offsetDate } from '../../utils/format.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { getMemberTaskStats } from '../../utils/summary.js';
-import { evaluateBatchCapacityGuard } from '../../utils/taskGuards.js';
+import {
+  evaluateBatchCapacityGuard,
+  requiresHandoverNote,
+  validateHandoverReason,
+} from '../../utils/taskGuards.js';
 import { isActiveTaskStatus } from '../../utils/taskStatus.js';
 import { Button } from '../ui/Primitives.jsx';
 import { Modal } from '../ui/Modal.jsx';
@@ -60,9 +64,12 @@ export function BatchReassignModal({ open, selectedTasks = [], onClose, onSucces
   if (!open) return null;
 
   const targetMember = members.find((m) => m.id === targetMemberId);
-  const transferableCount = activeSelectedTasks.filter(
+  const transferableTasks = activeSelectedTasks.filter(
     (t) => t.assigneeId !== targetMemberId
-  ).length;
+  );
+  const transferableCount = transferableTasks.length;
+  const needsContextualNote = transferableTasks.some((t) => requiresHandoverNote(t));
+  const reasonCheck = validateHandoverReason(transferableTasks, reason);
 
   const capacityGuard = targetMemberId
     ? evaluateBatchCapacityGuard(targetMemberId, activeSelectedTasks, tasks, offsetDate(0))
@@ -78,8 +85,8 @@ export function BatchReassignModal({ open, selectedTasks = [], onClose, onSucces
       setError('Semua tugas aktif yang dipilih sudah dipegang oleh anggota tersebut.');
       return;
     }
-    if (reason.trim().length < 5) {
-      setError('Tulis alasan serah terima minimal 5 karakter agar jelas bagi penerima.');
+    if (!reasonCheck.valid) {
+      setError(reasonCheck.error);
       return;
     }
 
@@ -208,9 +215,19 @@ export function BatchReassignModal({ open, selectedTasks = [], onClose, onSucces
               setReason(e.target.value);
               if (error) setError('');
             }}
-            placeholder="Tulis alasan serah terima minimal 5 karakter..."
+            placeholder={
+              needsContextualNote
+                ? 'Jelaskan pekerjaan yang sudah selesai, lokasi hasil pekerjaan, dan langkah yang perlu dilanjutkan.'
+                : 'Tulis alasan serah terima minimal 5 karakter...'
+            }
             className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           />
+          {needsContextualNote && (
+            <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+              Sebagian tugas terpilih sudah berjalan atau terhambat — tambahkan catatan serah terima
+              kontekstual (tidak cukup alasan generik saja).
+            </p>
+          )}
         </div>
 
         {error && (

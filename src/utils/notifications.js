@@ -143,7 +143,14 @@ export function buildUserNotifications({
   for (const act of safeActivities) {
     if (personalActCount >= MAX_PERSONAL_ACTIVITY_NOTIFS) break;
     if (!act || act.actorId === activeUser.id) continue;
-    if (act.kind === 'blocker_reported') continue;
+    if (
+      act.kind === 'blocker_reported' ||
+      act.kind === 'subtask_completed' ||
+      act.kind === 'subtask_reopened' ||
+      act.kind === 'subtask_deleted_completed'
+    ) {
+      continue;
+    }
 
     const relatedTask = act.taskId ? taskMap.get(act.taskId) : null;
     const isPreviousAssignee =
@@ -187,7 +194,14 @@ export function buildUserNotifications({
   for (const act of safeActivities) {
     if (team.length >= MAX_TEAM_ACTIVITY_NOTIFS) break;
     if (!act || act.actorId === activeUser.id || usedActivityIds.has(act.id)) continue;
-    if (act.kind === 'blocker_reported') continue;
+    if (
+      act.kind === 'blocker_reported' ||
+      act.kind === 'subtask_completed' ||
+      act.kind === 'subtask_reopened' ||
+      act.kind === 'subtask_deleted_completed'
+    ) {
+      continue;
+    }
     if (act.targetMemberId && act.targetMemberId !== activeUser.id) continue;
 
     const key = `act:${act.id}`;
