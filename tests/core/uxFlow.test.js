@@ -5,9 +5,11 @@ import { NAV_ITEMS, readInitialSidebarOpen } from '../../src/components/layout/A
 import { parseRouteFromHash } from '../../src/App.jsx';
 import {
   getDefaultTaskScope,
+  getTaskCardActionTone,
   pickDefaultMobileKanbanColumn,
   resolveMobileFilterDecision,
 } from '../../src/pages/TugasPage.jsx';
+import { resolveMobileToastPlacement } from '../../src/components/ui/ToastContainer.jsx';
 import { resolveSwipeGestureAction } from '../../src/components/ui/SwipeableTaskCard.jsx';
 import { lockBodyScroll, unlockBodyScroll } from '../../src/utils/scrollLock.js';
 import {
@@ -15,7 +17,8 @@ import {
   runPageTransition,
   runThemeRippleTransition,
 } from '../../src/utils/viewTransitions.js';
-import { getUnmetDependencies } from '../../src/utils/taskGuards.js';
+import { getUnmetDependencies, validateDependencies } from '../../src/utils/taskGuards.js';
+import { loadInitialStateResult, STORAGE_KEY } from '../../src/store/WorkspaceContext.jsx';
 import { TASK_STATUS } from '../../src/utils/taskStatus.js';
 
 describe('UX-FLOW-001..008 regression tests', () => {
@@ -315,12 +318,11 @@ describe('Batch 3 bug fixes AUD-B3-01..04 regression tests', () => {
 describe('Batch 5 UI/UX polish & accessibility regression tests (AUD-B4-001..010)', () => {
   const readSrc = (rel) => fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
 
-  it('AUD-B4-001 & AUD-B4-008: TugasPage menghindari konflik hidden+inline-flex pada Button dan merapikan placeholder/aksi daftar', () => {
+  it('AUD-B4-001 & AUD-B4-008: TugasPage menghindari konflik hidden+inline-flex pada Button dan merapikan placeholder', () => {
     const src = readSrc('src/pages/TugasPage.jsx');
     expect(src).not.toMatch(/<Button[^>]*className="[^"]*\bhidden\b/);
     expect(src).toContain('placeholder="Tambah cepat tugas..."');
     expect(src).toContain('Default ditugaskan ke Anda.');
-    expect(src).toContain('className="whitespace-nowrap px-4 py-3 text-right"');
   });
 
   it('AUD-B4-006: CommandPalette memakai lockBodyScroll/unlockBodyScroll tanpa mutasi overflow manual', () => {
@@ -351,5 +353,68 @@ describe('Batch 5 UI/UX polish & accessibility regression tests (AUD-B4-001..010
     expect(panSrc).toContain('Seimbangkan Beban Kerja');
     expect(ringSrc).not.toContain('Arahkan kursor pada kurva');
     expect(ringSrc).toContain('Arahkan kursor atau ketuk grafik');
+  });
+});
+
+describe('Batch 5.1 visual & behavioral regression tests (VIS-001..004)', () => {
+  it('VIS-002: resolveMobileToastPlacement memilih bottom-compact secara default dan menghindari konflik floating toolbar maupun modal/drawer', () => {
+    expect(resolveMobileToastPlacement()).toBe('bottom-compact');
+    expect(resolveMobileToastPlacement({ hasFloatingToolbar: false, hasOpenDialog: false })).toBe(
+      'bottom-compact'
+    );
+    expect(resolveMobileToastPlacement({ hasFloatingToolbar: true, hasOpenDialog: false })).toBe(
+      'bottom-above-toolbar'
+    );
+    expect(resolveMobileToastPlacement({ hasFloatingToolbar: false, hasOpenDialog: true })).toBe(
+      'top-compact'
+    );
+    expect(resolveMobileToastPlacement({ hasFloatingToolbar: true, hasOpenDialog: true })).toBe(
+      'top-compact'
+    );
+  });
+
+  it('VIS-004: getTaskCardActionTone menjaga gaya netral untuk Mulai dan Selesai tanpa bergantung pada status terlambat', () => {
+    expect(getTaskCardActionTone('start', false)).toBe('default');
+    expect(getTaskCardActionTone('complete', false)).toBe('default');
+    expect(getTaskCardActionTone('view_blocker', false)).toBe('attention');
+    expect(getTaskCardActionTone('view_prerequisites', false)).toBe('attention');
+    expect(getTaskCardActionTone('reopen_locked', true)).toBe('locked');
+    expect(getTaskCardActionTone('reopen', true)).toBe('done');
+  });
+});
+
+describe('Batch 6.1 technical polish regression tests (B6-04, B6-06)', () => {
+  it('B6-04: kandidat prasyarat yang memicu siklus terdeteksi preventif tanpa menghalangi pelepasan dependensi existing', () => {
+    const projectTasks = [
+      { id: 't-a', projectId: 'p-1', dependencies: [] },
+      { id: 't-b', projectId: 'p-1', dependencies: ['t-a'] },
+      { id: 't-c', projectId: 'p-1', dependencies: ['t-b'] },
+    ];
+
+    // Menambahkan t-c sebagai prasyarat t-a memicu siklus A -> C -> B -> A
+    expect(validateDependencies('t-a', ['t-c'], projectTasks, 'p-1').valid).toBe(false);
+    // Melepas dependensi existing (t-b melepas t-a) tetap valid
+    expect(validateDependencies('t-b', [], projectTasks, 'p-1').valid).toBe(true);
+  });
+
+  it('B6-06: loadInitialStateResult menandai migrationFailed pada storage korup tanpa menimpa data lama', () => {
+    const writes = [];
+    const corruptRaw = '{invalid-json-payload';
+    const mockCorruptStorage = {
+      getItem: (key) => (key === STORAGE_KEY ? corruptRaw : null),
+      setItem: (key, val) => writes.push({ key, val }),
+    };
+
+    const failedRes = loadInitialStateResult(mockCorruptStorage);
+    expect(failedRes.migrationFailed).toBe(true);
+    expect(failedRes.migrationError).toBeTruthy();
+    expect(writes).toHaveLength(0);
+
+    const normalStorage = {
+      getItem: () => null,
+      setItem: (key, val) => writes.push({ key, val }),
+    };
+    const normalRes = loadInitialStateResult(normalStorage);
+    expect(normalRes.migrationFailed).toBe(false);
   });
 });

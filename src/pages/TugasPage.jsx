@@ -53,6 +53,19 @@ export function getDefaultTaskScope(isLead) {
   return isLead ? 'all' : 'mine';
 }
 
+export function getTaskCardActionTone(actionKind, isDone = false) {
+  if (actionKind === 'view_blocker' || actionKind === 'view_prerequisites') {
+    return 'attention';
+  }
+  if (actionKind === 'reopen_locked') {
+    return 'locked';
+  }
+  if (isDone || actionKind === 'reopen') {
+    return 'done';
+  }
+  return 'default';
+}
+
 export function resolveMobileFilterDecision(applied, draft, decision) {
   if (decision === 'apply' && draft) {
     return {
@@ -878,23 +891,22 @@ export function TugasPage({
               </button>
             )}
 
-            {primaryAction.kind !== 'detail' ? (
+            {primaryAction.kind !== 'detail' ? (() => {
+              const actionTone = getTaskCardActionTone(primaryAction.kind, isDone);
+              const toneClass =
+                actionTone === 'attention'
+                  ? 'border-amber-200 bg-amber-50/90 text-amber-900 hover:bg-amber-100/80 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
+                  : actionTone === 'locked'
+                    ? 'border-neutral-200 bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/70 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-300'
+                    : actionTone === 'done'
+                      ? 'border-neutral-200 bg-white text-neutral-700 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200'
+                      : 'border-neutral-200 bg-[#F4F4F4] text-[#1F1F1F] hover:bg-neutral-200/80 dark:border-neutral-700 dark:bg-[#242422] dark:text-[#F6F7ED]';
+              return (
               <button
                 type="button"
                 title={primaryAction.reason || undefined}
                 onClick={(e) => executePrimaryAction(e)}
-                className={`inline-flex min-h-10 sm:min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition active:scale-[0.98] cursor-pointer ${
-                  primaryAction.kind === 'view_blocker' ||
-                  primaryAction.kind === 'view_prerequisites'
-                    ? 'border-amber-200 bg-amber-50/90 text-amber-900 hover:bg-amber-100/80 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
-                    : primaryAction.kind === 'reopen_locked'
-                      ? 'border-neutral-200 bg-neutral-100/90 text-neutral-600 hover:bg-neutral-200/70 dark:border-neutral-700 dark:bg-[#242422] dark:text-neutral-300'
-                      : overdue
-                        ? 'border-rose-200 bg-[#FFF1F2] text-[#BE123C] hover:bg-rose-100/80 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/50'
-                        : isDone
-                          ? 'border-neutral-200 bg-white text-neutral-700 hover:bg-[#F4F4F4] dark:border-neutral-700 dark:bg-[#191918] dark:text-neutral-200'
-                          : 'border-neutral-200 bg-[#F4F4F4] text-[#1F1F1F] hover:bg-neutral-200/80 dark:border-neutral-700 dark:bg-[#242422] dark:text-[#F6F7ED]'
-                }`}
+                className={`inline-flex min-h-10 sm:min-h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-medium transition active:scale-[0.98] cursor-pointer ${toneClass}`}
               >
                 {primaryAction.kind === 'reopen' ? (
                   <>
@@ -923,7 +935,8 @@ export function TugasPage({
                   </>
                 )}
               </button>
-            ) : (
+              );
+            })() : (
               <button
                 type="button"
                 onClick={() => openTaskDetail(task.id)}
@@ -1023,7 +1036,7 @@ export function TugasPage({
 
       {!isEmbedded && !isLead && (
         <RoleNoticeBanner>
-          <strong>Mode Anggota:</strong> Anda dapat mengerjakan tugas milik Anda dan berkomentar pada tugas tim; pembuatan serta pengalihan tugas diatur oleh <strong>Lead</strong>.
+          <strong>Mode Anggota:</strong> Kerjakan tugas Anda dan beri komentar. <strong>Lead</strong> mengatur penugasan.
         </RoleNoticeBanner>
       )}
 
@@ -1520,11 +1533,11 @@ export function TugasPage({
                       ) : null;
                     })()}
                   </th>
-                  <th className="px-4 py-3 font-semibold">Tugas</th>
-                  <th className="px-4 py-3 font-semibold">Penanggung Jawab</th>
-                  <th className="px-4 py-3 font-semibold">Tenggat</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 text-right font-semibold">Aksi</th>
+                  <th className="w-auto px-4 py-2.5 font-semibold">Tugas</th>
+                  <th className="w-[1%] whitespace-nowrap px-3 py-2.5 font-semibold">Penanggung Jawab</th>
+                  <th className="w-[1%] whitespace-nowrap px-3 py-2.5 font-semibold">Tenggat</th>
+                  <th className="w-[1%] whitespace-nowrap px-3 py-2.5 font-semibold">Status</th>
+                  <th className="w-[1%] whitespace-nowrap py-2.5 pr-4 pl-3 text-right font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200/70 dark:divide-neutral-800">
@@ -1544,7 +1557,7 @@ export function TugasPage({
                           : 'hover:bg-[#F4F4F4]/70 dark:hover:bg-[#242422]'
                       }`}
                     >
-                      <td className="w-10 pl-4 pr-1 py-3">
+                      <td className="w-10 pl-4 pr-1 py-2.5">
                         {canManage && (
                           <button
                             type="button"
@@ -1562,41 +1575,45 @@ export function TugasPage({
                           </button>
                         )}
                       </td>
-                      <td className="max-w-[340px] px-4 py-3">
+                      <td className="w-auto min-w-[200px] px-4 py-2.5">
                         <button
                           type="button"
                           onClick={() => openTaskDetail(task.id)}
-                          className="[overflow-wrap:anywhere] text-left font-semibold text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
+                          className="block w-full [overflow-wrap:anywhere] text-left font-semibold leading-snug text-[#1F1F1F] hover:underline dark:text-[#F6F7ED] cursor-pointer"
                         >
                           {task.title}
                         </button>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400">
-                          <ProjectDot projectId={task.projectId} />
-                          <span className="[overflow-wrap:anywhere]">{getProjectName(task.projectId)}</span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-neutral-600 dark:text-neutral-400">
+                          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                            <ProjectDot projectId={task.projectId} className="shrink-0" />
+                            <span className="min-w-0 [overflow-wrap:anywhere]">
+                              {getProjectName(task.projectId)}
+                            </span>
+                          </span>
                           {Array.isArray(task.subtasks) && task.subtasks.length > 0 && (
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums">
                               · <ListChecks className="h-3 w-3" aria-hidden="true" />
                               {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
                             </span>
                           )}
                           {Array.isArray(task.attachments) && task.attachments.length > 0 && (
-                            <span className="inline-flex items-center gap-1 tabular-nums">
+                            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
                               · <Paperclip className="h-3 w-3" aria-hidden="true" />
                               {task.attachments.length}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="w-[1%] whitespace-nowrap px-3 py-2.5">
                         <div className="flex items-center gap-2">
                           <Avatar name={owner?.name} highlight={owner?.id === activeUser?.id} size="sm" />
-                          <span className="text-xs font-medium text-neutral-700 dark:text-neutral-200">
+                          <span className="max-w-[140px] truncate text-xs font-medium text-neutral-700 dark:text-neutral-200">
                             {owner?.name || '-'}
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <td className="w-[1%] whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums">
+                        <div className="flex flex-col items-start gap-1">
                           <span
                             className={
                               overdue
@@ -1609,8 +1626,8 @@ export function TugasPage({
                           {overdue && <OverdueBadge />}
                         </div>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                      <td className="w-[1%] whitespace-nowrap px-3 py-2.5">
+                        <div className="flex flex-col items-start gap-1">
                           <StatusBadge status={task.status} />
                           {!isDone && task.blocked && <BlockedBadge reason={task.blockerReason} />}
                           {!isDone && getUnmetDependencies(task, tasks).waiting && (
@@ -1620,7 +1637,7 @@ export function TugasPage({
                           )}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <td className="w-[1%] whitespace-nowrap py-2.5 pr-4 pl-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           {isLead && !isDone && members.length > 1 && (
                             <Button

@@ -32,6 +32,10 @@ export function Modal({
     if (!open) return undefined;
     const token = Symbol('modal');
     openModalStack.push(token);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.openDialog = 'true';
+      window.dispatchEvent(new Event('selaras:overlay-change'));
+    }
 
     const prevFocus = document.activeElement;
     panelRef.current?.focus();
@@ -80,6 +84,12 @@ export function Modal({
     return () => {
       const idx = openModalStack.lastIndexOf(token);
       if (idx !== -1) openModalStack.splice(idx, 1);
+      if (typeof document !== 'undefined') {
+        if (openModalStack.length === 0) {
+          delete document.documentElement.dataset.openDialog;
+        }
+        window.dispatchEvent(new Event('selaras:overlay-change'));
+      }
 
       document.removeEventListener('keydown', handleKeyDown);
       unlockBodyScroll();

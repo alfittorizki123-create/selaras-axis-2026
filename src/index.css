@@ -23,6 +23,7 @@
     font-family: var(--font-sans);
     font-optical-sizing: auto;
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
     view-transition-name: none;
   }
 

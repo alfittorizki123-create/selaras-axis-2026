@@ -373,9 +373,9 @@ export function RoleNoticeBanner({ children, className = '' }) {
   return (
     <div
       role="note"
-      className={`flex items-start gap-2.5 rounded-xl border border-neutral-200/90 bg-[#F6F7ED] px-3.5 py-2.5 text-xs leading-relaxed text-neutral-700 dark:border-neutral-800 dark:bg-[#22221E] dark:text-neutral-200 ${className}`}
+      className={`flex items-start gap-2 rounded-xl border border-neutral-200/90 bg-[#F6F7ED] px-3 py-2 text-xs leading-snug text-neutral-700 sm:gap-2.5 sm:px-3.5 sm:py-2.5 sm:leading-relaxed dark:border-neutral-800 dark:bg-[#22221E] dark:text-neutral-200 ${className}`}
     >
-      <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1F1F1F] dark:text-[#F6F7ED]" aria-hidden="true" />
+      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1F1F1F] sm:h-4 sm:w-4 dark:text-[#F6F7ED]" aria-hidden="true" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

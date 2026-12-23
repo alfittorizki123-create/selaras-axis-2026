@@ -41,6 +41,7 @@ import {
   canReopenTask,
   getTaskPrimaryAction,
   getUnmetDependencies,
+  validateDependencies,
   validateTaskDueDateAgainstProject,
 } from '../../utils/taskGuards.js';
 import { getTaskStatusLabel, TASK_STATUS } from '../../utils/taskStatus.js';
@@ -437,7 +438,7 @@ export function TaskDetailDrawer() {
           {/* Catatan peran saat Member membuka tugas rekan lain */}
           {!canWork && (
             <RoleNoticeBanner>
-              Tugas ini dipegang <strong>{assignee?.name || 'rekan tim'}</strong>. Anda tetap dapat memantau progres, mengunduh lampiran, dan berkomentar.
+              Tugas milik <strong>{assignee?.name || 'rekan tim'}</strong>. Anda dapat memantau progres, mengunduh lampiran, dan berkomentar.
             </RoleNoticeBanner>
           )}
 
@@ -1376,20 +1377,34 @@ export function TaskDetailDrawer() {
                     <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto pr-1">
                       {sameProjectTasks.map((candidate) => {
                         const checked = currentDeps.includes(candidate.id);
+                        const wouldCreateCycle =
+                          !checked &&
+                          !validateDependencies(
+                            task.id,
+                            [...currentDeps, candidate.id],
+                            tasks,
+                            task.projectId
+                          ).valid;
+                        const isDisabled = !isLead || wouldCreateCycle;
                         return (
                           <label
                             key={candidate.id}
                             className={`flex items-center justify-between gap-2 rounded-lg border border-neutral-200/70 bg-white px-2.5 py-1.5 text-xs dark:border-neutral-800 dark:bg-[#191918] ${
-                              isLead ? 'cursor-pointer' : 'cursor-default opacity-85'
+                              wouldCreateCycle
+                                ? 'cursor-not-allowed opacity-60'
+                                : isLead
+                                  ? 'cursor-pointer'
+                                  : 'cursor-default opacity-85'
                             }`}
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                disabled={!isLead}
+                                disabled={isDisabled}
                                 onChange={(e) => {
                                   if (!isLead) return;
+                                  if (e.target.checked && wouldCreateCycle) return;
                                   const nextDeps = e.target.checked
                                     ? [...currentDeps, candidate.id]
                                     : currentDeps.filter((id) => id !== candidate.id);
@@ -1406,16 +1421,23 @@ export function TaskDetailDrawer() {
                                 {candidate.title}
                               </span>
                             </span>
-                            <span
-                              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                                candidate.status === 'done'
-                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
-                                  : candidate.status === 'in_progress'
-                                    ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300'
-                                    : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'
-                              }`}
-                            >
-                              {getTaskStatusLabel(candidate.status)}
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              {wouldCreateCycle && (
+                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                  Memicu siklus
+                                </span>
+                              )}
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                  candidate.status === 'done'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                                    : candidate.status === 'in_progress'
+                                      ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300'
+                                      : 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400'
+                                }`}
+                              >
+                                {getTaskStatusLabel(candidate.status)}
+                              </span>
                             </span>
                           </label>
                         );

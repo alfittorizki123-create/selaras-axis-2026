@@ -207,7 +207,7 @@ export function ProyekListPage({
 
       {!isLead && (
         <RoleNoticeBanner>
-          <strong>Mode Anggota:</strong> Anda dapat melihat seluruh proyek; pembuatan dan pengubahan proyek diatur oleh <strong>Lead</strong>.
+          <strong>Mode Anggota:</strong> Pantau progres proyek. <strong>Lead</strong> mengelola proyek.
         </RoleNoticeBanner>
       )}
 

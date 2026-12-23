@@ -1,10 +1,47 @@
+import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { useToasts } from '../../store/WorkspaceContext.jsx';
 
+export function resolveMobileToastPlacement({
+  hasFloatingToolbar = false,
+  hasOpenDialog = false,
+} = {}) {
+  if (hasOpenDialog) return 'top-compact';
+  if (hasFloatingToolbar) return 'bottom-above-toolbar';
+  return 'bottom-compact';
+}
+
+function readOverlayFlags() {
+  if (typeof document === 'undefined') {
+    return { hasFloatingToolbar: false, hasOpenDialog: false };
+  }
+  const ds = document.documentElement.dataset;
+  return {
+    hasFloatingToolbar: ds.floatingToolbar === 'true',
+    hasOpenDialog: ds.openDialog === 'true',
+  };
+}
+
 export function ToastContainer() {
   const { toasts, dismissToast } = useToasts();
+  const [overlayFlags, setOverlayFlags] = useState(readOverlayFlags);
+
+  useEffect(() => {
+    const syncFlags = () => setOverlayFlags(readOverlayFlags());
+    syncFlags();
+    window.addEventListener('selaras:overlay-change', syncFlags);
+    return () => window.removeEventListener('selaras:overlay-change', syncFlags);
+  }, [toasts.length]);
 
   if (toasts.length === 0) return null;
+
+  const mobilePlacement = resolveMobileToastPlacement(overlayFlags);
+  const mobilePositionClass =
+    mobilePlacement === 'top-compact'
+      ? 'top-[calc(0.5rem+env(safe-area-inset-top))] bottom-auto'
+      : mobilePlacement === 'bottom-above-toolbar'
+        ? 'bottom-[var(--selaras-floating-toolbar-offset,8.5rem)] top-auto'
+        : 'bottom-[calc(0.75rem+env(safe-area-inset-bottom))] top-auto';
 
   const toneStyle = {
     success: {
@@ -26,7 +63,8 @@ export function ToastContainer() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-3 top-[calc(4.25rem+env(safe-area-inset-top))] z-[60] flex max-w-sm flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-5 print:hidden"
+      data-toast-placement={mobilePlacement}
+      className={`pointer-events-none fixed inset-x-3 z-[60] flex max-w-sm flex-col gap-2 sm:inset-x-auto sm:top-auto sm:right-4 sm:bottom-5 print:hidden ${mobilePositionClass}`}
       role="status"
       aria-live="polite"
     >
@@ -36,16 +74,16 @@ export function ToastContainer() {
         return (
           <div
             key={toast.id}
-            className={`toast-card pointer-events-auto relative flex items-start gap-2.5 overflow-hidden rounded-xl border px-3.5 py-3 text-sm shadow-[var(--shadow-editorial)] ${cfg.cls}`}
+            className={`toast-card pointer-events-auto relative flex items-center gap-2 overflow-hidden rounded-xl border px-3 py-2 text-sm shadow-[var(--shadow-editorial)] sm:items-start sm:gap-2.5 sm:px-3.5 sm:py-3 ${cfg.cls}`}
           >
-            <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <p className="min-w-0 flex-1 [overflow-wrap:anywhere] text-xs font-medium leading-relaxed sm:text-sm">
+            <Icon className="h-4 w-4 shrink-0 sm:mt-0.5" aria-hidden="true" />
+            <p className="min-w-0 flex-1 [overflow-wrap:anywhere] text-xs font-medium leading-snug sm:text-sm sm:leading-relaxed">
               {toast.message}
             </p>
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
-              className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg opacity-70 transition-opacity duration-150 hover:opacity-100 cursor-pointer"
+              className="flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg opacity-70 transition-opacity duration-150 hover:opacity-100 sm:min-h-10 sm:min-w-10 cursor-pointer"
               aria-label="Tutup notifikasi"
             >
               <X className="h-4 w-4" aria-hidden="true" />

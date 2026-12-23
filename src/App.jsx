@@ -2,11 +2,16 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { UserCheck } from 'lucide-react';
 import { WorkspaceProvider, useWorkspace } from './store/WorkspaceContext.jsx';
 import { AppShell, NAV_ITEMS } from './components/layout/AppShell.jsx';
-import { TaskDetailDrawer } from './components/tasks/TaskDetailDrawer.jsx';
 import { Button } from './components/ui/Primitives.jsx';
 import { ConfirmDialog, Modal } from './components/ui/Modal.jsx';
 import { RingkasanPage } from './pages/RingkasanPage.jsx';
 import { runPageTransition } from './utils/viewTransitions.js';
+
+const TaskDetailDrawer = lazy(() =>
+  import('./components/tasks/TaskDetailDrawer.jsx').then((m) => ({
+    default: m.TaskDetailDrawer,
+  }))
+);
 
 const PAGE_LOADERS = {
   proyek: () =>
@@ -152,6 +157,7 @@ function WorkspaceApp() {
     activeUser,
     getMemberName,
     acceptInvitation,
+    selectedTaskId,
     closeTaskDetail,
     pendingSubtaskCompletion,
     confirmPendingSubtaskCompletion,
@@ -604,7 +610,11 @@ function WorkspaceApp() {
         )}
       </Modal>
 
-      <TaskDetailDrawer />
+      {selectedTaskId ? (
+        <Suspense fallback={null}>
+          <TaskDetailDrawer />
+        </Suspense>
+      ) : null}
 
       <ConfirmDialog
         open={Boolean(pendingSubtaskCompletion)}

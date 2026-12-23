@@ -379,7 +379,7 @@ export function AnggotaTimPage() {
 
       {!isLead && (
         <RoleNoticeBanner>
-          <strong>Mode Anggota:</strong> Anda dapat memantau beban kerja tim; pengelolaan anggota dan pengalihan tugas diatur oleh <strong>Lead</strong>.
+          <strong>Mode Anggota:</strong> Pantau beban kerja tim. <strong>Lead</strong> mengelola anggota.
         </RoleNoticeBanner>
       )}
 

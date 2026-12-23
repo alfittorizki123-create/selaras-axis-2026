@@ -2061,9 +2061,14 @@ export function WorkspaceProvider({ children }) {
     [toasts, dismissToast, notify]
   );
 
+  const migrationFailed = Boolean(initialLoadRef.current?.migrationFailed);
+  const migrationError = initialLoadRef.current?.migrationError || null;
+
   const value = useMemo(
     () => ({
       ...state,
+      migrationFailed,
+      migrationError,
       activeUser,
       isLead,
       canManageTask,
@@ -2116,6 +2121,8 @@ export function WorkspaceProvider({ children }) {
     }),
     [
       state,
+      migrationFailed,
+      migrationError,
       activeUser,
       isLead,
       canManageTask,

@@ -205,7 +205,7 @@ export function KalenderPage() {
 
       {!isLead && (
         <RoleNoticeBanner>
-          <strong>Mode Anggota:</strong> Anda dapat memantau jadwal tim dan memperbarui tugas milik Anda; penjadwalan baru diatur oleh <strong>Lead</strong>.
+          <strong>Mode Anggota:</strong> Pantau jadwal tugas Anda. <strong>Lead</strong> mengatur penjadwalan.
         </RoleNoticeBanner>
       )}
 

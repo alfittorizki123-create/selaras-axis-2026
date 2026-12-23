@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BookOpen,
   CalendarDays,
   ChevronDown,
@@ -85,6 +86,7 @@ export function AppShell({
     tasks,
     activeUser,
     isLead,
+    migrationFailed,
     theme,
     requestSwitchUser,
     toggleTheme,
@@ -859,6 +861,25 @@ export function AppShell({
           tabIndex={-1}
           className="mx-auto w-full max-w-[1440px] flex-1 px-3 pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] outline-none sm:px-6 sm:pt-5 sm:pb-10 lg:px-8 print:max-w-none print:p-0"
         >
+          {migrationFailed && (
+            <div
+              role="alert"
+              className="mb-4 flex items-start gap-2.5 rounded-2xl border border-amber-300/90 bg-amber-50/90 px-4 py-3 text-xs leading-relaxed text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+            >
+              <AlertTriangle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="font-semibold">
+                  Data lokal sebelumnya belum berhasil dimuat.
+                </p>
+                <p className="mt-0.5 text-amber-900/90 dark:text-amber-200/90">
+                  Penyimpanan perubahan dibatasi sementara untuk melindungi data asli Anda agar tidak tertimpa.
+                </p>
+              </div>
+            </div>
+          )}
           <div className="page-transition-stage">{children}</div>
         </main>
       </div>

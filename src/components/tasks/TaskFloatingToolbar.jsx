@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ArrowRightLeft, CheckCircle2, RotateCcw, X } from 'lucide-react';
 import { Button } from '../ui/Primitives.jsx';
 
@@ -15,6 +16,43 @@ export function TaskFloatingToolbar({
   onClear,
 }) {
   const count = selectedTasks.length;
+  const barRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || count === 0) return undefined;
+    const syncOffset = () => {
+      const el = barRef.current;
+      if (el) {
+        // Gunakan offsetHeight agar bebas dari transform translateY saat animasi masuk
+        const barHeight = Math.ceil(el.offsetHeight || el.getBoundingClientRect().height);
+        const offsetPx = Math.max(104, barHeight + 28);
+        document.documentElement.style.setProperty(
+          '--selaras-floating-toolbar-offset',
+          `${offsetPx}px`
+        );
+      }
+      document.documentElement.dataset.floatingToolbar = 'true';
+      window.dispatchEvent(new Event('selaras:overlay-change'));
+    };
+
+    syncOffset();
+    const rafId = window.requestAnimationFrame(syncOffset);
+    let ro = null;
+    if (typeof ResizeObserver === 'function' && barRef.current) {
+      ro = new ResizeObserver(syncOffset);
+      ro.observe(barRef.current);
+    }
+    window.addEventListener('resize', syncOffset);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro?.disconnect();
+      window.removeEventListener('resize', syncOffset);
+      delete document.documentElement.dataset.floatingToolbar;
+      document.documentElement.style.removeProperty('--selaras-floating-toolbar-offset');
+      window.dispatchEvent(new Event('selaras:overlay-change'));
+    };
+  }, [count > 0]);
+
   if (count === 0) return null;
 
   const hasActive = selectedTasks.some((t) => t.status !== 'done');
@@ -24,10 +62,14 @@ export function TaskFloatingToolbar({
   return (
     <div
       role="region"
+      data-floating-toolbar="true"
       aria-label="Toolbar aksi massal tugas terpilih"
-      className="pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4 print:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 sm:bottom-5 print:hidden"
     >
-      <div className="animate-toolbar-in pointer-events-auto flex max-w-full flex-wrap items-center gap-2.5 rounded-2xl border border-neutral-200/90 bg-white/92 px-3.5 py-2.5 shadow-[0_18px_40px_-14px_rgba(31,31,31,0.28)] backdrop-blur-md dark:border-neutral-700/80 dark:bg-[#191918]/92 dark:shadow-[0_18px_44px_-12px_rgba(0,0,0,0.75)]">
+      <div
+        ref={barRef}
+        className="animate-toolbar-in pointer-events-auto flex max-w-full flex-wrap items-center gap-2.5 rounded-2xl border border-neutral-200/90 bg-white/92 px-3.5 py-2.5 shadow-[0_18px_40px_-14px_rgba(31,31,31,0.28)] backdrop-blur-md dark:border-neutral-700/80 dark:bg-[#191918]/92 dark:shadow-[0_18px_44px_-12px_rgba(0,0,0,0.75)]"
+      >
         {/* Multi-Selection Stacked Card Preview */}
         <div className="flex items-center gap-2.5 pr-1">
           <div className="relative flex h-8 w-9 items-center justify-center" aria-hidden="true">
