@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   getSubtaskContributors,
@@ -11,6 +13,7 @@ import {
 } from '../../src/utils/workspaceBackup.js';
 import { loadInitialStateResult, STORAGE_KEY } from '../../src/store/WorkspaceContext.jsx';
 import { buildUserNotifications } from '../../src/utils/notifications.js';
+import { buildDependencyGraph } from '../../src/plugins/process-tree/treeLogic.js';
 
 const MEMBERS = [
   { id: 'm-nadia', name: 'Nadia Pratama', title: 'Lead', role: 'lead' },
@@ -187,5 +190,81 @@ describe('Task Handover & Contribution Integrity (FIX-01..FIX-05)', () => {
     expect(sitiNotifs.some((n) => n.key === 'act:act-re-1')).toBe(true);
     // Aktivitas sub-tugas tidak membuat notifikasi personal spam
     expect(rakaNotifs.some((n) => n.key?.includes('act-sub-1'))).toBe(false);
+  });
+
+  it('FINAL-06: penghapusan prasyarat B dari rantai A -> B -> C membersihkan dependensi C tanpa edge rusak di Peta Proses', () => {
+    const initialTasks = [
+      { id: 't-a', projectId: 'p-1', title: 'A', status: 'todo', assigneeId: 'm-nadia', dueDate: '2026-12-28', dependencies: [] },
+      { id: 't-b', projectId: 'p-1', title: 'B', status: 'todo', assigneeId: 'm-nadia', dueDate: '2026-12-29', dependencies: ['t-a'] },
+      { id: 't-c', projectId: 'p-1', title: 'C', status: 'todo', assigneeId: 'm-nadia', dueDate: '2026-12-30', dependencies: ['t-b'] },
+    ];
+    // Simulasi logika DELETE_TASK reducer pada t-b
+    const afterDeleteB = initialTasks
+      .filter((t) => t.id !== 't-b')
+      .map((t) =>
+        t.dependencies.includes('t-b')
+          ? { ...t, dependencies: t.dependencies.filter((id) => id !== 't-b') }
+          : t
+      );
+
+    expect(afterDeleteB.map((t) => t.id)).toEqual(['t-a', 't-c']);
+    expect(afterDeleteB.find((t) => t.id === 't-c')?.dependencies).toEqual([]);
+
+    const graph = buildDependencyGraph(afterDeleteB, { id: 'p-1', name: 'Proyek 1' }, '2026-12-23');
+    expect(graph.root.totalTasks).toBe(2);
+    expect(graph.edges).toHaveLength(0);
+    expect(graph.independentNodes).toHaveLength(2);
+  });
+
+  it('FINAL-07: notifikasi tugas terhapus untuk Anggota ditandai taskDeleted=true sehingga aman saat diklik', () => {
+    const activities = [
+      {
+        id: 'act-del-1',
+        kind: 'task_deleted',
+        actorId: 'm-nadia',
+        actorName: 'Nadia Pratama',
+        taskId: 't-deleted',
+        projectId: 'p-1',
+        targetMemberId: 'm-raka',
+        taskTitle: 'Tugas Lama Raka',
+        timestamp: '2026-12-23T10:00:00Z',
+        message: 'Nadia Pratama menghapus tugas "Tugas Lama Raka".',
+      },
+    ];
+
+    const rakaPersonal = buildUserNotifications({
+      activeUser: MEMBERS[2],
+      tasks: [],
+      projects: [],
+      activities,
+      readKeys: [],
+    }).personal;
+
+    const delNotif = rakaPersonal.find((n) => n.key === 'act:act-del-1');
+    expect(delNotif).toBeTruthy();
+    expect(delNotif.taskDeleted).toBe(true);
+  });
+
+  it('FINAL-04: seluruh elemen form (input, select, textarea) di src/ memiliki id atau name', () => {
+    const srcRoot = path.resolve(process.cwd(), 'src');
+    const missing = [];
+    function walk(dir) {
+      for (const entry of fs.readdirSync(dir)) {
+        const full = path.join(dir, entry);
+        if (fs.statSync(full).isDirectory()) walk(full);
+        else if (full.endsWith('.jsx')) {
+          const content = fs.readFileSync(full, 'utf8');
+          const re = /<(input|select|textarea)\b([\s\S]*?)\/?>/g;
+          let m;
+          while ((m = re.exec(content)) !== null) {
+            if (!/\b(id|name)\s*=/.test(m[2])) {
+              missing.push(path.relative(srcRoot, full));
+            }
+          }
+        }
+      }
+    }
+    walk(srcRoot);
+    expect(missing).toEqual([]);
   });
 });

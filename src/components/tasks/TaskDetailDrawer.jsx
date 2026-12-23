@@ -770,6 +770,8 @@ export function TaskDetailDrawer() {
                         }`}
                       >
                         <input
+                          id={`v2-subtask-check-${item.id}`}
+                          name={`subtask-${item.id}`}
                           type="checkbox"
                           checked={item.done}
                           disabled={!canWork}
@@ -1329,6 +1331,8 @@ export function TaskDetailDrawer() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
                   <input
+                    id="v2-task-blocked-toggle"
+                    name="taskBlocked"
                     type="checkbox"
                     checked={Boolean(task.blocked) || blockerDraftOpen}
                     disabled={!canWork}
@@ -1372,8 +1376,11 @@ export function TaskDetailDrawer() {
                 <div className="space-y-2">
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <input
+                      id="v2-task-blocker-reason"
+                      name="blockerReason"
                       ref={blockerInputRef}
                       type="text"
+                      aria-label="Alasan hambatan tugas"
                       value={blockerReasonDraft}
                       onChange={(e) => {
                         setBlockerReasonDraft(e.target.value);
@@ -1465,6 +1472,8 @@ export function TaskDetailDrawer() {
                           >
                             <span className="flex min-w-0 items-center gap-2">
                               <input
+                                id={`v2-dep-check-${candidate.id}`}
+                                name={`dependency-${candidate.id}`}
                                 type="checkbox"
                                 checked={checked}
                                 disabled={isDisabled}

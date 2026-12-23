@@ -481,6 +481,8 @@ export function CommandPalette({
             aria-hidden="true"
           />
           <input
+            id="v2-command-palette-search"
+            name="commandPaletteSearch"
             ref={inputRef}
             type="text"
             role="combobox"

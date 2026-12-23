@@ -687,7 +687,9 @@ export function RingkasanPage({ onNavigate }) {
               <span className="tabular-nums">Tugas Terhambat ({stats.blocked.length})</span>
             </h3>
             <span className="text-[11px] text-amber-800/90 dark:text-amber-300/90">
-              Klik tugas untuk meninjau kendala atau mengalihkan penanggung jawab
+              {isLead
+                ? 'Tinjau hambatan dan alihkan tugas jika diperlukan.'
+                : 'Tinjau hambatan dan sampaikan perkembangan kepada Lead.'}
             </span>
           </div>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">

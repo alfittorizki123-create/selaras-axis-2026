@@ -1062,29 +1062,41 @@ export function AnggotaTimPage() {
             />
           </div>
 
-          <div>
-            <label
-              htmlFor="v2-edit-member-role"
-              className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
-            >
-              Peran Akses
-            </label>
-            <select
-              id="v2-edit-member-role"
-              value={editRole}
-              onChange={(e) => {
-                setEditRole(e.target.value);
-                if (editError) setEditError('');
-              }}
-              className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
-            >
-              <option value="member">Anggota — Fokus pengerjaan tugas pribadi &amp; diskusi tim</option>
-              <option value="lead">Lead — Kelola proyek, anggota tim, &amp; seluruh tugas</option>
-            </select>
-            <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-              Minimal harus tersisa 1 Lead aktif di dalam tim.
-            </p>
-          </div>
+          {(() => {
+            const isEditingLastLead = Boolean(
+              editingMember &&
+                editingMember.role === 'lead' &&
+                members.filter((m) => m.role === 'lead').length <= 1
+            );
+            return (
+              <div>
+                <label
+                  htmlFor="v2-edit-member-role"
+                  className="block text-xs font-medium text-neutral-700 dark:text-neutral-200"
+                >
+                  Peran Akses
+                </label>
+                <select
+                  id="v2-edit-member-role"
+                  value={editRole}
+                  disabled={isEditingLastLead}
+                  onChange={(e) => {
+                    setEditRole(e.target.value);
+                    if (editError) setEditError('');
+                  }}
+                  className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] disabled:cursor-not-allowed disabled:opacity-65 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
+                >
+                  <option value="member">Anggota — Fokus pengerjaan tugas pribadi &amp; diskusi tim</option>
+                  <option value="lead">Lead — Kelola proyek, anggota tim, &amp; seluruh tugas</option>
+                </select>
+                <p className="mt-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {isEditingLastLead
+                    ? 'Tim harus memiliki minimal satu Lead aktif.'
+                    : 'Minimal harus tersisa 1 Lead aktif di dalam tim.'}
+                </p>
+              </div>
+            );
+          })()}
 
           {editError && (
             <p

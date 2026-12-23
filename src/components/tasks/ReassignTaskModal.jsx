@@ -448,6 +448,13 @@ export function ReassignTaskModal({
                 placeholder="Jelaskan pekerjaan yang sudah selesai, lokasi hasil pekerjaan, dan langkah yang perlu dilanjutkan."
                 className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               />
+              {needsContextualNote && !reasonCheck.valid && (
+                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                  Catatan serah terima minimal 5 karakter wajib diisi karena tugas sudah berjalan,
+                  memiliki progres sub-tugas, atau sedang terhambat. Tombol pengalihan akan aktif
+                  setelah catatan terisi.
+                </p>
+              )}
             </div>
 
             {/* HANDOVER-05: Kejelasan konsekuensi */}

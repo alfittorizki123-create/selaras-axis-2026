@@ -423,6 +423,8 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                     <span>Impor JSON</span>
                   </Button>
                   <input
+                    id="v2-backup-json-input"
+                    name="workspaceBackupFile"
                     ref={jsonInputRef}
                     type="file"
                     accept=".json,application/json"
@@ -756,6 +758,8 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
             </div>
 
             <select
+              id="v2-activity-project-filter"
+              name="activityProjectFilter"
               aria-label="Filter proyek aktivitas"
               value={validProjectFilter}
               onChange={(e) => setProjectFilter(e.target.value)}
@@ -770,6 +774,8 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
             </select>
 
             <select
+              id="v2-activity-actor-filter"
+              name="activityActorFilter"
               aria-label="Filter anggota aktivitas"
               value={validActorFilter}
               onChange={(e) => setActorFilter(e.target.value)}

@@ -299,7 +299,7 @@ export function ConfirmDialog({
       {children}
       {holdToConfirm && (
         <p className="mt-2.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-          Tekan dan tahan tombol konfirmasi selama 1 detik untuk mencegah klik tidak sengaja.
+          Tekan dan tahan tombol konfirmasi (atau tahan Enter/Spasi) selama 1 detik untuk mencegah klik tidak sengaja.
         </p>
       )}
       <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
