@@ -20,8 +20,10 @@ export function TaskFormModal({
   const [assigneeId, setAssigneeId] = useState(activeUser?.id || members[0]?.id || '');
   const [dueDate, setDueDate] = useState(defaultDueDate || offsetDate(4));
   const [errors, setErrors] = useState({});
-  const [shakeCount, setShakeCount] = useState(0);
+  const [isShaking, setIsShaking] = useState(false);
   const prevUserIdRef = useRef(activeUser?.id);
+  const titleInputRef = useRef(null);
+  const dueInputRef = useRef(null);
 
   useUnsavedDraft(
     'task-form-modal',
@@ -52,7 +54,16 @@ export function TaskFormModal({
     setAssigneeId(activeUser?.id || members[0]?.id || '');
     setDueDate(defaultDueDate || offsetDate(4));
     setErrors({});
+    setIsShaking(false);
   }, [open, defaultProjectId, defaultDueDate, projects, members, activeUser]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const rafId = window.requestAnimationFrame(() => {
+      titleInputRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -78,7 +89,12 @@ export function TaskFormModal({
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
-      setShakeCount((c) => c + 1);
+      setIsShaking(true);
+      if (nextErrors.title) {
+        titleInputRef.current?.focus();
+      } else if (nextErrors.dueDate) {
+        dueInputRef.current?.focus();
+      }
       return;
     }
 
@@ -115,12 +131,13 @@ export function TaskFormModal({
             Judul Tugas *
           </label>
           <input
-            key={errors.title ? `title-err-${shakeCount}` : 'title-ok'}
+            ref={titleInputRef}
             id="v2-task-title"
             type="text"
             value={title}
             aria-invalid={Boolean(errors.title)}
             aria-describedby={errors.title ? 'v2-task-title-error' : undefined}
+            onAnimationEnd={() => setIsShaking(false)}
             onChange={(e) => {
               setTitle(e.target.value);
               if (errors.title) setErrors((prev) => ({ ...prev, title: '' }));
@@ -128,7 +145,7 @@ export function TaskFormModal({
             placeholder="Contoh: Siapkan materi presentasi bulanan"
             className={`mt-1.5 min-h-11 w-full rounded-xl border bg-white px-3 text-sm text-[#1F1F1F] placeholder:text-neutral-400 transition-colors dark:bg-[#141413] dark:text-[#F4F4F0] ${
               errors.title
-                ? 'animate-input-shake border-[#BE123C] dark:border-rose-500'
+                ? `${isShaking ? 'animate-input-shake ' : ''}border-[#BE123C] dark:border-rose-500`
                 : 'border-neutral-200 dark:border-neutral-700'
             }`}
           />
@@ -187,19 +204,20 @@ export function TaskFormModal({
               Tenggat Waktu *
             </label>
             <input
-              key={errors.dueDate ? `due-err-${shakeCount}` : 'due-ok'}
+              ref={dueInputRef}
               id="v2-task-due"
               type="date"
               value={dueDate}
               aria-invalid={Boolean(errors.dueDate)}
               aria-describedby={errors.dueDate ? 'v2-task-due-error' : undefined}
+              onAnimationEnd={() => setIsShaking(false)}
               onChange={(e) => {
                 setDueDate(e.target.value);
                 if (errors.dueDate) setErrors((prev) => ({ ...prev, dueDate: '' }));
               }}
               className={`mt-1.5 min-h-11 w-full rounded-xl border bg-white px-3 text-sm text-[#1F1F1F] transition-colors dark:bg-[#141413] dark:text-[#F4F4F0] ${
                 errors.dueDate
-                  ? 'animate-input-shake border-[#BE123C] dark:border-rose-500'
+                  ? `${isShaking ? 'animate-input-shake ' : ''}border-[#BE123C] dark:border-rose-500`
                   : 'border-neutral-200 dark:border-neutral-700'
               }`}
             />
