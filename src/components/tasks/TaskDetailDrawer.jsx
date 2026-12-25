@@ -35,6 +35,7 @@ import {
   isPdfAttachment,
 } from '../../utils/attachments.js';
 import { formatDateID, formatDateTimeID, isOverdue } from '../../utils/format.js';
+import { validateMaxLength } from '../../utils/inputLimits.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { spawnCompletionBurst } from '../../utils/particleBurst.js';
 import {
@@ -50,6 +51,7 @@ import {
   Avatar,
   BlockedBadge,
   Button,
+  CharLimitHint,
   OverdueBadge,
   ProgressBar,
   ProjectDot,
@@ -401,6 +403,18 @@ export function TaskDetailDrawer() {
       setEditError('Judul tugas minimal 3 karakter.');
       return;
     }
+    const titleMax = validateMaxLength(editTitle, 'TASK_TITLE', { existingValue: task.title });
+    if (!titleMax.ok) {
+      setEditError(titleMax.error);
+      return;
+    }
+    const descMax = validateMaxLength(editDesc, 'TASK_DESCRIPTION', {
+      existingValue: task.description,
+    });
+    if (!descMax.ok) {
+      setEditError(descMax.error);
+      return;
+    }
     if (!editDueDate) {
       setEditError('Tenggat waktu wajib diisi.');
       return;
@@ -548,6 +562,7 @@ export function TaskDetailDrawer() {
                   }}
                   className="mt-1 min-h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
                 />
+                <CharLimitHint value={editTitle} limitKey="TASK_TITLE" />
               </div>
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -608,9 +623,13 @@ export function TaskDetailDrawer() {
                   id="edit-task-desc"
                   rows={2}
                   value={editDesc}
-                  onChange={(e) => setEditDesc(e.target.value)}
+                  onChange={(e) => {
+                    setEditDesc(e.target.value);
+                    if (editError) setEditError('');
+                  }}
                   className="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-xs text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#191918] dark:text-[#F4F4F0]"
                 />
+                <CharLimitHint value={editDesc} limitKey="TASK_DESCRIPTION" />
               </div>
 
               {editError && (
@@ -859,6 +878,7 @@ export function TaskDetailDrawer() {
                     <span>Tambah</span>
                   </Button>
                 </div>
+                <CharLimitHint value={subtaskText} limitKey="SUBTASK_TEXT" />
                 {subtaskError && (
                   <p
                     id="v2-subtask-error"
@@ -1406,6 +1426,7 @@ export function TaskDetailDrawer() {
                       Simpan Hambatan
                     </Button>
                   </div>
+                  <CharLimitHint value={blockerReasonDraft} limitKey="BLOCKER_REASON" />
                   {blockerError && (
                     <p role="alert" className="text-[11px] font-medium text-[#BE123C] dark:text-rose-400">
                       {blockerError}
@@ -1590,6 +1611,7 @@ export function TaskDetailDrawer() {
                   <span>Kirim</span>
                 </Button>
               </div>
+              <CharLimitHint value={commentText} limitKey="COMMENT_TEXT" />
               {commentError && (
                 <p
                   id="v2-comment-error"

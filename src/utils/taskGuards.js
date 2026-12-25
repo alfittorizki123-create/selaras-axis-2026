@@ -1,5 +1,6 @@
 import { offsetDate } from './format.js';
 import { isActiveTaskStatus, TASK_STATUS } from './taskStatus.js';
+import { validateMaxLength } from './inputLimits.js';
 
 /**
  * Validasi pembaruan status hambatan (blocker) pada tugas.
@@ -16,6 +17,15 @@ export function validateBlockerUpdate(blocked, blockerReason) {
       valid: false,
       error: 'Alasan hambatan wajib diisi minimal 5 karakter.',
     };
+  }
+  if (isBlocked) {
+    const maxCheck = validateMaxLength(trimmed, 'BLOCKER_REASON');
+    if (!maxCheck.ok) {
+      return {
+        valid: false,
+        error: maxCheck.error,
+      };
+    }
   }
 
   return {
@@ -619,6 +629,26 @@ export function validateHandoverReason(taskOrTasks, reason = '', options = {}) {
         ? 'Tugas yang sudah berjalan, memiliki progres sub-tugas, atau terhambat wajib menyertakan catatan serah terima minimal 5 karakter.'
         : 'Alasan serah terima wajib diisi minimal 5 karakter.',
     };
+  }
+
+  const maxReasonCheck = validateMaxLength(cleanReason, 'HANDOVER_NOTE');
+  if (!maxReasonCheck.ok) {
+    return {
+      valid: false,
+      needsContextualNote,
+      error: maxReasonCheck.error,
+    };
+  }
+
+  if (typeof options.handoverNote === 'string') {
+    const maxNoteCheck = validateMaxLength(options.handoverNote, 'HANDOVER_NOTE');
+    if (!maxNoteCheck.ok) {
+      return {
+        valid: false,
+        needsContextualNote,
+        error: maxNoteCheck.error,
+      };
+    }
   }
 
   if (needsContextualNote) {

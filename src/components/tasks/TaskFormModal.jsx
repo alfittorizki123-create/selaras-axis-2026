@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useUnsavedDraft, useWorkspace } from '../../store/WorkspaceContext.jsx';
 import { offsetDate } from '../../utils/format.js';
+import { validateMaxLength } from '../../utils/inputLimits.js';
 import { evaluateCapacityGuard, validateTaskDueDateAgainstProject } from '../../utils/taskGuards.js';
-import { Button } from '../ui/Primitives.jsx';
+import { Button, CharLimitHint } from '../ui/Primitives.jsx';
 import { Modal } from '../ui/Modal.jsx';
 
 export function TaskFormModal({
@@ -59,6 +60,13 @@ export function TaskFormModal({
     const nextErrors = {};
     if (title.trim().length < 3) {
       nextErrors.title = 'Judul tugas wajib diisi minimal 3 karakter.';
+    } else {
+      const titleMax = validateMaxLength(title, 'TASK_TITLE');
+      if (!titleMax.ok) nextErrors.title = titleMax.error;
+    }
+    const descMax = validateMaxLength(description, 'TASK_DESCRIPTION');
+    if (!descMax.ok) {
+      nextErrors.description = descMax.error;
     }
     if (!projectId) {
       nextErrors.projectId = 'Pilih proyek terlebih dahulu.';
@@ -141,6 +149,7 @@ export function TaskFormModal({
               {errors.title}
             </p>
           )}
+          <CharLimitHint value={title} limitKey="TASK_TITLE" />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -279,10 +288,25 @@ export function TaskFormModal({
             id="v2-task-desc"
             rows={3}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            aria-invalid={Boolean(errors.description)}
+            aria-describedby={errors.description ? 'v2-task-desc-error' : undefined}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              if (errors.description) setErrors((prev) => ({ ...prev, description: '' }));
+            }}
             placeholder="Jelaskan hasil yang diharapkan dari tugas ini..."
             className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           />
+          {errors.description && (
+            <p
+              id="v2-task-desc-error"
+              role="alert"
+              className="mt-1 text-xs font-medium text-[#BE123C] dark:text-rose-400"
+            >
+              {errors.description}
+            </p>
+          )}
+          <CharLimitHint value={description} limitKey="TASK_DESCRIPTION" />
         </div>
 
         <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">

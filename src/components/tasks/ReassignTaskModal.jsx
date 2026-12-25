@@ -23,6 +23,7 @@ import { isActiveTaskStatus } from '../../utils/taskStatus.js';
 import {
   BlockedBadge,
   Button,
+  CharLimitHint,
   OverdueBadge,
   ProjectDot,
   StatusBadge,
@@ -448,11 +449,19 @@ export function ReassignTaskModal({
                 placeholder="Jelaskan pekerjaan yang sudah selesai, lokasi hasil pekerjaan, dan langkah yang perlu dilanjutkan."
                 className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
               />
-              {needsContextualNote && !reasonCheck.valid && (
-                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
-                  Catatan serah terima minimal 5 karakter wajib diisi karena tugas sudah berjalan,
-                  memiliki progres sub-tugas, atau sedang terhambat. Tombol pengalihan akan aktif
-                  setelah catatan terisi.
+              <CharLimitHint value={handoverNote} limitKey="HANDOVER_NOTE" />
+              {!reasonCheck.valid && reasonCheck.error && (handoverNote.trim().length > 0 || needsContextualNote) && (
+                <p
+                  role="alert"
+                  className={`mt-1 text-[11px] ${
+                    handoverNote.trim().length > 2000
+                      ? 'font-medium text-[#BE123C] dark:text-rose-400'
+                      : 'text-amber-700 dark:text-amber-400'
+                  }`}
+                >
+                  {handoverNote.trim().length > 2000
+                    ? reasonCheck.error
+                    : 'Catatan serah terima minimal 5 karakter wajib diisi karena tugas sudah berjalan, memiliki progres sub-tugas, atau sedang terhambat. Tombol pengalihan akan aktif setelah catatan terisi.'}
                 </p>
               )}
             </div>

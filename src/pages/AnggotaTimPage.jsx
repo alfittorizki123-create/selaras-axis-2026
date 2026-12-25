@@ -16,11 +16,13 @@ import { useUnsavedDraft, useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isOverdue, offsetDate } from '../utils/format.js';
 import { playSfx } from '../utils/soundFx.js';
 import { getMemberTaskStats } from '../utils/summary.js';
+import { validateMaxLength } from '../utils/inputLimits.js';
 import { isActiveTaskStatus } from '../utils/taskStatus.js';
 import {
   Avatar,
   Button,
   Card,
+  CharLimitHint,
   OverdueBadge,
   ProjectDot,
   RoleBadge,
@@ -237,8 +239,18 @@ export function AnggotaTimPage() {
       setFormError('Nama anggota wajib diisi minimal 2 karakter.');
       return;
     }
+    const nameMax = validateMaxLength(name, 'MEMBER_NAME');
+    if (!nameMax.ok) {
+      setFormError(nameMax.error);
+      return;
+    }
     if (title.trim().length < 2) {
       setFormError('Jabatan / divisi wajib diisi minimal 2 karakter.');
+      return;
+    }
+    const titleMax = validateMaxLength(title, 'MEMBER_TITLE');
+    if (!titleMax.ok) {
+      setFormError(titleMax.error);
       return;
     }
     if (!EMAIL_PATTERN.test(email.trim())) {
@@ -270,8 +282,22 @@ export function AnggotaTimPage() {
       setEditError('Nama anggota wajib diisi minimal 2 karakter.');
       return;
     }
+    const nameMax = validateMaxLength(editName, 'MEMBER_NAME', {
+      existingValue: editingMember.name,
+    });
+    if (!nameMax.ok) {
+      setEditError(nameMax.error);
+      return;
+    }
     if (editTitle.trim().length < 2) {
       setEditError('Jabatan / divisi wajib diisi minimal 2 karakter.');
+      return;
+    }
+    const titleMax = validateMaxLength(editTitle, 'MEMBER_TITLE', {
+      existingValue: editingMember.title,
+    });
+    if (!titleMax.ok) {
+      setEditError(titleMax.error);
       return;
     }
     if (editEmail.trim() && !EMAIL_PATTERN.test(editEmail.trim())) {
@@ -899,6 +925,7 @@ export function AnggotaTimPage() {
               placeholder="Contoh: Fajar Nugroho"
               className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+            <CharLimitHint value={name} limitKey="MEMBER_NAME" />
           </div>
 
           <div>
@@ -921,6 +948,7 @@ export function AnggotaTimPage() {
               placeholder="Contoh: Desain & Publikasi"
               className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+            <CharLimitHint value={title} limitKey="MEMBER_TITLE" />
           </div>
 
           <div>
@@ -1017,6 +1045,7 @@ export function AnggotaTimPage() {
               }}
               className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+            <CharLimitHint value={editName} limitKey="MEMBER_NAME" />
           </div>
 
           <div>
@@ -1038,6 +1067,7 @@ export function AnggotaTimPage() {
               }}
               className="mt-1.5 h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+            <CharLimitHint value={editTitle} limitKey="MEMBER_TITLE" />
           </div>
 
           <div>

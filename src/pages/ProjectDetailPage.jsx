@@ -24,6 +24,7 @@ import {
   BlockedBadge,
   Button,
   Card,
+  CharLimitHint,
   EmptyState,
   OverdueBadge,
   ProgressBar,
@@ -38,6 +39,7 @@ import {
 import { ConfirmDialog, Modal } from '../components/ui/Modal.jsx';
 import { PluginSlot } from '../components/ui/PluginSlot.jsx';
 import { TaskFormModal } from '../components/tasks/TaskFormModal.jsx';
+import { validateMaxLength } from '../utils/inputLimits.js';
 import { TugasPage } from './TugasPage.jsx';
 
 export const PROJECT_DETAIL_TABS = ['ringkasan', 'tugas', 'proses', 'aktivitas'];
@@ -289,6 +291,18 @@ export function ProjectDetailPage({
     e.preventDefault();
     if (projName.trim().length < 3) {
       setProjError('Nama proyek wajib diisi minimal 3 karakter.');
+      return;
+    }
+    const nameMax = validateMaxLength(projName, 'PROJECT_NAME', { existingValue: project.name });
+    if (!nameMax.ok) {
+      setProjError(nameMax.error);
+      return;
+    }
+    const descMax = validateMaxLength(projDesc, 'PROJECT_DESCRIPTION', {
+      existingValue: project.description,
+    });
+    if (!descMax.ok) {
+      setProjError(descMax.error);
       return;
     }
     if (!projDeadline) {
@@ -827,6 +841,7 @@ export function ProjectDetailPage({
               }}
               className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+            <CharLimitHint value={projName} limitKey="PROJECT_NAME" />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -879,9 +894,13 @@ export function ProjectDetailPage({
               id="detail-proj-desc"
               rows={2}
               value={projDesc}
-              onChange={(e) => setProjDesc(e.target.value)}
+              onChange={(e) => {
+                setProjDesc(e.target.value);
+                if (projError) setProjError('');
+              }}
               className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+            <CharLimitHint value={projDesc} limitKey="PROJECT_DESCRIPTION" />
           </div>
 
           {projError && (

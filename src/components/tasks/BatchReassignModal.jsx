@@ -10,7 +10,7 @@ import {
   validateHandoverReason,
 } from '../../utils/taskGuards.js';
 import { isActiveTaskStatus } from '../../utils/taskStatus.js';
-import { Button } from '../ui/Primitives.jsx';
+import { Button, CharLimitHint } from '../ui/Primitives.jsx';
 import { Modal } from '../ui/Modal.jsx';
 
 const REASON_PRESETS = [
@@ -222,11 +222,19 @@ export function BatchReassignModal({ open, selectedTasks = [], onClose, onSucces
             }
             className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] placeholder:text-neutral-400 dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
           />
-          {needsContextualNote && !reasonCheck.valid && (
-            <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
-              Catatan serah terima kontekstual minimal 5 karakter wajib diisi (tidak cukup alasan
-              generik saja) karena sebagian tugas sudah berjalan, memiliki progres sub-tugas, atau
-              terhambat. Tombol konfirmasi akan aktif setelah catatan valid.
+          <CharLimitHint value={reason} limitKey="HANDOVER_NOTE" />
+          {!reasonCheck.valid && reasonCheck.error && (reason.trim().length > 2000 || needsContextualNote) && (
+            <p
+              role="alert"
+              className={`mt-1 text-[11px] ${
+                reason.trim().length > 2000
+                  ? 'font-medium text-[#BE123C] dark:text-rose-400'
+                  : 'text-amber-700 dark:text-amber-400'
+              }`}
+            >
+              {reason.trim().length > 2000
+                ? reasonCheck.error
+                : 'Catatan serah terima kontekstual minimal 5 karakter wajib diisi (tidak cukup alasan generik saja) karena sebagian tugas sudah berjalan, memiliki progres sub-tugas, atau terhambat. Tombol konfirmasi akan aktif setelah catatan valid.'}
             </p>
           )}
         </div>

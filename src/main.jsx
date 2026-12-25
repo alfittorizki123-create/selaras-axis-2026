@@ -57,7 +57,7 @@ class ErrorBoundary extends Component {
                 onClick={this.handleResetDemo}
                 className="inline-flex items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 py-2.5 text-sm font-semibold text-[#1F1F1F] transition hover:bg-neutral-100 cursor-pointer dark:border-neutral-700 dark:bg-transparent dark:text-[#F4F4F0] dark:hover:bg-neutral-800"
               >
-                Reset Data Demo
+                Kembalikan Data Contoh
               </button>
             </div>
           </div>

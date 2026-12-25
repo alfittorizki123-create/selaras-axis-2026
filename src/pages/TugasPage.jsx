@@ -18,6 +18,7 @@ import {
 import { useUnsavedDraft, useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
 import { playSfx } from '../utils/soundFx.js';
+import { validateMaxLength } from '../utils/inputLimits.js';
 import { spawnCompletionBurst } from '../utils/particleBurst.js';
 import { getProjectProgress, STATUS_META, STATUS_ORDER } from '../utils/summary.js';
 import {
@@ -31,6 +32,7 @@ import {
   BlockedBadge,
   Button,
   Card,
+  CharLimitHint,
   EmptyState,
   Kbd,
   OverdueBadge,
@@ -608,6 +610,11 @@ export function TugasPage({
     const cleanTitle = quickTitle.trim();
     if (cleanTitle.length < 3) {
       setQuickError('Judul tugas cepat minimal 3 karakter.');
+      return;
+    }
+    const titleMax = validateMaxLength(cleanTitle, 'TASK_TITLE');
+    if (!titleMax.ok) {
+      setQuickError(titleMax.error);
       return;
     }
     if (projects.length === 0) return;
@@ -1477,6 +1484,7 @@ export function TugasPage({
                       >
                         Default ditugaskan ke Anda.
                       </p>
+                      <CharLimitHint value={quickTitle} limitKey="TASK_TITLE" className="px-1" />
                       {quickError && (
                         <p role="alert" className="px-1 text-[11px] font-medium text-[#BE123C] dark:text-rose-400">
                           {quickError}

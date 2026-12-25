@@ -11,8 +11,26 @@ import {
   User,
 } from 'lucide-react';
 import { getInitials } from '../../utils/format.js';
+import { getCharCounterMeta } from '../../utils/inputLimits.js';
 import { playSfx } from '../../utils/soundFx.js';
 import { getTaskStatusLabel, TASK_STATUS } from '../../utils/taskStatus.js';
+
+export function CharLimitHint({ value, limitKey, className = '' }) {
+  const meta = getCharCounterMeta(value, limitKey);
+  if (!meta.show) return null;
+  return (
+    <p
+      aria-live="polite"
+      className={`mt-1 text-right text-[11px] tabular-nums ${
+        meta.exceeded
+          ? 'font-medium text-[#BE123C] dark:text-rose-400'
+          : 'text-neutral-500 dark:text-neutral-400'
+      } ${className}`}
+    >
+      {meta.exceeded ? `Melebihi batas · ${meta.text}` : meta.text}
+    </p>
+  );
+}
 
 const BUTTON_VARIANTS = {
   primary:

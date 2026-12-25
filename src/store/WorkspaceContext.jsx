@@ -19,6 +19,7 @@ import {
   validateAttachmentFile,
 } from '../utils/attachments.js';
 import { generateId } from '../utils/format.js';
+import { validateMaxLength } from '../utils/inputLimits.js';
 import { serializeWorkspaceBackup } from '../utils/workspaceBackup.js';
 import { eventBus } from '../core/eventBus.js';
 import {
@@ -734,9 +735,17 @@ export function WorkspaceProvider({ children }) {
   const createProject = useCallback(
     ({ name, categoryTag, description, deadline }) => {
       if (!isLead) return requireLead('membuat proyek baru');
+      const cleanName = String(name || '').trim();
+      if (cleanName.length < 3) {
+        return { ok: false, error: 'Nama proyek wajib diisi minimal 3 karakter.' };
+      }
+      const nameMax = validateMaxLength(cleanName, 'PROJECT_NAME');
+      if (!nameMax.ok) return { ok: false, error: nameMax.error };
+      const descMax = validateMaxLength(description || '', 'PROJECT_DESCRIPTION');
+      if (!descMax.ok) return { ok: false, error: descMax.error };
       const project = {
         id: generateId('p'),
-        name: name.trim(),
+        name: cleanName,
         categoryTag: (categoryTag || 'Umum').trim(),
         description: (description || '').trim(),
         deadline,
@@ -759,6 +768,16 @@ export function WorkspaceProvider({ children }) {
       if (!isLead) return requireLead('mengubah proyek');
       const proj = state.projects.find((p) => p.id === projectId);
       if (!proj) return { ok: false };
+      const cleanName = String(name || '').trim();
+      if (cleanName.length < 3) {
+        return { ok: false, error: 'Nama proyek wajib diisi minimal 3 karakter.' };
+      }
+      const nameMax = validateMaxLength(cleanName, 'PROJECT_NAME', { existingValue: proj.name });
+      if (!nameMax.ok) return { ok: false, error: nameMax.error };
+      const descMax = validateMaxLength(description || '', 'PROJECT_DESCRIPTION', {
+        existingValue: proj.description,
+      });
+      if (!descMax.ok) return { ok: false, error: descMax.error };
       const deadlineCheck = validateProjectDeadlineChange(projectId, deadline, state.tasks);
       if (!deadlineCheck.valid) {
         notify(deadlineCheck.error, 'warning');
@@ -840,9 +859,22 @@ export function WorkspaceProvider({ children }) {
         }
       }
 
+      const cleanName = String(name || '').trim();
+      const cleanTitle = String(title || '').trim();
+      if (cleanName.length < 2) {
+        return { ok: false, error: 'Nama anggota wajib diisi minimal 2 karakter.' };
+      }
+      const nameMax = validateMaxLength(cleanName, 'MEMBER_NAME', { existingValue: target.name });
+      if (!nameMax.ok) return { ok: false, error: nameMax.error };
+      if (cleanTitle.length < 2) {
+        return { ok: false, error: 'Jabatan / divisi wajib diisi minimal 2 karakter.' };
+      }
+      const titleMax = validateMaxLength(cleanTitle, 'MEMBER_TITLE', { existingValue: target.title });
+      if (!titleMax.ok) return { ok: false, error: titleMax.error };
+
       const updates = {
-        name: name.trim(),
-        title: title.trim(),
+        name: cleanName,
+        title: cleanTitle,
         email: cleanEmail,
         role: nextRole,
       };
@@ -921,6 +953,18 @@ export function WorkspaceProvider({ children }) {
   const inviteMember = useCallback(
     ({ name, title, email, role = 'member' }) => {
       if (!isLead) return requireLead('mengundang anggota baru');
+      const cleanName = String(name || '').trim();
+      const cleanTitle = String(title || '').trim();
+      if (cleanName.length < 2) {
+        return { ok: false, error: 'Nama anggota wajib diisi minimal 2 karakter.' };
+      }
+      const nameMax = validateMaxLength(cleanName, 'MEMBER_NAME');
+      if (!nameMax.ok) return { ok: false, error: nameMax.error };
+      if (cleanTitle.length < 2) {
+        return { ok: false, error: 'Jabatan / divisi wajib diisi minimal 2 karakter.' };
+      }
+      const titleMax = validateMaxLength(cleanTitle, 'MEMBER_TITLE');
+      if (!titleMax.ok) return { ok: false, error: titleMax.error };
       const cleanEmail = email.trim().toLowerCase();
       const emailTakenByMember = state.members.some(
         (m) => (m.email || '').trim().toLowerCase() === cleanEmail
@@ -1034,6 +1078,14 @@ export function WorkspaceProvider({ children }) {
       if (!cleanTitle) {
         return { ok: false, error: 'Judul tugas tidak boleh kosong.' };
       }
+      const titleMax = validateMaxLength(cleanTitle, 'TASK_TITLE');
+      if (!titleMax.ok) {
+        return { ok: false, error: titleMax.error };
+      }
+      const descMax = validateMaxLength(description || '', 'TASK_DESCRIPTION');
+      if (!descMax.ok) {
+        return { ok: false, error: descMax.error };
+      }
       const targetProject = state.projects.find((p) => p.id === projectId);
       if (!targetProject) {
         return { ok: false, error: 'Proyek tidak ditemukan.' };
@@ -1091,6 +1143,16 @@ export function WorkspaceProvider({ children }) {
       const cleanTitle = (title || '').trim();
       if (!cleanTitle) {
         return { ok: false, error: 'Judul tugas tidak boleh kosong.' };
+      }
+      const titleMax = validateMaxLength(cleanTitle, 'TASK_TITLE', { existingValue: task.title });
+      if (!titleMax.ok) {
+        return { ok: false, error: titleMax.error };
+      }
+      const descMax = validateMaxLength(description || '', 'TASK_DESCRIPTION', {
+        existingValue: task.description,
+      });
+      if (!descMax.ok) {
+        return { ok: false, error: descMax.error };
       }
       const targetProject = state.projects.find((p) => p.id === projectId);
       if (!targetProject) {
@@ -1506,6 +1568,10 @@ export function WorkspaceProvider({ children }) {
       if (cleaned.length < 2) {
         return { ok: false, error: 'Komentar minimal 2 karakter.' };
       }
+      const maxCheck = validateMaxLength(cleaned, 'COMMENT_TEXT');
+      if (!maxCheck.ok) {
+        return { ok: false, error: maxCheck.error };
+      }
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false };
 
@@ -1544,6 +1610,10 @@ export function WorkspaceProvider({ children }) {
       const cleaned = text.trim();
       if (cleaned.length < 2) {
         return { ok: false, error: 'Langkah sub-tugas minimal 2 karakter.' };
+      }
+      const maxCheck = validateMaxLength(cleaned, 'SUBTASK_TEXT');
+      if (!maxCheck.ok) {
+        return { ok: false, error: maxCheck.error };
       }
       const task = state.tasks.find((t) => t.id === taskId);
       if (!task) return { ok: false };

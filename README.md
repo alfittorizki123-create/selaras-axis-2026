@@ -2,6 +2,8 @@
 
 > **AXIS 2026** | *Application eXcellence in Information Systems* — Frontend Development Competition (**GALAKSI 2026**)
 
+[Coba Website SELARAS](https://selaras-axis-2026.vercel.app/)
+
 | Informasi | Keterangan |
 | :--- | :--- |
 | **Nama Aplikasi** | **SELARAS** |
@@ -10,6 +12,7 @@
 | **Nama Tim** | **Lupa Commit** |
 | **Perguruan Tinggi** | **Universitas Islam Negeri Sultan Syarif Kasim Riau** |
 | **Program Studi** | **Sistem Informasi** |
+| **Website Live Deployment** | [https://selaras-axis-2026.vercel.app/](https://selaras-axis-2026.vercel.app/) |
 | **Arsitektur** | Frontend-only SPA (React 19 + Vite 8 + Tailwind CSS v4) |
 | **Status Proyek** | Siap dievaluasi |
 
@@ -195,7 +198,7 @@ SELARAS menerapkan validasi peran pada lapisan antarmuka (UI) sekaligus lapisan 
 ### Arsitektur Aplikasi
 - **State Management Terpusat:** `WorkspaceContext.jsx` mengelola seluruh state domain, business guards, migrasi skema (`schemaVersion: 3`), persistensi lokal, serta sinkronisasi antar-tab melalui event `storage`.
 - **Routing Berbasis Hash:** Navigasi klien ringan (`#/ringkasan`, `#/proyek`, `#/proyek/:projectId`, `#/tugas`, `#/kalender`, `#/tim`, `#/aktivitas`, `#/panduan`) yang kompatibel dengan static hosting tanpa konfigurasi server rewrite, dilengkapi transisi halaman berbasis View Transitions API dengan fallback aman.
-- **Code Splitting:** Halaman dan modal besar dimuat secara *lazy-loaded* sehingga ukuran entry bundle tetap efisien (`index.js` ~226 kB / gzip ~60 kB, 0 build warning).
+- **Code Splitting:** Halaman dan modal besar dimuat secara *lazy-loaded* sehingga ukuran entry bundle tetap efisien (`index.js` ~229 kB / gzip ~60 kB, 0 build warning).
 - **Micro-Kernel + Plugin:** Modul `src/core/eventBus.js`, `src/core/pluginRegistry.js`, dan `<PluginSlot />` memisahkan ekstensi `process-tree` dan `notification` dari komponen inti.
 
 ---
@@ -205,12 +208,14 @@ SELARAS menerapkan validasi peran pada lapisan antarmuka (UI) sekaligus lapisan 
 ```text
 .
 ├── .gitignore
+├── LICENSE
 ├── README.md
 ├── index.html
 ├── package.json
 ├── package-lock.json
 ├── vite.config.js
 ├── public/
+│   ├── THIRD_PARTY_NOTICES.txt
 │   ├── favicon.png
 │   └── favicon.svg
 ├── src/
@@ -227,11 +232,11 @@ SELARAS menerapkan validasi peran pada lapisan antarmuka (UI) sekaligus lapisan 
 │   ├── pages/           # AktivitasLaporanPage, AnggotaTimPage, KalenderPage, PanduanPage, ProjectDetailPage, ProyekListPage, RingkasanPage, TugasPage
 │   ├── plugins/         # index.js, notification/, process-tree/
 │   ├── store/           # WorkspaceContext.jsx
-│   └── utils/           # attachments, format, notifications, particleBurst, scrollLock, soundFx, summary, taskGuards, taskStatus, viewTransitions, workspaceBackup, xlsxExport
+│   └── utils/           # attachments, format, inputLimits, notifications, particleBurst, scrollLock, soundFx, summary, taskGuards, taskStatus, viewTransitions, workspaceBackup, xlsxExport
 └── tests/
     ├── core/            # 7 file regression & flow test
     ├── plugins/         # 2 file plugin test
-    └── utils/           # 2 file utility test
+    └── utils/           # 3 file utility test
 ```
 
 ---
@@ -299,7 +304,7 @@ SELARAS dilengkapi suite pengujian unit dan regresi menggunakan **Vitest**:
 npm test
 ```
 
-Suite pengujian mencakup **11 file uji (81 test case)** yang memverifikasi:
+Suite pengujian mencakup **12 file uji (89 test case)** yang memverifikasi:
 - `tests/core/pluginSystem.test.js` — kontrak `EventBus` dan `PluginRegistry`.
 - `tests/core/rolePermissions.test.js` — pembatasan hak akses Lead vs Anggota dan notifikasi personal.
 - `tests/core/batch1Flow.test.js` — konsistensi status tugas, transisi, dan alur kerja.
@@ -308,7 +313,7 @@ Suite pengujian mencakup **11 file uji (81 test case)** yang memverifikasi:
 - `tests/core/handoverContribution.test.js` — pengalihan tugas, blokir alih tugas selesai, kontribusi sub-tugas, dan aksesibilitas form.
 - `tests/core/issue1Regression.test.js` — regresi fungsional lintas fitur.
 - `tests/plugins/processTreePlugin.test.js` & `tests/plugins/notificationPlugin.test.js` — logika plugin aktif.
-- `tests/utils/taskGuards.test.js` & `tests/utils/workspaceBackup.test.js` — deteksi siklus dependensi, guard blocker, serta validasi cadangan data.
+- `tests/utils/taskGuards.test.js`, `tests/utils/workspaceBackup.test.js`, & `tests/utils/inputLimits.test.js` — deteksi siklus dependensi, guard blocker, validasi cadangan data, batas karakter input (Unicode/emoji), serta perlindungan data lama.
 
 ---
 
@@ -369,7 +374,7 @@ Sesuai arsitektur frontend-only tanpa server backend:
 
 ## 20. Tautan Karya
 
-- **Website Live Deployment:** Segera tersedia
+- **Website Live Deployment:** https://selaras-axis-2026.vercel.app/
 - **Repository Source Code:** https://github.com/alfittorizki123-create/selaras-axis-2026
 - **Video Demonstrasi (maks. 3 menit):** Segera tersedia
 - **Dokumen Ringkasan Karya (PDF 3–5 halaman):** Segera tersedia
@@ -378,15 +383,16 @@ Sesuai arsitektur frontend-only tanpa server backend:
 
 ## 21. Lisensi dan Atribusi
 
-- **Lisensi Proyek:** MIT License (sesuai `package.json`).
+- **Lisensi Proyek:** [MIT License](./LICENSE) (sesuai `package.json`).
+- **Pemberitahuan Lisensi Pihak Ketiga (termasuk dalam build produksi):** [THIRD_PARTY_NOTICES.txt](./public/THIRD_PARTY_NOTICES.txt) (juga tersedia pada `/THIRD_PARTY_NOTICES.txt` di hasil build).
 - **Pustaka & Aset Sumber Terbuka:**
-  - **React** & **React DOM** (Meta Platforms, Inc.) — MIT License
-  - **Vite** & **@vitejs/plugin-react** — MIT License
-  - **Tailwind CSS** & **@tailwindcss/vite** — MIT License
-  - **Lucide React** — ISC License
-  - **Vitest** — MIT License
-  - **DM Sans**, **DM Mono**, & **Instrument Serif** (Google Fonts) — SIL Open Font License 1.1
-  - **Logo & Ikon SELARAS** (`public/favicon.svg`, `public/favicon.png`, dan logo SVG inline) merupakan aset orisinal untuk proyek ini.
+  - **React** (`19.3.1`), **React DOM** (`19.3.1`), & **Scheduler** (`0.28.0`) (Meta Platforms, Inc.) — MIT License
+  - **Lucide React** (`1.87.0`) — ISC License (serta MIT License — Cole Bemis untuk ikon turunan proyek Feather)
+  - **Tailwind CSS** (`4.3.5`) & **@tailwindcss/vite** (`4.3.5`) — MIT License
+  - **Vite** (`8.4.1`) & **@vitejs/plugin-react** (`6.3.1`) — MIT License *(alat build/pengembangan)*
+  - **Vitest** (`5.1.2`) — MIT License *(alat pengujian)*
+  - **DM Sans**, **DM Mono**, & **Instrument Serif** (Google Fonts CDN) — SIL Open Font License 1.1
+  - **Logo & Ikon SELARAS** (`public/favicon.svg`, `public/favicon.png` yang dirender dari `public/favicon.svg`, serta logo SVG inline) merupakan aset orisinal untuk proyek ini.
 
 ---
 

@@ -10,10 +10,12 @@ import {
 } from 'lucide-react';
 import { useUnsavedDraft, useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, isOverdue, offsetDate } from '../utils/format.js';
+import { validateMaxLength } from '../utils/inputLimits.js';
 import { getProjectDeletionSummary, getProjectProgress } from '../utils/summary.js';
 import {
   Button,
   Card,
+  CharLimitHint,
   EmptyState,
   ProgressBar,
   ProjectDot,
@@ -123,6 +125,20 @@ export function ProyekListPage({
     e.preventDefault();
     if (projName.trim().length < 3) {
       setProjError('Nama proyek wajib diisi minimal 3 karakter.');
+      return;
+    }
+    const nameMax = validateMaxLength(projName, 'PROJECT_NAME', {
+      existingValue: editingProject?.name,
+    });
+    if (!nameMax.ok) {
+      setProjError(nameMax.error);
+      return;
+    }
+    const descMax = validateMaxLength(projDesc, 'PROJECT_DESCRIPTION', {
+      existingValue: editingProject?.description,
+    });
+    if (!descMax.ok) {
+      setProjError(descMax.error);
       return;
     }
     if (!projDeadline) {
@@ -429,6 +445,7 @@ export function ProyekListPage({
               placeholder="Contoh: Kampanye Peluncuran Aplikasi"
               className="mt-1.5 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+            <CharLimitHint value={projName} limitKey="PROJECT_NAME" />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -482,10 +499,14 @@ export function ProyekListPage({
               id="v2-proj-desc"
               rows={2}
               value={projDesc}
-              onChange={(e) => setProjDesc(e.target.value)}
+              onChange={(e) => {
+                setProjDesc(e.target.value);
+                if (projError) setProjError('');
+              }}
               placeholder="Tujuan utama proyek..."
               className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-[#1F1F1F] dark:border-neutral-700 dark:bg-[#141413] dark:text-[#F4F4F0]"
             />
+            <CharLimitHint value={projDesc} limitKey="PROJECT_DESCRIPTION" />
           </div>
 
           {projError && (
