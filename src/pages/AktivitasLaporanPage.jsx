@@ -1,22 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Check,
   Clock,
   Copy,
   Download,
-  FileJson,
   FileText,
   RotateCcw,
   Search,
-  Upload,
 } from 'lucide-react';
 import { useWorkspace } from '../store/WorkspaceContext.jsx';
 import { formatDateID, formatDateTimeID, isDueSoon, isOverdue, offsetDate } from '../utils/format.js';
 import { buildTeamSummary, getProjectProgress } from '../utils/summary.js';
 import { getUnmetDependencies } from '../utils/taskGuards.js';
-import { parseAndValidateWorkspaceBackup } from '../utils/workspaceBackup.js';
-import { ConfirmDialog } from '../components/ui/Modal.jsx';
 import {
   Avatar,
   BlockedBadge,
@@ -33,27 +29,19 @@ import {
   WaitingPrerequisiteBadge,
 } from '../components/ui/Primitives.jsx';
 
-const MAX_BACKUP_FILE_BYTES = 2 * 1024 * 1024;
-
 export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0 }) {
   const {
     projects,
     members,
     tasks,
     activities,
-    isLead,
     openTaskDetail,
-    exportWorkspaceData,
-    importWorkspaceData,
     notify,
   } = useWorkspace();
-
-  const jsonInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState(initialTab || 'laporan'); // 'laporan' | 'linimasa'
   const [reportScope, setReportScope] = useState('all');
   const [copied, setCopied] = useState(false);
-  const [pendingImport, setPendingImport] = useState(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [projectFilter, setProjectFilter] = useState('all');
@@ -64,12 +52,6 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
       setActiveTab(initialTab);
     }
   }, [initialTab, tabRequestKey]);
-
-  useEffect(() => {
-    if (!isLead) {
-      setPendingImport(null);
-    }
-  }, [isLead]);
 
   const validReportScope =
     reportScope === 'all' || projects.some((p) => p.id === reportScope) ? reportScope : 'all';
@@ -104,19 +86,6 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
   }, [projects]);
 
   const taskIdSet = useMemo(() => new Set(tasks.map((t) => t.id)), [tasks]);
-
-  const localFileAttachmentCount = useMemo(
-    () =>
-      tasks.reduce(
-        (sum, t) =>
-          sum +
-          (Array.isArray(t.attachments)
-            ? t.attachments.filter((a) => a && a.kind === 'file').length
-            : 0),
-        0
-      ),
-    [tasks]
-  );
 
   const scopedTasks = useMemo(
     () =>
@@ -316,17 +285,16 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
         >
         <Card className="p-5 sm:p-6">
           <div className="flex flex-col gap-4">
-            <div className="w-full max-w-2xl">
-              <h2 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
-                Ringkasan Progres Tim
-              </h2>
-              <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
-                Pilih proyek lalu salin ringkasan ke grup rapat atau unduh laporan bertabel sebagai file Excel (.xlsx).
-              </p>
-            </div>
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="w-full max-w-2xl">
+                <h2 className="text-base font-semibold text-[#1F1F1F] dark:text-[#F6F7ED]">
+                  Ringkasan Progres Tim
+                </h2>
+                <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">
+                  Pilih proyek lalu salin ringkasan ke grup rapat atau unduh laporan bertabel sebagai file Excel (.xlsx).
+                </p>
+              </div>
 
-            <div className="flex flex-col gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
-              {/* Kelompok 1: Tindakan Laporan (Lead & Anggota) */}
               <div
                 aria-label="Tindakan laporan progres"
                 className="flex flex-wrap items-center gap-2 sm:flex-nowrap"
@@ -374,88 +342,6 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
                   <span>Unduh Excel (.xlsx)</span>
                 </Button>
               </div>
-
-              {/* Kelompok 2: Pengelolaan Data Workspace (Khusus Lead) */}
-              {isLead && (
-                <div
-                  aria-label="Pengelolaan data ruang kerja khusus Lead"
-                  className="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200/80 bg-[#F4F4F4]/70 px-3 py-2 sm:w-fit sm:flex-nowrap dark:border-neutral-800 dark:bg-[#141413]"
-                >
-                  <span className="w-full shrink-0 whitespace-nowrap text-[11px] font-semibold uppercase tracking-wide text-neutral-600 sm:w-auto dark:text-neutral-400">
-                    Data Workspace (Lead)
-                  </span>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      const res = exportWorkspaceData();
-                      if (!res?.ok) return;
-                      const blob = new Blob([res.json], { type: 'application/json;charset=utf-8' });
-                      const url = URL.createObjectURL(blob);
-                      const link = document.createElement('a');
-                      link.href = url;
-                      link.download = `selaras-backup-${offsetDate(0)}.json`;
-                      document.body.appendChild(link);
-                      link.click();
-                      link.remove();
-                      setTimeout(() => URL.revokeObjectURL(url), 1000);
-                      notify(
-                        localFileAttachmentCount > 0
-                          ? `Backup JSON diekspor. Catatan: ${localFileAttachmentCount} file lampiran lokal di browser tidak ikut tersimpan di file JSON.`
-                          : 'Backup JSON workspace berhasil diekspor.',
-                        'success'
-                      );
-                    }}
-                    className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
-                  >
-                    <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Ekspor JSON</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => jsonInputRef.current?.click()}
-                    className="flex-1 shrink-0 whitespace-nowrap sm:flex-none"
-                  >
-                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Impor JSON</span>
-                  </Button>
-                  <input
-                    id="v2-backup-json-input"
-                    name="workspaceBackupFile"
-                    ref={jsonInputRef}
-                    type="file"
-                    accept=".json,application/json"
-                    className="hidden"
-                    aria-label="Pilih file backup JSON SELARAS"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      if (file.size > MAX_BACKUP_FILE_BYTES) {
-                        notify('Ukuran file backup melebihi batas maksimal 2 MB.', 'warning');
-                        return;
-                      }
-                      try {
-                        const text = await file.text();
-                        const parsed = parseAndValidateWorkspaceBackup(text);
-                        if (!parsed.valid) {
-                          notify(parsed.error || 'File backup tidak valid.', 'warning');
-                          return;
-                        }
-                        setPendingImport({
-                          fileName: file.name,
-                          data: parsed.data,
-                        });
-                      } catch {
-                        notify('Gagal membaca file backup JSON.', 'warning');
-                      }
-                    }}
-                  />
-                </div>
-              )}
             </div>
           </div>
 
@@ -862,57 +748,6 @@ export function AktivitasLaporanPage({ initialTab = 'laporan', tabRequestKey = 0
         </Card>
         </div>
       )}
-      {(() => {
-        const importedFileMetaCount = pendingImport?.data
-          ? pendingImport.data.tasks.reduce(
-              (sum, t) =>
-                sum +
-                (Array.isArray(t.attachments)
-                  ? t.attachments.filter((a) => a && a.kind === 'file').length
-                  : 0),
-              0
-            )
-          : 0;
-        return (
-          <ConfirmDialog
-            open={Boolean(pendingImport)}
-            onClose={() => setPendingImport(null)}
-            onConfirm={() => {
-              if (pendingImport?.data) {
-                importWorkspaceData(pendingImport.data);
-              }
-              setPendingImport(null);
-            }}
-            title="Konfirmasi Impor Backup JSON"
-            message={
-              pendingImport?.data
-                ? `File "${pendingImport.fileName}" berisi ${pendingImport.data.projects.length} proyek, ${pendingImport.data.tasks.length} tugas, dan ${pendingImport.data.members.length} anggota. Melanjutkan impor akan menggantikan seluruh data workspace saat ini.`
-                : ''
-            }
-            confirmLabel="Ya, Ganti Data Workspace"
-            confirmVariant="danger"
-          >
-            {pendingImport?.data && (
-              <div className="rounded-xl border border-amber-200/90 bg-amber-50/80 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-                <p className="font-semibold">Perhatian Lampiran File Lokal (IndexedDB):</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
-                  <li>
-                    {localFileAttachmentCount > 0
-                      ? `${localFileAttachmentCount} file lampiran lokal di browser saat ini akan ikut terhapus setelah pemulihan berhasil.`
-                      : 'Tidak ada file lampiran lokal aktif yang terhapus saat ini.'}
-                  </li>
-                  <li>
-                    File JSON hanya menyimpan metadata &amp; tautan (bukan isi biner file unggahan).
-                    {importedFileMetaCount > 0
-                      ? ` Backup ini mencatat ${importedFileMetaCount} referensi file yang perlu diunggah ulang jika dibutuhkan.`
-                      : ''}
-                  </li>
-                </ul>
-              </div>
-            )}
-          </ConfirmDialog>
-        );
-      })()}
     </div>
   );
 }

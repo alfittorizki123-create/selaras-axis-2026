@@ -248,12 +248,12 @@ export function CommandPalette({
               id: 'action:reset',
               group: 'Aksi Cepat',
               kind: 'action',
-              label: 'Reset Data Demo',
-              subtitle: 'Kembalikan proyek, anggota, dan tugas contoh awal (Khusus Lead)',
+              label: 'Kembalikan Data Contoh',
+              subtitle: 'Hapus data saat ini dan kembalikan proyek, anggota, serta tugas contoh awal (Khusus Lead)',
               Icon: RotateCcw,
               hint: 'Konfirmasi',
-              searchPrimary: 'reset data demo',
-              searchHaystack: 'reset data demo ulang contoh awal'.toLowerCase(),
+              searchPrimary: 'kembalikan data contoh',
+              searchHaystack: 'kembalikan data contoh reset demo ulang awal'.toLowerCase(),
               onTrigger: () => {
                 onRequestReset?.();
               },

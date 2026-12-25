@@ -12,8 +12,8 @@ import {
   ListTodo,
   Menu,
   Moon,
-  RotateCcw,
   Search,
+  Settings,
   Sparkles,
   Sun,
   Users,
@@ -31,6 +31,7 @@ import { ToastContainer } from '../ui/ToastContainer.jsx';
 import { CommandPalette } from './CommandPalette.jsx';
 import { NotificationMenu } from './NotificationMenu.jsx';
 import { ShortcutHelpModal } from './ShortcutHelpModal.jsx';
+import { WorkspaceSettingsModal } from './WorkspaceSettingsModal.jsx';
 import { TaskFormModal } from '../tasks/TaskFormModal.jsx';
 
 function isEditableTarget(target) {
@@ -110,6 +111,7 @@ export function AppShell({
   }, []);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [workspaceSettingsOpen, setWorkspaceSettingsOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -123,6 +125,7 @@ export function AppShell({
   useEffect(() => {
     setQuickCreateTaskOpen(false);
     if (!isLead) {
+      setWorkspaceSettingsOpen(false);
       setResetConfirmOpen(false);
     }
   }, [activeUser?.id, isLead]);
@@ -639,31 +642,6 @@ export function AppShell({
               </span>
             )}
           </button>
-
-          {isLead && (
-            <button
-              type="button"
-              onClick={() => {
-                setMobileDrawerOpen(false);
-                setResetConfirmOpen(true);
-              }}
-              aria-label="Reset Data Demo"
-              className={`group relative flex min-h-10 lg:min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-neutral-200/90 bg-white py-1.5 text-xs font-medium text-neutral-600 transition hover:bg-[#F4F4F4] hover:text-[#1F1F1F] dark:border-neutral-800 dark:bg-[#191918] dark:text-neutral-300 dark:hover:bg-[#242422] dark:hover:text-[#F6F7ED] cursor-pointer ${
-                desktopSidebarOpen ? 'px-3' : 'px-3 lg:mx-auto lg:w-11 lg:px-0'
-              }`}
-            >
-              <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className={desktopSidebarOpen ? '' : 'lg:hidden'}>Reset Data Demo</span>
-              {!desktopSidebarOpen && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none invisible absolute left-[calc(100%+12px)] z-50 hidden -translate-x-1 whitespace-nowrap rounded-lg border border-neutral-800 bg-[#1F1F1F] px-2.5 py-1.5 text-xs font-medium text-[#F6F7ED] opacity-0 shadow-lg transition-[opacity,transform] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 lg:inline-flex dark:border-neutral-700 dark:bg-[#F6F7ED] dark:text-[#1F1F1F]"
-                >
-                  Reset Data Demo
-                </span>
-              )}
-            </button>
-          )}
         </div>
       </aside>
 
@@ -764,17 +742,22 @@ export function AppShell({
 
                 {userMenuOpen && (
                   <div
-                    ref={userMenuListRef}
-                    role="listbox"
                     data-overlay-open="true"
-                    aria-label="Pilih pengguna aktif"
-                    onKeyDown={handleUserMenuKeyDown}
                     className="popover-enter fixed inset-x-3 top-[70px] rounded-2xl border border-neutral-200 bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-72 dark:border-neutral-800 dark:bg-[#191918]"
                   >
-                    <p className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400">
+                    <p
+                      id="v2-user-switcher-label"
+                      className="px-2.5 py-1.5 text-[11px] font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-400"
+                    >
                       Pilih Pengguna Aktif
                     </p>
-                    <div className="mt-1 space-y-1 max-h-72 overflow-y-auto">
+                    <div
+                      ref={userMenuListRef}
+                      role="listbox"
+                      aria-labelledby="v2-user-switcher-label"
+                      onKeyDown={handleUserMenuKeyDown}
+                      className="mt-1 space-y-1 max-h-72 overflow-y-auto"
+                    >
                       {members.map((member) => {
                         const selected = member.id === activeUser?.id;
                         const stat = getMemberTaskStats(member.id, tasks);
@@ -816,6 +799,24 @@ export function AppShell({
                         );
                       })}
                     </div>
+
+                    {isLead && (
+                      <div className="mt-2 border-t border-neutral-200/80 pt-2 dark:border-neutral-800">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playSfx('tick');
+                            setUserMenuOpen(false);
+                            setWorkspaceSettingsOpen(true);
+                          }}
+                          className="flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-[#1F1F1F] transition hover:bg-[#F4F4F4] dark:text-[#F6F7ED] dark:hover:bg-[#242422] cursor-pointer"
+                        >
+                          <Settings className="h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
+                          <span>Pengaturan Ruang Kerja</span>
+                        </button>
+                      </div>
+                    )}
+
                     <p className="mt-2 border-t border-neutral-200/80 px-2.5 pt-2 text-[10.5px] leading-snug text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
                       Mode simulasi lokal: ganti akun untuk mencoba peran Lead &amp; Anggota. Data tersimpan lokal di browser ini tanpa sinkronisasi antarperangkat.
                     </p>
@@ -908,13 +909,22 @@ export function AppShell({
         defaultProjectId={selectedProjectId !== 'all' ? selectedProjectId : null}
       />
 
+      <WorkspaceSettingsModal
+        open={workspaceSettingsOpen}
+        onClose={() => setWorkspaceSettingsOpen(false)}
+        onRequestReset={() => {
+          setWorkspaceSettingsOpen(false);
+          setResetConfirmOpen(true);
+        }}
+      />
+
       <ConfirmDialog
         open={resetConfirmOpen}
         onClose={() => setResetConfirmOpen(false)}
         onConfirm={resetDemoData}
-        title="Reset Data Demo?"
+        title="Kembalikan Data Contoh?"
         message="Seluruh proyek, tugas, komentar, lampiran file lokal di browser, dan linimasa akan dihapus permanen lalu dikembalikan ke data contoh awal (khusus Lead)."
-        confirmLabel="Ya, Reset Data"
+        confirmLabel="Ya, Kembalikan Data"
         holdToConfirm
       />
 

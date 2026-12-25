@@ -110,18 +110,17 @@ const DETAILED_GUIDES = [
   {
     step: '06',
     pageId: 'aktivitas',
-    title: 'Laporan Excel, Salin Ringkasan, Backup JSON & Linimasa',
+    title: 'Laporan Excel, Salin Ringkasan & Linimasa Aktivitas',
     menuLabel: 'Menu Aktivitas & Laporan',
     ctaLabel: 'Buka Laporan',
     Icon: Activity,
     summary:
-      'Unduh laporan Excel (.xlsx), salin ringkasan rapat, cadangkan/pulihkan data ruang kerja (JSON khusus Lead), dan telusuri linimasa aktivitas.',
+      'Unduh laporan Excel (.xlsx), salin ringkasan rapat, dan telusuri linimasa aktivitas tim secara menyeluruh.',
     steps: [
       'Pada tab "Laporan Progres", pilih cakupan "Semua Proyek" atau 1 proyek tertentu untuk melihat ringkasan progres, status proyek, hambatan, dan tabel rincian tugas.',
       'Baik Lead maupun Anggota dapat mengklik "Salin Ringkasan" untuk menyalin laporan teks siap kirim ke WhatsApp/email, serta "Unduh Excel (.xlsx)" berisi 3 lembar rapi (Ringkasan, Rincian Tugas, Beban Kerja).',
-      'Khusus Lead: gunakan "Ekspor JSON" untuk mencadangkan struktur ruang kerja dan "Impor JSON" untuk memulihkannya. Sebelum menimpa data, aplikasi memberi peringatan jika terdapat lampiran file lokal.',
-      'Catatan lampiran pada backup JSON: metadata lampiran tersimpan di JSON, sedangkan isi biner file unggahan berada di IndexedDB browser lokal sehingga tidak ikut terbawa ke perangkat lain.',
       'Buka tab "Linimasa Aktivitas" untuk menyaring seluruh jejak perubahan tim berdasarkan kata kunci, proyek, atau anggota.',
+      'Untuk mencadangkan atau memulihkan data ruang kerja (khusus Lead), buka menu profil di kanan atas lalu pilih "Pengaturan Ruang Kerja".',
     ],
   },
 ];
@@ -153,9 +152,9 @@ const HEADER_CONTROLS = [
   },
   {
     Icon: RotateCcw,
-    title: 'Reset Data Demo (Khusus Lead)',
+    title: 'Pengaturan Ruang Kerja: Cadangan Data & Kembalikan Data Contoh (Khusus Lead)',
     detail:
-      'Tersedia khusus Lead di bagian bawah sidebar dan Command Palette. Mengembalikan seluruh proyek, tugas, anggota, dan linimasa ke data contoh awal setelah konfirmasi.',
+      'Tersedia khusus Lead melalui menu profil di kanan atas → "Pengaturan Ruang Kerja" (serta "Kembalikan Data Contoh" di Command Palette). Gunakan "Unduh Cadangan" / "Pulihkan Data" untuk backup lokal, atau "Kembalikan Data Contoh" untuk mereset ruang kerja setelah konfirmasi.',
   },
   {
     Icon: Keyboard,
@@ -181,7 +180,7 @@ const FAQ_ITEMS = [
     id: 'faq-roles',
     question: 'Apa perbedaan hak akses antara Lead dan Anggota?',
     answer:
-      'Lead dapat membuat/mengedit/menghapus proyek dan tugas, mengatur prasyarat, mengalihkan tugas, mengundang/mengelola anggota, melakukan Ekspor/Impor JSON, serta Reset Data Demo. Anggota fokus mengerjakan tugas miliknya (ubah status, sub-tugas, unggah lampiran, lapor hambatan), melihat proyek dan tugas tim, berdiskusi di komentar, serta mengunduh Excel dan menyalin ringkasan.',
+      'Lead dapat membuat/mengedit/menghapus proyek dan tugas, mengatur prasyarat, mengalihkan tugas, mengundang/mengelola anggota, serta mengakses Pengaturan Ruang Kerja (Unduh Cadangan, Pulihkan Data, dan Kembalikan Data Contoh). Anggota fokus mengerjakan tugas miliknya (ubah status, sub-tugas, unggah lampiran, lapor hambatan), melihat proyek dan tugas tim, berdiskusi di komentar, serta mengunduh Excel dan menyalin ringkasan.',
   },
   {
     id: 'faq-status',
@@ -191,9 +190,9 @@ const FAQ_ITEMS = [
   },
   {
     id: 'faq-storage',
-    question: 'Bagaimana cara kerja Mode Demo Lokal, lampiran file, dan Backup JSON?',
+    question: 'Bagaimana cara kerja Mode Demo Lokal, lampiran file, dan Cadangan Data?',
     answer:
-      'SELARAS berjalan sepenuhnya di browser (frontend-only) tanpa server backend. Data proyek dan tugas tersimpan di localStorage, sedangkan file lampiran unggahan (maks 5 MB/file) disimpan di IndexedDB browser perangkat ini dan tidak tersinkronisasi otomatis ke perangkat lain. Lead dapat mencadangkan data struktur melalui Ekspor/Impor JSON (file lampiran lokal perlu disimpan terpisah jika berpindah perangkat).',
+      'SELARAS berjalan sepenuhnya di browser (frontend-only) tanpa server backend. Data proyek dan tugas tersimpan di localStorage, sedangkan file lampiran unggahan (maks 5 MB/file) disimpan di IndexedDB browser perangkat ini dan tidak tersinkronisasi otomatis ke perangkat lain. Lead dapat mencadangkan dan memulihkan data melalui Pengaturan Ruang Kerja → Unduh Cadangan / Pulihkan Data (file lampiran lokal perlu disimpan terpisah jika berpindah perangkat).',
   },
 ];
 
@@ -363,7 +362,7 @@ export function PanduanPage({ onNavigate }) {
                 Kontrol Ruang Kerja (Bar Atas, Sidebar &amp; Pintasan)
               </h2>
               <p className="mt-0.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400">
-                Penjelasan Lonceng Notifikasi, Pilih Pengguna Aktif, Mode Gelap, Sidebar, Reset Data Demo, dan pintasan keyboard.
+                Penjelasan Lonceng Notifikasi, Pilih Pengguna Aktif, Pengaturan Ruang Kerja, Mode Gelap, Sidebar, dan pintasan keyboard.
               </p>
             </div>
           </div>
