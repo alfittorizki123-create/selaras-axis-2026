@@ -2,7 +2,7 @@
 
 > **AXIS 2026** | *Application eXcellence in Information Systems* — Frontend Development Competition (**GALAKSI 2026**)
 
-[Coba Website SELARAS](https://selaras-axis-2026.vercel.app/)
+[Coba Website SELARAS](https://selaras-axis-2026.vercel.app/) | [Video Demonstrasi](https://drive.google.com/file/d/1of-V13KUTCrrI0i1RKQOSWlI39GvV1eS/view?usp=drive_link) | [Dokumen Ringkasan Karya](https://drive.google.com/file/d/1Y-pgyEC5tvJln8u96L8Vus2rSD-RGGSm/view?usp=sharing)
 
 | Informasi | Keterangan |
 | :--- | :--- |
@@ -316,6 +316,15 @@ Suite pengujian mencakup **13 file uji (92 test case)** yang memverifikasi:
 - `tests/plugins/processTreePlugin.test.js` & `tests/plugins/notificationPlugin.test.js` — logika plugin aktif.
 - `tests/utils/taskGuards.test.js`, `tests/utils/workspaceBackup.test.js`, & `tests/utils/inputLimits.test.js` — deteksi siklus dependensi, guard blocker, validasi cadangan data, batas karakter input (Unicode/emoji), serta perlindungan data lama.
 
+### Pengujian Fungsional Manual
+
+| Skenario | Hasil yang Diharapkan | Hasil Aktual | Status |
+| :--- | :--- | :--- | :---: |
+| Buka menu utama | Seluruh 8 rute navigasi tampil utuh termasuk setelah refresh | `Ringkasan`, `Proyek`, `Detail Proyek`, `Tugas`, `Kalender`, `Anggota Tim`, `Aktivitas & Laporan`, dan `Panduan` tampil stabil tanpa error | Lulus |
+| Coba fitur utama | CRUD proyek/tugas, Kanban, prasyarat, Peta Proses, handover, laporan, dan cadangan berjalan konsisten | Seluruh alur Lead & Anggota berfungsi penuh, validasi batas input & fokus form terjaga, perubahan persisten di `localStorage`/`IndexedDB` | Lulus |
+| Navigasi papan ketik | Skip-to-content, pintasan (`Ctrl+K`, `?`), focus trap modal, dan `Escape` berfungsi | Fokus terjaga di dalam modal/drawer, auto-focus & pemulihan fokus berjalan normal | Lulus |
+| Tampilan mobile | Antarmuka responsif di desktop maupun smartphone (`320px`–`1920px`) | Drawer mobile, layout kartu, grafik, dan modal beradaptasi proporsional dengan `0` overflow horizontal pada mode terang maupun gelap | Lulus |
+
 ---
 
 ## 17. Panduan Simulasi untuk Juri
@@ -375,10 +384,12 @@ Sesuai arsitektur frontend-only tanpa server backend:
 
 ## 20. Tautan Karya
 
-- **Website Live Deployment:** https://selaras-axis-2026.vercel.app/
-- **Repository Source Code:** https://github.com/alfittorizki123-create/selaras-axis-2026
-- **Video Demonstrasi (maks. 3 menit):** Segera tersedia
-- **Dokumen Ringkasan Karya (PDF 3–5 halaman):** Segera tersedia
+| Luaran | Tautan |
+| :--- | :--- |
+| **Website Live Deployment** | [https://selaras-axis-2026.vercel.app/](https://selaras-axis-2026.vercel.app/) |
+| **Repository Source Code** | [https://github.com/alfittorizki123-create/selaras-axis-2026](https://github.com/alfittorizki123-create/selaras-axis-2026) |
+| **Video Demonstrasi (maks. 3 menit)** | [https://drive.google.com/file/d/1of-V13KUTCrrI0i1RKQOSWlI39GvV1eS/view?usp=drive_link](https://drive.google.com/file/d/1of-V13KUTCrrI0i1RKQOSWlI39GvV1eS/view?usp=drive_link) |
+| **Dokumen Ringkasan Karya (PDF)** | [https://drive.google.com/file/d/1Y-pgyEC5tvJln8u96L8Vus2rSD-RGGSm/view?usp=sharing](https://drive.google.com/file/d/1Y-pgyEC5tvJln8u96L8Vus2rSD-RGGSm/view?usp=sharing) |
 
 ---
 
