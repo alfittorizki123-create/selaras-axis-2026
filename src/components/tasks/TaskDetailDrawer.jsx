@@ -299,12 +299,13 @@ export function TaskDetailDrawer() {
       return;
     }
     const url = URL.createObjectURL(blob);
-    const popup = window.open(url, '_blank', 'noopener,noreferrer');
-    if (!popup) {
-      triggerBlobDownload(blob, att.name);
-      notify('Pop-up tab baru diblokir browser; PDF langsung diunduh.', 'info');
-    } else {
+    try {
+      window.open(url, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      URL.revokeObjectURL(url);
+      triggerBlobDownload(blob, att.name);
+      notify('Gagal membuka pratinjau tab baru; PDF langsung diunduh.', 'info');
     }
   };
 

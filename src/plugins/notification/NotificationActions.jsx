@@ -24,12 +24,15 @@ export function NotificationActions({ context }) {
 
   const handleWhatsApp = () => {
     const url = buildWhatsAppUrl(message, assignee?.phone || '');
-    const opened = window.open(url, '_blank', 'noopener,noreferrer');
-    if (!opened) {
-      notify('Pop-up WhatsApp diblokir browser. Izinkan pop-up lalu coba lagi.', 'warning');
-      return;
+    try {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      notify(
+        'Membuka WhatsApp dengan ringkasan tugas siap kirim. Jika tab tidak terbuka, gunakan tombol Kirim Email.',
+        'info'
+      );
+    } catch {
+      notify('Gagal membuka tab WhatsApp. Gunakan tombol Kirim Email sebagai alternatif.', 'warning');
     }
-    notify('Membuka WhatsApp dengan ringkasan tugas siap kirim.', 'info');
   };
 
   const handleEmail = () => {

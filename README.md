@@ -198,7 +198,7 @@ SELARAS menerapkan validasi peran pada lapisan antarmuka (UI) sekaligus lapisan 
 ### Arsitektur Aplikasi
 - **State Management Terpusat:** `WorkspaceContext.jsx` mengelola seluruh state domain, business guards, migrasi skema (`schemaVersion: 3`), persistensi lokal, serta sinkronisasi antar-tab melalui event `storage`.
 - **Routing Berbasis Hash:** Navigasi klien ringan (`#/ringkasan`, `#/proyek`, `#/proyek/:projectId`, `#/tugas`, `#/kalender`, `#/tim`, `#/aktivitas`, `#/panduan`) yang kompatibel dengan static hosting tanpa konfigurasi server rewrite, dilengkapi transisi halaman berbasis View Transitions API dengan fallback aman.
-- **Code Splitting:** Halaman dan modal besar dimuat secara *lazy-loaded* sehingga ukuran entry bundle tetap efisien (`index.js` ~229 kB / gzip ~60 kB, 0 build warning).
+- **Code Splitting:** Halaman dan modal besar dimuat secara *lazy-loaded* sehingga ukuran entry bundle tetap efisien (`index.js` ~229 kB / gzip ~61 kB, 0 build warning).
 - **Micro-Kernel + Plugin:** Modul `src/core/eventBus.js`, `src/core/pluginRegistry.js`, dan `<PluginSlot />` memisahkan ekstensi `process-tree` dan `notification` dari komponen inti.
 
 ---
@@ -234,7 +234,7 @@ SELARAS menerapkan validasi peran pada lapisan antarmuka (UI) sekaligus lapisan 
 │   ├── store/           # WorkspaceContext.jsx
 │   └── utils/           # attachments, format, inputLimits, notifications, particleBurst, scrollLock, soundFx, summary, taskGuards, taskStatus, viewTransitions, workspaceBackup, xlsxExport
 └── tests/
-    ├── core/            # 7 file regression & flow test
+    ├── core/            # 8 file regression & flow test
     ├── plugins/         # 2 file plugin test
     └── utils/           # 3 file utility test
 ```
@@ -304,13 +304,14 @@ SELARAS dilengkapi suite pengujian unit dan regresi menggunakan **Vitest**:
 npm test
 ```
 
-Suite pengujian mencakup **12 file uji (89 test case)** yang memverifikasi:
+Suite pengujian mencakup **13 file uji (92 test case)** yang memverifikasi:
 - `tests/core/pluginSystem.test.js` — kontrak `EventBus` dan `PluginRegistry`.
 - `tests/core/rolePermissions.test.js` — pembatasan hak akses Lead vs Anggota dan notifikasi personal.
 - `tests/core/batch1Flow.test.js` — konsistensi status tugas, transisi, dan alur kerja.
 - `tests/core/projectDetail.test.js` — navigasi dan konteks halaman `Detail Proyek`.
 - `tests/core/uxFlow.test.js` — alur navigasi, cakupan tugas, dan preferensi antarmuka.
 - `tests/core/handoverContribution.test.js` — pengalihan tugas, blokir alih tugas selesai, kontribusi sub-tugas, dan aksesibilitas form.
+- `tests/core/p0FixesRegression.test.js` — guard fokus input `TaskFormModal` dan pembukaan tab aman `noopener,noreferrer` untuk WhatsApp & pratinjau PDF.
 - `tests/core/issue1Regression.test.js` — regresi fungsional lintas fitur.
 - `tests/plugins/processTreePlugin.test.js` & `tests/plugins/notificationPlugin.test.js` — logika plugin aktif.
 - `tests/utils/taskGuards.test.js`, `tests/utils/workspaceBackup.test.js`, & `tests/utils/inputLimits.test.js` — deteksi siklus dependensi, guard blocker, validasi cadangan data, batas karakter input (Unicode/emoji), serta perlindungan data lama.
