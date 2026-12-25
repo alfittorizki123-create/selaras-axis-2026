@@ -1,79 +1,287 @@
 # SELARAS — Platform Kolaborasi Proyek, Manajemen Beban Kerja, dan Ringkasan Aktivitas Tim
 
-> AXIS 2026 | Frontend Development Competition | GALAKSI 2026
+> **AXIS 2026** | *Application eXcellence in Information Systems* — Frontend Development Competition (**GALAKSI 2026**)
 
-**Kategori:** C. Collaborative Digital Enterprise Platform
+| Informasi | Keterangan |
+| :--- | :--- |
+| **Nama Aplikasi** | **SELARAS** |
+| **Kompetisi** | **AXIS 2026 — Frontend Development Competition** |
+| **Kategori Studi Kasus** | **Kategori C — Collaborative Digital Enterprise Platform** |
+| **Nama Tim** | **Lupa Commit** |
+| **Perguruan Tinggi** | **Universitas Islam Negeri Sultan Syarif Kasim Riau** |
+| **Program Studi** | **Sistem Informasi** |
+| **Arsitektur** | Frontend-only SPA (React 19 + Vite 8 + Tailwind CSS v4) |
+| **Status Proyek** | Siap dievaluasi |
 
-**Tim:** [Isi sebelum pengumpulan: Nama Tim]
+---
 
-**Perguruan Tinggi:** [Isi sebelum pengumpulan: Nama Perguruan Tinggi]
+## Daftar Isi
 
-**Status proyek:** Siap dinilai
+1. [Deskripsi Produk](#1-deskripsi-produk)
+2. [Latar Belakang, Tujuan, dan Solusi](#2-latar-belakang-tujuan-dan-solusi)
+3. [Target Pengguna](#3-target-pengguna)
+4. [Fitur Utama dan Nilai Inovasi](#4-fitur-utama-dan-nilai-inovasi)
+5. [Alur Penggunaan Lead dan Anggota](#5-alur-penggunaan-lead-dan-anggota)
+6. [Diagram Alur Sistem](#6-diagram-alur-sistem)
+7. [Matriks Hak Akses](#7-matriks-hak-akses)
+8. [Sistem Dependensi dan Peta Proses](#8-sistem-dependensi-dan-peta-proses)
+9. [Penyeimbangan Beban Kerja](#9-penyeimbangan-beban-kerja)
+10. [Pengalihan Tugas dan Pencatatan Kontribusi](#10-pengalihan-tugas-dan-pencatatan-kontribusi)
+11. [Teknologi dan Arsitektur Frontend](#11-teknologi-dan-arsitektur-frontend)
+12. [Struktur Folder Repository](#12-struktur-folder-repository)
+13. [Mekanisme Penyimpanan Lokal](#13-mekanisme-penyimpanan-lokal)
+14. [Cadangan dan Pemulihan Data](#14-cadangan-dan-pemulihan-data)
+15. [Instalasi dan Menjalankan Aplikasi](#15-instalasi-dan-menjalankan-aplikasi)
+16. [Menjalankan Pengujian](#16-menjalankan-pengujian)
+17. [Panduan Simulasi untuk Juri](#17-panduan-simulasi-untuk-juri)
+18. [Keterbatasan Aplikasi Frontend-Only](#18-keterbatasan-aplikasi-frontend-only)
+19. [Identitas Tim](#19-identitas-tim)
+20. [Tautan Karya](#20-tautan-karya)
+21. [Lisensi dan Atribusi](#21-lisensi-dan-atribusi)
 
-## 1. Ringkasan Proyek
+---
 
-Tim lintas fungsi di organisasi, perusahaan rintisan, maupun unit kampus sering menghadapi koordinasi proyek yang tersebar di berbagai kanal percakapan, ketimpangan beban kerja antaranggota, serta keterlambatan tenggat yang baru disadari di akhir periode. Akibatnya, manajer proyek kesulitan memantau progres secara menyeluruh dan anggota tim tidak memiliki satu sumber kebenaran untuk prioritas harian mereka.
+## 1. Deskripsi Produk
 
-**SELARAS** hadir sebagai platform kolaborasi kerja digital berbasis web yang menyatukan manajemen proyek, daftar tugas lintas proyek, kalender tenggat, pemantauan beban kerja anggota tim, dan ringkasan aktivitas dalam satu ruang kerja yang ringkas, responsif, dan ramah aksesibilitas. Dengan fitur perpindahan peran pengguna aktif secara instan, notifikasi tenggat, pencarian/penyaringan lintas halaman, serta ekspor laporan cetak/Excel (`.xlsx`), SELARAS membantu tim menjaga transparansi progres dan keseimbangan beban kerja tanpa kompleksitas berlebihan.
+**SELARAS** adalah platform kolaborasi kerja digital berbasis web untuk pengelolaan proyek, pembagian tugas, pemantauan ketergantungan proses, penyeimbangan beban kerja tim, serta penyusunan ringkasan aktivitas dan laporan kinerja. Aplikasi ini dirancang untuk menjawab **Kategori C (Collaborative Digital Enterprise Platform)** pada kompetisi AXIS 2026 dengan menekankan kejelasan alur kerja peran (**Lead** dan **Anggota**), responsivitas lintas perangkat, serta keterbacaan informasi tanpa kompleksitas berlebih.
 
-## 2. Kategori Studi Kasus
+---
 
-Kategori yang dipilih:
+## 2. Latar Belakang, Tujuan, dan Solusi
 
-- **A. Business & Enterprise Digitalization:** digitalisasi proses bisnis, produk, transaksi, dan persediaan.
-- **B. Organizational Management & Governance:** pengajuan layanan, persetujuan, dan pemantauan administrasi organisasi.
-- **C. Collaborative Digital Enterprise Platform:** manajemen proyek, kolaborasi, pembagian tugas, dan ringkasan aktivitas.
+### Latar Belakang Permasalahan
+Tim lintas fungsi di organisasi, perusahaan rintisan, maupun unit kegiatan kampus sering mengalami hambatan operasional berikut:
+- Informasi proyek, daftar tugas, dan diskusi tersebar di berbagai grup percakapan sehingga sulit ditelusuri.
+- Pembagian tugas tidak merata karena koordinator tidak memiliki gambaran cepat mengenai jumlah tugas aktif tiap anggota.
+- Ketergantungan antartugas dan hambatan lapangan (*blocker*) sering baru terdeteksi menjelang tenggat.
+- Saat tugas dialihkan ke anggota lain, riwayat progres sub-tugas dan kontribusi anggota sebelumnya kerap tidak terdokumentasi dengan jelas.
 
-**Kategori terpilih:** **C. Collaborative Digital Enterprise Platform** — SELARAS secara langsung menjawab kebutuhan kolaborasi tim modern melalui pengelolaan proyek terstruktur, pembagian dan pelacakan tugas per anggota, pemantauan beban kerja, catatan diskusi pada detail tugas, serta ringkasan aktivitas dan laporan kinerja yang dapat dicetak maupun diekspor.
+### Tujuan dan Solusi
+SELARAS menyatukan seluruh koordinasi tersebut ke dalam satu ruang kerja web terpadu yang menyediakan:
+- **Pemisahan peran yang jelas** antara Lead (koordinator) dan Anggota (pelaksana) pada antarmuka maupun validasi aksi.
+- **Tampilan kerja kontekstual** mulai dari `Ringkasan`, `Proyek` beserta `Detail Proyek` (4 tab), `Tugas` (Daftar & Kanban), `Peta Proses`, `Kalender`, `Anggota Tim`, hingga `Aktivitas & Laporan`.
+- **Mekanisme penjagaan alur kerja (*workflow guards*)** untuk mencegah siklus dependensi, mencegah penyelesaian tugas yang masih terhambat atau prasyaratnya belum selesai, serta memberi peringatan beban berlebih.
+- **Pelaporan siap pakai** berupa ringkasan teks siap salin (`Salin Ringkasan`), ekspor spreadsheet (`Unduh Excel (.xlsx)`), dan cadangan data lokal melalui `Pengaturan Ruang Kerja`.
 
-## 3. Fitur Utama
+---
 
-| No. | Fitur | Peran pengguna | Keterangan |
-| --- | --- | --- | --- |
-| 1 | Navigasi ruang kerja terpadu (7 halaman, View Transitions API, & mode gelap/terang) | Semua anggota tim | Akses cepat ke 7 halaman dengan transisi *Quiet Spatial Blur* + *Depth Zoom*, *Circular Theme Ripple*, **Global Command Palette (`⌘K` / `Ctrl+K`)**, shortcut buat tugas cepat (`C`), modal pintasan (`?`), efek suara taktil Web Audio API (toggle mute), serta *skip-to-content*. |
-| 2 | Multi-view tugas (**Daftar \| Kanban \| Peta Proses**), pencarian, & tambah cepat | Koordinator & anggota tim | 3 mode tampilan di **Semua Tugas**: **Daftar**, **Kanban** (drag-and-drop & tambah cepat inline), dan **Peta Proses (Process Genealogy Tree)** dengan 5-Status Colors (`green`/`red`/`yellow`/`blue`/`gray`), 4 Stage horizontal, serta kontrol zoom (`50%`–`150%`). Dilengkapi pencarian (`/`), filter proyek/status/tenggat, dan kartu *Editorial Alert*. |
-| 3 | Manajemen proyek, **Task Dependency**, **Blocker Reason**, & detail kolaborasi | Koordinator & anggota tim | CRUD proyek, sub-tugas, komentar & lampiran pada `TaskDetailDrawer`, **Task Dependency** (deteksi circular dependency), **Blocker Reason wajib isi** (min. 5 karakter) yang mencegah penyelesaian tugas terhambat, serta validasi tenggat tugas terhadap tenggat proyek di `TaskFormModal`. |
-| 4 | Visualisasi progres, **Capacity Soft Guard**, & penyeimbangan 1-klik | Pimpinan proyek & anggota tim | Dial 40-tick `TickGauge`, `ActiveTaskBarChart`, sparkline 7 hari, **Capacity Soft Guard** (peringatan overload real-time saat assign/reassign tugas), **Deteksi Beban Timpang & Penyeimbangan 1-Klik**, workload meter, serta kalender bulanan interaktif. |
-| 5 | Arsitektur Micro-Kernel + Plugin, notifikasi WA/Email, & **Export/Import JSON** | Semua anggota tim & juri | Arsitektur ekstensi `EventBus`, `PluginRegistry`, dan `<PluginSlot />` dengan 2 plugin aktif (`process-tree` dan `notification-handoff` untuk tombol **Kirim WA** `wa.me` & **Kirim Email** `mailto:`). Dilengkapi perpindahan pengguna aktif, ekspor Excel (`.xlsx`), **Export/Import JSON** bervalidasi, cetak ramah mode terang, dan reset data demo. |
+## 3. Target Pengguna
 
-## 4. Teknologi yang Digunakan
+- **Koordinator / Pimpinan Proyek (`Lead`):** Mengelola struktur proyek, membagi dan mengalihkan tugas, memantau keterlambatan serta hambatan, menyeimbangkan beban kerja tim, mengelola daftar anggota, dan mengatur cadangan data ruang kerja.
+- **Anggota Tim (`Anggota`):** Memantau prioritas pekerjaan pribadi, memperbarui status dan sub-tugas pada tugas yang ditugaskan, melaporkan hambatan, berdiskusi melalui komentar, mengunggah lampiran hasil kerja, serta meninjau jadwal dan laporan tim.
+- **Organisasi, UKM, dan Tim Kampus:** Unit kerja berukuran kecil hingga menengah yang membutuhkan alat koordinasi proyek yang ringan, langsung dapat dijalankan di browser, dan mudah dipahami oleh pengguna nonteknis.
 
-- **Teknologi frontend:** React 19 (`react` ^19.3.1, `react-dom` ^19.3.1), Vite 8 (`vite` ^8.4.1, `@vitejs/plugin-react` ^6.3.1), Tailwind CSS v4 (`tailwindcss` ^4.3.5, `@tailwindcss/vite` ^4.3.5), dan Lucide React (`lucide-react` ^1.87.0) untuk ikonografi.
-- **Pengujian otomatis:** Vitest (`vitest` devDependency) untuk unit testing deterministik pada core plugin host, logika Peta Proses, task guards, backup JSON, dan plugin notifikasi.
-- **Sumber data:** Data simulasi kolaborasi realistis (3 proyek, 5 anggota tim, daftar tugas, komentar, dan log aktivitas) yang dipersistensikan secara lokal di `localStorage` dengan tombol **Reset Data Demo** untuk mengembalikan kondisi awal kapan saja.
-- **Hosting:** [Isi sebelum pengumpulan: Nama layanan hosting, mis. Vercel / Netlify / Cloudflare Pages]
+---
 
-## 5. Alur Pengguna
+## 4. Fitur Utama dan Nilai Inovasi
 
-1. **Memantau ringkasan harian:** Pengguna membuka halaman **Ringkasan** untuk melihat KPI tugas aktif, progres penyelesaian (`TickGauge`), distribusi beban kerja (`ActiveTaskBarChart`), serta daftar tugas prioritas yang perlu segera ditindaklanjuti.
-2. **Mengelola proyek dan tugas:** Dari halaman **Proyek** atau **Semua Tugas**, pengguna membuat proyek baru atau menambah tugas lengkap dengan penanggung jawab dan tenggat waktu, lalu memfilter tugas berdasarkan status, proyek, atau keterlambatan.
-3. **Berkolaborasi pada detail tugas:** Pengguna mengklik kartu/baris tugas untuk membuka laci detail tugas, memperbarui informasi, menandai status selesai, atau menambahkan komentar tindak lanjut yang otomatis tercatat di log aktivitas.
-4. **Memantau jadwal & beban kerja tim:** Pengguna membuka **Kalender** untuk melihat sebaran tenggat bulanan dan **Anggota Tim** untuk mengevaluasi beban kerja masing-masing anggota serta menambah/mengelola data anggota.
-5. **Beralih peran & mengunduh laporan:** Pengguna dapat berganti peran melalui menu **Pilih Pengguna Aktif** di bilah atas, memantau notifikasi, lalu membuka **Aktivitas & Laporan** untuk meninjau riwayat kolaborasi, mencetak laporan, atau mengekspor data ke Excel (`.xlsx`).
+| Bidang | Fitur Utama | Nilai Inovasi |
+| :--- | :--- | :--- |
+| **Ruang Kerja Adaptif Peran** | Tampilan `Ringkasan` dan `Tugas` menyesuaikan peran aktif (`Lead` vs `Anggota`), dilengkapi tombol pintasan global (`Ctrl+K` / `⌘K`), `?` untuk bantuan pintasan, serta mode terang/gelap. | Perpindahan peran instan melalui dropdown profil di bilah atas dengan penutupan otomatis modal/seleksi yang tidak lagi berhak diakses. |
+| **Detail Proyek 4 Tab** | Halaman `Detail Proyek` (`#/proyek/:projectId`) dengan tab `Ringkasan`, `Tugas`, `Peta Proses`, dan `Aktivitas`. | Menjaga pengguna tetap dalam konteks proyek tanpa terlempar ke daftar tugas global, lengkap dengan dukungan deep link dan riwayat navigasi browser. |
+| **Multi-View Tugas & Bulk Action** | Halaman `Tugas` dengan mode `Daftar` dan `Kanban` (drag-and-drop), filter multi-kriteria, pencarian cepat (`/`), dan aksi massal (selesaikan, buka kembali, alihkan). | Validasi aturan status konsisten (`todo`, `in_progress`, `done`) di seluruh tampilan dan aksi massal. |
+| **Peta Proses (Process Tree)** | Visualisasi ketergantungan antartugas secara grafis pada tab `Peta Proses` dengan kontrol zoom (`50%`–`150%`). | Deteksi preventif *circular dependency* langsung pada pemilih prasyarat maupun action layer. |
+| **Penyeimbangan Beban Kerja** | `Capacity Soft Guard`, deteksi beban timpang, dan rekomendasi pengalihan pada `Anggota Tim` maupun `Ringkasan`. | Simulasi perubahan beban kerja secara langsung (`A: 3 → 2`, `B: 1 → 2`) sebelum konfirmasi pengalihan. |
+| **Handover & Jejak Kontribusi** | Pengalihan individual & massal dengan alasan terstruktur, catatan serah terima, dan riwayat serah terima. | Mencatat identitas penyelesai tiap sub-tugas (`completedById`, `completedAt`) sehingga kontribusi pemilik sebelumnya tetap terlihat setelah tugas dialihkan. |
+| **Arsitektur Micro-Kernel + Plugin** | `EventBus`, `PluginRegistry`, dan `<PluginSlot />` dengan 2 plugin aktif (`process-tree` dan `notification-handoff` untuk tautan WhatsApp `wa.me` & Email `mailto:`). | Ekstensibilitas modular tanpa mengotori komponen inti. |
+| **Pelaporan & Pengaturan Nonteknis** | `Aktivitas & Laporan` fokus pada filter proyek, `Salin Ringkasan`, `Unduh Excel (.xlsx)`, dan `Linimasa Aktivitas`. | Pengelolaan cadangan (`Unduh Cadangan`, `Pulihkan Data`) dan `Kembalikan Data Contoh` dipusatkan di `Pengaturan Ruang Kerja` dengan konfirmasi tahan 1 detik (*hold-to-confirm*) untuk aksi destruktif. |
 
-## 6. Menjalankan Karya
+---
+
+## 5. Alur Penggunaan Lead dan Anggota
+
+### Alur Koordinator (`Lead`)
+1. **Memantau kondisi tim (`Ringkasan`):** Melihat progres tim, tugas aktif per anggota, tugas pribadi Lead, serta daftar tugas terlambat atau terhambat.
+2. **Mengelola proyek (`Proyek` → `Detail Proyek`):** Membuat atau menyunting proyek, lalu membuka `Detail Proyek` untuk meninjau ringkasan, daftar tugas proyek, `Peta Proses`, dan aktivitas khusus proyek tersebut.
+3. **Membagi & mengatur tugas (`Tugas`):** Membuat tugas baru, menentukan penanggung jawab, tenggat, sub-tugas, dan prasyarat; memantau papan `Kanban` atau melakukan aksi massal.
+4. **Menangani hambatan & beban kerja (`Anggota Tim` / `Detail Tugas`):** Meninjau saran penyeimbangan beban, mengalihkan tugas kepada anggota yang lebih longgar dengan catatan serah terima, dan menghubungi anggota via tautan WA/Email.
+5. **Menyusun laporan & cadangan (`Aktivitas & Laporan` & `Pengaturan Ruang Kerja`):** Menyalin ringkasan rapat, mengunduh laporan `.xlsx` per proyek atau seluruh proyek, serta mengunduh/memulihkan cadangan data ruang kerja.
+
+### Alur Pelaksana (`Anggota`)
+1. **Memeriksa prioritas harian (`Ringkasan`):** Melihat daftar tugas aktif pribadi, tenggat terdekat, dan progres penyelesaian pribadi.
+2. **Mengerjakan tugas (`Tugas` → `Detail Tugas`):** Memulai tugas (`Sedang Dikerjakan`), mencentang sub-tugas satu per satu, mengunggah lampiran berkas/tautan hasil kerja, dan menuliskan perkembangan di komentar.
+3. **Melaporkan kendala:** Menandai tugas sebagai terhambat dengan alasan minimal 5 karakter agar Lead segera menerima sinyal tindak lanjut.
+4. **Menyelesaikan pekerjaan:** Menandai tugas `Selesai` setelah seluruh prasyarat terpenuhi dan tidak dalam kondisi terhambat.
+5. **Memantau jadwal & laporan (`Kalender` & `Aktivitas & Laporan`):** Memantau sebaran tenggat bulanan, membaca linimasa aktivitas, menyalin ringkasan, atau mengunduh Excel sesuai cakupan proyek.
+
+---
+
+## 6. Diagram Alur Sistem
+
+```mermaid
+flowchart TD
+    A["Buka Aplikasi SELARAS"] --> B["Pilih Peran Aktif (Dropdown Profil)"]
+    B --> C{"Peran Pengguna"}
+
+    C -->|"Lead"| L1["Ringkasan Tim & Radar Keterlambatan"]
+    L1 --> L2["Kelola Proyek & Detail Proyek (4 Tab)"]
+    L2 --> L3["Buat Tugas, Atur Prasyarat & Peta Proses"]
+    L3 --> L4["Pantau Beban Kerja & Alihkan Tugas"]
+    L4 --> L5["Aktivitas & Laporan (Salin Ringkasan / Excel)"]
+    L5 --> L6["Pengaturan Ruang Kerja (Cadangan & Data Contoh)"]
+
+    C -->|"Anggota"| M1["Ringkasan Tugas Pribadi"]
+    M1 --> M2["Buka Detail Tugas Milik Sendiri"]
+    M2 --> M3["Kerjakan Sub-tugas, Lampiran & Komentar"]
+    M3 --> M4{"Ada Kendala?"}
+    M4 -->|"Ya"| M5["Tandai Terhambat (Alasan Wajib >= 5 Karakter)"]
+    M4 -->|"Tidak"| M6{"Prasyarat Terpenuhi?"}
+    M6 -->|"Ya"| M7["Tandai Tugas Selesai"]
+    M6 -->|"Belum"| M3
+    M5 --> L4
+    M7 --> L5
+```
+
+---
+
+## 7. Matriks Hak Akses
+
+SELARAS menerapkan validasi peran pada lapisan antarmuka (UI) sekaligus lapisan aksi (`WorkspaceContext.jsx`):
+
+| Aksi / Fitur | Lead | Anggota (Pemilik Tugas) | Anggota (Bukan Pemilik) |
+| :--- | :---: | :---: | :---: |
+| Melihat Ringkasan, Proyek, Detail Proyek, Tugas, Peta Proses, Kalender, Panduan | Ya | Ya | Ya |
+| Membuat, mengedit, dan menghapus proyek | Ya | Tidak | Tidak |
+| Membuat dan menghapus tugas | Ya | Tidak | Tidak |
+| Mengedit judul, deskripsi, tenggat, dan prasyarat tugas | Ya | Tidak | Tidak |
+| Mengubah status tugas (`Belum Dimulai`, `Sedang Dikerjakan`, `Selesai`) | Ya | Ya | Tidak |
+| Menambah, mencentang, dan menghapus sub-tugas | Ya | Ya | Tidak |
+| Melaporkan / mencabut status hambatan (`blocker`) | Ya | Ya | Tidak |
+| Mengunggah / menambah lampiran (file lokal & tautan URL) | Ya | Ya | Tidak |
+| Membaca detail tugas dan menulis komentar diskusi | Ya | Ya | Ya |
+| Mengalihkan tugas (individual & massal) dan penyeimbangan beban | Ya | Tidak | Tidak |
+| Mengelola anggota tim (undang, edit, ubah peran, hapus) | Ya | Tidak | Tidak |
+| Menurunkan peran Lead terakhir yang aktif | Diblokir | Tidak | Tidak |
+| Menyalin ringkasan (`Salin Ringkasan`) & `Unduh Excel (.xlsx)` | Ya | Ya | Ya |
+| Mengakses `Pengaturan Ruang Kerja` (`Unduh Cadangan`, `Pulihkan Data`, `Kembalikan Data Contoh`) | Ya | Tidak | Tidak |
+
+---
+
+## 8. Sistem Dependensi dan Peta Proses
+
+- **Relasi Prasyarat (`dependencies`):** Setiap tugas dapat menautkan satu atau lebih tugas lain sebagai prasyarat yang harus diselesaikan terlebih dahulu.
+- **Pencegahan Siklus (*Circular Dependency Guard*):** Pada pemilih prasyarat di `TaskDetailDrawer`, kandidat tugas yang akan membentuk siklus (misalnya `A → B → A`) dinonaktifkan secara preventif dengan keterangan **"Memicu siklus"**, dan tetap dijaga oleh validasi di action layer.
+- **Perlindungan Penyelesaian:** Tugas yang masih memiliki prasyarat berstatus belum selesai tidak dapat ditandai `Selesai` sampai seluruh prasyaratnya selesai. Jika sebuah tugas prasyarat dihapus oleh Lead, referensi prasyarat tersebut dibersihkan otomatis dari tugas-tugas yang bergantung padanya.
+- **Visualisasi `Peta Proses`:** Plugin `process-tree` merender graf ketergantungan antartugas secara terstruktur dengan indikator status (selesai, berjalan, menunggu prasyarat, terhambat, terlambat) serta kontrol zoom (`50%`–`150%`).
+
+---
+
+## 9. Penyeimbangan Beban Kerja
+
+- **Perhitungan Tugas Aktif:** Sistem menghitung jumlah tugas aktif (`status !== 'done'`) tiap anggota secara real-time untuk memetakan distribusi beban pada `Ringkasan` dan `Anggota Tim`.
+- **Capacity Soft Guard:** Ketika Lead menugaskan atau mengalihkan pekerjaan kepada anggota yang sudah mendekati/melebihi ambang beban aktif, sistem menampilkan peringatan kapasitas secara langsung tanpa memblokir keputusan manajerial yang memang dibutuhkan.
+- **Deteksi Ketimpangan & Tinjau Saran:** Pada halaman `Anggota Tim`, sistem mendeteksi selisih beban kerja yang timpang dan menawarkan rekomendasi pengalihan melalui tombol `Tinjau Saran` yang langsung membuka dialog pengalihan dengan penerima rekomendasi dan simulasi beban kerja sebelum/sesudah.
+
+---
+
+## 10. Pengalihan Tugas dan Pencatatan Kontribusi
+
+- **Pengalihan Individual & Massal:** Lead dapat mengalihkan tugas aktif secara individual (`ReassignTaskModal`) maupun massal (`BatchReassignModal`). Pengalihan terhadap tugas berstatus `done` ditolak di UI maupun action layer (tugas harus dibuka kembali terlebih dahulu).
+- **Simulasi Beban & Catatan Serah Terima:** Pada pengalihan individual, Lead memilih penerima baru secara sadar (atau mengikuti rekomendasi `Tinjau Saran`), melihat simulasi perubahan jumlah tugas aktif kedua pihak, memilih kategori alasan pengalihan, dan menuliskan catatan serah terima.
+- **Integritas Kontribusi Sub-Tugas:** Setiap sub-tugas yang dicentang menyimpan metadata `completedById` dan `completedAt` sesuai aktor yang benar-benar menyelesaikannya. Saat tugas dialihkan ke anggota lain, progres sub-tugas, lampiran, komentar, dan identitas kontributor sebelumnya tetap utuh dan ditampilkan secara transparan pada detail tugas serta riwayat pengalihan.
+
+---
+
+## 11. Teknologi dan Arsitektur Frontend
+
+### Stack Teknologi (`package.json`)
+- **UI Library:** React `^19.3.1` (`react`, `react-dom`)
+- **Build Tool & Dev Server:** Vite `^8.4.1` (`@vitejs/plugin-react` `^6.3.1`)
+- **Styling:** Tailwind CSS v4 (`tailwindcss` `^4.3.5`, `@tailwindcss/vite` `^4.3.5`)
+- **Ikonografi:** Lucide React `^1.87.0`
+- **Tipografi:** DM Sans, DM Mono, dan Instrument Serif (Google Fonts)
+- **Pengujian Otomatis:** Vitest `^5.1.2`
+
+### Arsitektur Aplikasi
+- **State Management Terpusat:** `WorkspaceContext.jsx` mengelola seluruh state domain, business guards, migrasi skema (`schemaVersion: 3`), persistensi lokal, serta sinkronisasi antar-tab melalui event `storage`.
+- **Routing Berbasis Hash:** Navigasi klien ringan (`#/ringkasan`, `#/proyek`, `#/proyek/:projectId`, `#/tugas`, `#/kalender`, `#/tim`, `#/aktivitas`, `#/panduan`) yang kompatibel dengan static hosting tanpa konfigurasi server rewrite, dilengkapi transisi halaman berbasis View Transitions API dengan fallback aman.
+- **Code Splitting:** Halaman dan modal besar dimuat secara *lazy-loaded* sehingga ukuran entry bundle tetap efisien (`index.js` ~226 kB / gzip ~60 kB, 0 build warning).
+- **Micro-Kernel + Plugin:** Modul `src/core/eventBus.js`, `src/core/pluginRegistry.js`, dan `<PluginSlot />` memisahkan ekstensi `process-tree` dan `notification` dari komponen inti.
+
+---
+
+## 12. Struktur Folder Repository
+
+```text
+.
+├── .gitignore
+├── README.md
+├── index.html
+├── package.json
+├── package-lock.json
+├── vite.config.js
+├── public/
+│   ├── favicon.png
+│   └── favicon.svg
+├── src/
+│   ├── App.jsx
+│   ├── main.jsx
+│   ├── index.css
+│   ├── components/
+│   │   ├── layout/      # AppShell, CommandPalette, NotificationMenu, ShortcutHelpModal, WorkspaceSettingsModal
+│   │   ├── tasks/       # BatchReassignModal, ReassignTaskModal, TaskCalendarView, TaskDetailDrawer, TaskFloatingToolbar, TaskFormModal
+│   │   └── ui/          # EditorialCharts, Modal, PluginSlot, Primitives, SwipeableTaskCard, ToastContainer
+│   ├── core/            # eventBus.js, pluginRegistry.js
+│   ├── data/            # seedData.js
+│   ├── hooks/           # useCountUpRef.js, usePresence.js
+│   ├── pages/           # AktivitasLaporanPage, AnggotaTimPage, KalenderPage, PanduanPage, ProjectDetailPage, ProyekListPage, RingkasanPage, TugasPage
+│   ├── plugins/         # index.js, notification/, process-tree/
+│   ├── store/           # WorkspaceContext.jsx
+│   └── utils/           # attachments, format, notifications, particleBurst, scrollLock, soundFx, summary, taskGuards, taskStatus, viewTransitions, workspaceBackup, xlsxExport
+└── tests/
+    ├── core/            # 7 file regression & flow test
+    ├── plugins/         # 2 file plugin test
+    └── utils/           # 2 file utility test
+```
+
+---
+
+## 13. Mekanisme Penyimpanan Lokal
+
+SELARAS bekerja sepenuhnya di sisi browser (**frontend-only**) menggunakan dua lapisan penyimpanan lokal:
+1. **`localStorage` (`selaras_v2_workspace`, `schemaVersion: 3`):** Menyimpan seluruh state terstruktur (anggota, undangan, proyek, tugas, sub-tugas beserta kontributornya, prasyarat, komentar, metadata lampiran, linimasa aktivitas, status baca notifikasi per pengguna, akun aktif, dan preferensi tema). Mendukung migrasi otomatis dari data skema v1/v2.
+2. **`IndexedDB` (`selaras_attachments_db`, object store `files`):** Menyimpan isi biner file lampiran lokal yang diunggah pengguna (maksimal **5 MB per file**, hingga **10 lampiran per tugas**).
+
+---
+
+## 14. Cadangan dan Pemulihan Data
+
+Lead dapat mengakses **`Pengaturan Ruang Kerja`** melalui dropdown profil di pojok kanan atas untuk mengelola data lokal:
+
+- **`Unduh Cadangan`:** Mengekspor snapshot ruang kerja ke file lokal berformat JSON internal (`schemaVersion: 3`).
+- **`Pulihkan Data`:** Mengimpor file cadangan (batas maksimal **2 MB**), memvalidasi struktur sebelum mutasi, lalu meminta konfirmasi tahan 1 detik (`Konfirmasi Pemulihan Data`) karena pemulihan akan menggantikan seluruh data ruang kerja saat ini.
+- **`Kembalikan Data Contoh`:** Menghapus seluruh data lokal saat ini (termasuk lampiran file lokal) dan mengembalikan ruang kerja ke data demonstrasi awal setelah konfirmasi tahan 1 detik.
+
+### Batasan Cakupan Cadangan
+- **Termasuk dalam file cadangan:** Proyek, tugas, sub-tugas beserta metadata kontributor, prasyarat, status hambatan, komentar, anggota tim, undangan, lampiran bertipe **tautan URL**, linimasa aktivitas, status baca notifikasi, pengguna aktif, dan tema.
+- **Tidak termasuk dalam file cadangan:** **File fisik lampiran** (PDF, gambar, dokumen) yang tersimpan di IndexedDB browser lokal. Jika data dipulihkan di perangkat atau browser lain, file fisik tersebut perlu diunggah ulang secara terpisah.
+
+---
+
+## 15. Instalasi dan Menjalankan Aplikasi
 
 ### Prasyarat
-- Node.js versi **20.x** atau lebih baru (disarankan LTS) beserta `npm`.
+- **Node.js** versi `20.x` atau lebih baru (disarankan LTS) beserta `npm`.
 
-### Instalasi dan Menjalankan Lokal
+### Langkah Menjalankan Lokal
 
 ```bash
-# 1. Instal seluruh dependensi
+# 1. Klon repositori
+git clone https://github.com/alfittorizki123-create/selaras-axis-2026.git
+cd selaras-axis-2026
+
+# 2. Instal dependensi
 npm install
 
-# 2. Jalankan server pengembangan lokal
+# 3. Jalankan server pengembangan lokal
 npm run dev
 ```
 
-Buka URL lokal yang ditampilkan Vite di terminal (umumnya `http://localhost:5173`).
+Buka URL lokal yang ditampilkan oleh Vite (umumnya `http://localhost:5173`).
 
-### Build Produksi, Pengujian, dan Pratinjau
+### Build Produksi dan Pratinjau
 
 ```bash
-# Jalankan seluruh unit test otomatis (Vitest)
-npm run test
-
 # Bangun berkas produksi ke folder dist/
 npm run build
 
@@ -81,49 +289,105 @@ npm run build
 npm run preview
 ```
 
-## 7. Pengujian Fungsional
+---
 
-| Skenario | Hasil yang diharapkan | Hasil aktual | Status |
-| --- | --- | --- | --- |
-| Buka menu utama (7 halaman navigasi) | Setiap halaman tujuan tampil dengan judul utama dan transisi halus | Seluruh 7 halaman (Ringkasan, Proyek, Semua Tugas, Kalender, Anggota Tim, Aktivitas & Laporan, Panduan) tampil sesuai navigasi | Lulus |
-| Coba fitur utama (CRUD proyek/tugas, filter, komentar, reset demo) | Data langsung terbarui, tersimpan di `localStorage`, dan notifikasi toast muncul | Penambahan, penyuntingan, perubahan status, komentar tugas, filter, ekspor Excel (`.xlsx`), dan reset data demo berjalan konsisten | Lulus |
-| Navigasi papan ketik & aksesibilitas | Skip-to-content, focus trap modal/laci, navigasi panah menu pengguna, dan tombol `Escape` berfungsi | Fokus terjaga di dalam modal/drawer, pemulihan fokus saat ditutup berjalan aman, dan navigasi keyboard dapat diikuti | Lulus |
-| Tampilan mobile (mulai `320px`) & mode gelap/terang | Tata letak responsif tanpa overflow horizontal, kontras terbaca, dan cetak tetap terang | Drawer mobile, dropdown pengguna responsif, grafik scrollable, mode gelap/terang, dan gaya cetak berfungsi baik | Lulus |
-| Unit Testing Otomatis (`npm run test`) | Seluruh kontrak logika core & plugin terverifikasi deterministik tanpa error | `26/26` test case lulus di 5 file uji (`pluginSystem`, `processTreePlugin`, `taskGuards`, `workspaceBackup`, `notificationPlugin`) | Lulus |
+## 16. Menjalankan Pengujian
 
-## 8. Tautan Karya
+SELARAS dilengkapi suite pengujian unit dan regresi menggunakan **Vitest**:
 
-- **Website yang sudah di-deploy:** [Isi sebelum pengumpulan: https://...]
-- **Repository source code:** [Isi sebelum pengumpulan: https://github.com/...]
-- **Video demo (maksimal 3 menit):** [Isi sebelum pengumpulan: https://...]
-- **Dokumen ringkasan PDF (3 sampai 5 halaman):** [Isi sebelum pengumpulan: Tautan atau nama file PDF]
+```bash
+npm test
+```
 
-Pastikan seluruh tautan dapat diakses oleh dewan juri selama penjurian.
-
-## 9. Akun Demonstrasi untuk Juri
-
-SELARAS **tidak memerlukan proses login atau kredensial privat** agar dewan juri dapat langsung mengevaluasi seluruh fitur. Juri cukup menggunakan pemilih **Pilih Pengguna Aktif** di pojok kanan atas untuk mensimulasikan sudut pandang seluruh 5 anggota tim secara langsung, dan dapat menekan **Reset Data Demo** di bagian bawah sidebar kapan saja untuk mengembalikan data awal.
-
-## 10. Tim Pengembang
-
-- [Isi sebelum pengumpulan: Nama Anggota 1 — Peran]
-- [Isi sebelum pengumpulan: Nama Anggota 2 — Peran]
-- [Isi sebelum pengumpulan: Nama Anggota 3 — Peran]
-
-*(Hanya mencantumkan nama dan peran yang disetujui untuk publikasi, tanpa NIM, nomor telepon, atau data identitas pribadi sensitif.)*
-
-## 11. Lisensi dan Atribusi
-
-- **Lisensi karya:** Dirilis di bawah lisensi **MIT** (sesuai `package.json`).
-- **Atribusi library & aset pihak ketiga:**
-  - **React** & **React DOM** (Meta Platforms, Inc.) — Lisensi MIT
-  - **Vite** & **@vitejs/plugin-react** — Lisensi MIT
-  - **Tailwind CSS** & **@tailwindcss/vite** — Lisensi MIT
-  - **Lucide React** (ikon antarmuka) — Lisensi ISC
-  - **DM Sans**, **DM Mono**, & **Instrument Serif** (sistem 3 tipografi editorial, Google Fonts) — SIL Open Font License 1.1
-  - Logo SELARAS (`src/assets/selaras-logo.png`) merupakan aset orisinal yang dibuat khusus untuk proyek ini.
+Suite pengujian mencakup **11 file uji (81 test case)** yang memverifikasi:
+- `tests/core/pluginSystem.test.js` — kontrak `EventBus` dan `PluginRegistry`.
+- `tests/core/rolePermissions.test.js` — pembatasan hak akses Lead vs Anggota dan notifikasi personal.
+- `tests/core/batch1Flow.test.js` — konsistensi status tugas, transisi, dan alur kerja.
+- `tests/core/projectDetail.test.js` — navigasi dan konteks halaman `Detail Proyek`.
+- `tests/core/uxFlow.test.js` — alur navigasi, cakupan tugas, dan preferensi antarmuka.
+- `tests/core/handoverContribution.test.js` — pengalihan tugas, blokir alih tugas selesai, kontribusi sub-tugas, dan aksesibilitas form.
+- `tests/core/issue1Regression.test.js` — regresi fungsional lintas fitur.
+- `tests/plugins/processTreePlugin.test.js` & `tests/plugins/notificationPlugin.test.js` — logika plugin aktif.
+- `tests/utils/taskGuards.test.js` & `tests/utils/workspaceBackup.test.js` — deteksi siklus dependensi, guard blocker, serta validasi cadangan data.
 
 ---
 
-**AXIS 2026**  
-*Where Innovation Meets Web Technology.*
+## 17. Panduan Simulasi untuk Juri
+
+SELARAS **tidak memerlukan login atau kredensial privat** agar dewan juri dapat langsung mengevaluasi seluruh alur menggunakan data contoh bawaan (**3 proyek**, **5 anggota tim**, **11 tugas awal**):
+
+### Akun Simulasi Bawaan (Dropdown Profil Pojok Kanan Atas)
+| Nama | Peran | Jabatan |
+| :--- | :--- | :--- |
+| **Nadia Pratama** | `Lead` | Koordinator Operasional |
+| **Raka Wijaya** | `Anggota` | Produk & Konten |
+| **Siti Rahma** | `Anggota` | Desain & Komunikasi |
+| **Budi Santoso** | `Anggota` | Teknis & Logistik |
+| **Dina Lestari** | `Anggota` | Administrasi & Riset |
+
+### Skenario Uji Cepat (±3 Menit)
+1. **Evaluasi sebagai Lead (`Nadia Pratama`):**
+   - Tinjau `Ringkasan` untuk melihat progres tim, beban aktif per anggota, dan tugas lewat tenggat.
+   - Buka `Proyek` → klik salah satu proyek untuk masuk ke `Detail Proyek` dan coba 4 tab (`Ringkasan`, `Tugas`, `Peta Proses`, `Aktivitas`).
+   - Buka `Tugas` → coba mode `Daftar`, `Kanban` (drag-and-drop), dan klik tugas untuk membuka `Detail Tugas` (coba tambah prasyarat, lihat deteksi siklus, atau alihkan tugas dengan simulasi beban).
+   - Buka `Anggota Tim` untuk melihat distribusi beban kerja dan fitur `Tinjau Saran`.
+   - Buka `Aktivitas & Laporan` → pilih cakupan proyek, klik `Salin Ringkasan` atau `Unduh Excel (.xlsx)`.
+   - Buka dropdown profil → **`Pengaturan Ruang Kerja`** → coba `Unduh Cadangan`, `Pulihkan Data`, atau `Kembalikan Data Contoh`.
+2. **Evaluasi sebagai Anggota (`Raka Wijaya`):**
+   - Ganti akun melalui dropdown profil di pojok kanan atas.
+   - Amati perubahan tampilan `Ringkasan` dan pembatasan kontrol administratif (tidak ada tombol buat proyek/tugas, tidak ada `Pengaturan Ruang Kerja`).
+   - Buka tugas milik Raka → centang sub-tugas, tulis komentar, unggah lampiran, atau laporkan hambatan.
+   - Buka tugas milik anggota lain → pastikan hanya dapat membaca dan berkomentar tanpa mengubah status atau sub-tugas.
+
+---
+
+## 18. Keterbatasan Aplikasi Frontend-Only
+
+Sesuai arsitektur frontend-only tanpa server backend:
+- **Tidak ada backend, basis data server, atau autentikasi nyata:** Perpindahan akun berfungsi sebagai simulasi peran di browser lokal, bukan sistem login berbasis token/password server.
+- **Tidak ada sinkronisasi real-time antarperangkat:** Perubahan data tersimpan di browser perangkat masing-masing (sinkronisasi otomatis hanya berlaku antar-tab pada browser yang sama).
+- **Lampiran file fisik bersifat lokal:** File yang diunggah disimpan di IndexedDB browser dan tidak ikut masuk ke dalam file cadangan JSON.
+- **Notifikasi WhatsApp & Email bersifat *handoff*:** Tombol kirim membuka aplikasi/tautan `wa.me` atau `mailto:` dengan pesan yang sudah disiapkan, bukan pengiriman otomatis dari server.
+
+---
+
+## 19. Identitas Tim
+
+- **Nama Tim:** Lupa Commit
+- **Perguruan Tinggi:** Universitas Islam Negeri Sultan Syarif Kasim Riau
+- **Program Studi:** Sistem Informasi
+- **Kompetisi:** AXIS 2026 — Frontend Development Competition
+- **Kategori:** C — Collaborative Digital Enterprise Platform
+
+| No. | Nama Anggota |
+| :---: | :--- |
+| 1 | Al Fitto Rizki |
+| 2 | Ragel Ardiyan |
+| 3 | Muhammad Sayyid Aly |
+
+---
+
+## 20. Tautan Karya
+
+- **Website Live Deployment:** Segera tersedia
+- **Repository Source Code:** https://github.com/alfittorizki123-create/selaras-axis-2026
+- **Video Demonstrasi (maks. 3 menit):** Segera tersedia
+- **Dokumen Ringkasan Karya (PDF 3–5 halaman):** Segera tersedia
+
+---
+
+## 21. Lisensi dan Atribusi
+
+- **Lisensi Proyek:** MIT License (sesuai `package.json`).
+- **Pustaka & Aset Sumber Terbuka:**
+  - **React** & **React DOM** (Meta Platforms, Inc.) — MIT License
+  - **Vite** & **@vitejs/plugin-react** — MIT License
+  - **Tailwind CSS** & **@tailwindcss/vite** — MIT License
+  - **Lucide React** — ISC License
+  - **Vitest** — MIT License
+  - **DM Sans**, **DM Mono**, & **Instrument Serif** (Google Fonts) — SIL Open Font License 1.1
+  - **Logo & Ikon SELARAS** (`public/favicon.svg`, `public/favicon.png`, dan logo SVG inline) merupakan aset orisinal untuk proyek ini.
+
+---
+
+**AXIS 2026** — *Where Innovation Meets Web Technology.*
